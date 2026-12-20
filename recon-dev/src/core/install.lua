@@ -423,6 +423,7 @@ function install()
   -- hitch log, garbage collection pacing, indexed ground checks (core/hitch.lua)
   local okH, errH = pcall(function()
     HITCH.indexGround()
+    HITCH.indexPoints()
     HITCH.install()
   end)
   if not okH then log('Hitch tools not installed: ' .. tostring(errH)) end

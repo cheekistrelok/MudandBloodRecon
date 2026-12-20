@@ -138,6 +138,7 @@ function leave()
   squad.SPOT.reset()
   session = nil
   PERF.reset()
+  FAST.reset()
   hudShifted = false
   R.mapOpen = false
   R.rivers = {}

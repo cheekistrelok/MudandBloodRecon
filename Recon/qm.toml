@@ -1,5 +1,5 @@
 [manifest]
-version = "0.68.0"
+version = "0.69.0"
 priority = 50
 
 [publish]
@@ -269,7 +269,9 @@ do
   local d = player.deco[n]
   local img = d and _G[d.name]
   if img then
-    love.graphics.draw(img, d.x, d.y, d.rotation, d.size/10, d.size/10, img:getWidth()/2, img:getHeight()/2)
+    if not QM_ReconDecoSeen or QM_ReconDecoSeen(img, d) then
+      love.graphics.draw(img, d.x, d.y, d.rotation, d.size/10, d.size/10, img:getWidth()/2, img:getHeight()/2)
+    end
   elseif QM_ReconMissingDeco then
     QM_ReconMissingDeco(d,n)
   end
@@ -288,9 +290,53 @@ do
   local d = player.deco[n]
   local img = d and _G[d.name]
   if img then
-    love.graphics.draw(img, d.x, d.y, d.rotation, d.size/10, d.size/10, img:getWidth()/2, img:getHeight()/2)
+    if not QM_ReconDecoSeen or QM_ReconDecoSeen(img, d) then
+      love.graphics.draw(img, d.x, d.y, d.rotation, d.size/10, d.size/10, img:getWidth()/2, img:getHeight()/2)
+    end
   elseif QM_ReconMissingDeco then
     QM_ReconMissingDeco(d,n)
   end
 end
 '''
+
+# ---------------------------------------------------------------------------
+# Faster drawing (core/draw_fast.lua). Nothing on screen changes: the
+# particle and smoke loops are drawn by the mod (off-screen sprites skipped,
+# plain particles batched through one atlas texture in the same order), the
+# ground decals skip the ones that can't reach the view. Outside a session,
+# or after an error, the game's own loops run.
+# ---------------------------------------------------------------------------
+[[patches]]
+[patches.regex]
+id = "recon_fast_particles"
+name = "Recon: particle drawing (drawFiles)"
+target = "includes/drawFiles.lua"
+pattern = '(?s)(?P<loop>  for i=1, #player\.particles, 1 do\r?\n    love\.graphics\.setColor\( love\.math\.colorFromBytes\(255, 255, 255, player\.particles\[i\]\.alpha\)\).*?\r?\n  end)(?P<next>\r?\n  for i, circle in ipairs\(player\.waterCircles\) do)'
+position = "at"
+payload = '''
+  if not (QM_ReconDrawParticles and QM_ReconDrawParticles()) then
+${loop}
+  end${next}'''
+
+[[patches]]
+[patches.regex]
+id = "recon_fast_top_particles"
+name = "Recon: smoke drawing (drawFiles)"
+target = "includes/drawFiles.lua"
+pattern = '(?P<loop>    for i=1, #player\.topParticles, 1 do\r?\n      love\.graphics\.setColor\( love\.math\.colorFromBytes\(255, 255, 255, player\.topParticles\[i\]\.alpha\)\)\r?\n      love\.graphics\.draw\(_G\[player\.topParticles\[i\]\.sprite\][^\r\n]*\r?\n    end)'
+position = "at"
+payload = '''
+    if not (QM_ReconDrawTopParticles and QM_ReconDrawTopParticles()) then
+${loop}
+    end'''
+
+# fireUpdate: every fire tests every ground decal's name three times a
+# second with string.match; the cached answer is the same.
+[[patches]]
+[patches.regex]
+id = "recon_fast_fire_names"
+name = "Recon: cached live-round name checks (urb_engine)"
+target = "includes/urb_engine.lua"
+pattern = 'string\.match\(deco\.name, "(?P<pat>liveRound(?:Large|Med|Small))"\)'
+position = "at"
+payload = '(QM_ReconMatch or string.match)(deco.name, "${pat}")'

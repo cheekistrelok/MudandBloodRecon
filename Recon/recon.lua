@@ -242,7 +242,7 @@ local PERF, endHudShift; do  -- src/core/performance.lua
 PERF = {
   CELL = 256,          -- soldier grid cell (px)
   MARGIN = 64,         -- slack for soldiers that moved since the grid was built
-  POOL_MAX = 4096,     -- spare particle tables kept
+  POOL_MAX = 16384,    -- spare particle tables kept (big fights run 30,000+ particles)
   frame = 0, gridFrame = -1, grid = {}, inGrid = {},
   near = nil, nearFor = nil, nearFrame = -1,
   dead = {}, deadN = 0, pool = {}, inUpdate = false,
@@ -426,6 +426,332 @@ function QM_ReconFxCount(n,limit)
   local count=math.min(math.floor(n),limit,PERF.fxLeft)
   PERF.fxLeft=PERF.fxLeft-count
   return count
+end
+end
+local FAST; do  -- src/core/draw_fast.lua
+-- ---------------------------------------------------------------------------
+-- Faster drawing of particles, smoke and ground decals (Recon sessions only;
+-- outside one every function here hands straight back to the game's code).
+-- Nothing on screen changes:
+--   * off-screen culling: a particle, smoke puff or ground decal that cannot
+--     reach the view is not drawn. It still updates every frame (it moves,
+--     fades and expires as before), so when the camera gets there it is
+--     drawn exactly where and how it would have been. The view is taken from
+--     the transform in use when the loop runs (zoom and screen shake
+--     included), and each sprite's reach from its image size, scale and
+--     origin, plus a margin.
+--   * particle atlas: the plain particle images are copied, texel for texel
+--     and with their edge pixels repeated around them, into one texture, and
+--     the plain particles are drawn through a SpriteBatch in the same order,
+--     with the same transforms and colours. One draw call instead of one per
+--     change of image. A particle whose image can't be copied exactly
+--     (another filter, wrap, format, mipmaps, too big) is drawn as before.
+--   * the colour is only set when it changes.
+--   * the muzzle flash, bazooka flash and flare branches are kept as the
+--     game has them (the flare still draws its random numbers, culled or
+--     not, so the game's random sequence is untouched); the drawing state
+--     left after the loop is the one the game's loop leaves.
+-- FAST.CULL / FAST.ATLAS switch each part off; an error turns both off and
+-- the game's own loop draws.
+-- ---------------------------------------------------------------------------
+FAST = { CULL = true, ATLAS = true, MARGIN = 4, failed = false, viewFrame = -1 }
+local gfx = love.graphics
+local colorFromBytes = love.math.colorFromBytes
+local abs, sqrt, floor = math.abs, math.sqrt, math.floor
+
+-- ---- the view -------------------------------------------------------------
+-- world rectangle visible through the current transform and render target
+function FAST.view()
+  local w, h
+  local cv = gfx.getCanvas()
+  if cv and cv.getDimensions then w, h = cv:getDimensions() else w, h = gfx.getDimensions() end
+  local x0, y0 = gfx.inverseTransformPoint(0, 0)
+  local x1, y1 = gfx.inverseTransformPoint(w, 0)
+  local x2, y2 = gfx.inverseTransformPoint(0, h)
+  local x3, y3 = gfx.inverseTransformPoint(w, h)
+  local m = FAST.MARGIN
+  return math.min(x0, x1, x2, x3) - m, math.min(y0, y1, y2, y3) - m,
+    math.max(x0, x1, x2, x3) + m, math.max(y0, y1, y2, y3) + m
+end
+
+-- half-diagonal and size of each image
+local dims = setmetatable({}, { __mode = 'k' })
+local function diag(img)
+  local d = dims[img]
+  if not d then
+    local w, h = img:getDimensions()
+    d = { sqrt(w * w + h * h), w, h }
+    dims[img] = d
+  end
+  return d
+end
+
+-- can a sprite drawn at (x, y), scale s, origin (ox, oy) reach the view?
+local vx0, vy0, vx1, vy1
+local function seen(img, x, y, s, ox, oy)
+  local r = (diag(img)[1] + abs(ox) + abs(oy)) * abs(s)
+  if r ~= r then return true end
+  return not (x + r < vx0 or x - r > vx1 or y + r < vy0 or y - r > vy1)
+end
+
+-- ---- the atlas ------------------------------------------------------------
+local ATLAS = { SIZE = 2048, PAD = 2, MAXSIDE = 256, books = {}, quads = setmetatable({}, { __mode = 'k' }) }
+FAST.atlas = ATLAS
+
+-- the atlas page for images with this filter (made on first use)
+local function book(fmin, fmag, anis)
+  local key = fmin .. '|' .. fmag .. '|' .. tostring(anis)
+  local b = ATLAS.books[key]
+  if b == nil then
+    local ok, cv = pcall(gfx.newCanvas, ATLAS.SIZE, ATLAS.SIZE, { dpiscale = 1 })
+    if not ok or not cv then ATLAS.books[key] = false return false end
+    cv:setFilter(fmin, fmag, anis)
+    gfx.push('all')
+    gfx.setCanvas(cv)
+    gfx.clear(0, 0, 0, 0)
+    gfx.pop()
+    b = { canvas = cv, batch = gfx.newSpriteBatch(cv, 4096, 'stream'), x = 0, y = 0, rowH = 0,
+      format = cv:getFormat() }
+    ATLAS.books[key] = b
+  end
+  return b
+end
+
+-- copies img into an atlas: { book, quad } or false (draw it directly)
+local function atlasPlace(img)
+  local q = ATLAS.quads[img]
+  if q ~= nil then return q end
+  ATLAS.quads[img] = false
+  if not img.typeOf or not img:typeOf('Image') then return false end
+  if img:getMipmapCount() > 1 or img:getDPIScale() ~= 1 then return false end
+  local wx, wy = img:getWrap()
+  if wx ~= 'clamp' or wy ~= 'clamp' then return false end
+  local w, h = img:getPixelDimensions()
+  if w > ATLAS.MAXSIDE or h > ATLAS.MAXSIDE then return false end
+  local fmin, fmag, anis = img:getFilter()
+  local b = book(fmin, fmag, anis)
+  if not b or img:getFormat() ~= b.format then return false end
+  local P, S = ATLAS.PAD, ATLAS.SIZE
+  local cw, ch = w + 2 * P, h + 2 * P
+  if b.x + cw > S then b.x, b.y, b.rowH = 0, b.y + b.rowH, 0 end
+  if b.y + ch > S then return false end              -- page full: drawn directly
+  local x, y = b.x, b.y
+  b.x, b.rowH = b.x + cw, math.max(b.rowH, ch)
+  -- the copy: exact texels ('replace', premultiplied: no blending, no
+  -- alpha applied), then the edge rows and columns repeated PAD times, so
+  -- filtering at the edges reads what the image's own clamp would give
+  FAST.flush()
+  gfx.push('all')
+  gfx.origin()
+  gfx.setScissor()
+  gfx.setShader()
+  gfx.setCanvas(b.canvas)
+  gfx.setBlendMode('replace', 'premultiplied')
+  gfx.setColor(1, 1, 1, 1)
+  img:setFilter('nearest', 'nearest')
+  local nq = gfx.newQuad
+  gfx.draw(img, x + P, y + P)
+  gfx.draw(img, nq(0, 0, w, 1, w, h), x + P, y, 0, 1, P)
+  gfx.draw(img, nq(0, h - 1, w, 1, w, h), x + P, y + P + h, 0, 1, P)
+  gfx.draw(img, nq(0, 0, 1, h, w, h), x, y + P, 0, P, 1)
+  gfx.draw(img, nq(w - 1, 0, 1, h, w, h), x + P + w, y + P, 0, P, 1)
+  gfx.draw(img, nq(0, 0, 1, 1, w, h), x, y, 0, P, P)
+  gfx.draw(img, nq(w - 1, 0, 1, 1, w, h), x + P + w, y, 0, P, P)
+  gfx.draw(img, nq(0, h - 1, 1, 1, w, h), x, y + P + h, 0, P, P)
+  gfx.draw(img, nq(w - 1, h - 1, 1, 1, w, h), x + P + w, y + P + h, 0, P, P)
+  img:setFilter(fmin, fmag, anis)
+  gfx.pop()
+  q = { b, nq(x + P, y + P, w, h, S, S) }
+  ATLAS.quads[img] = q
+  return q
+end
+
+-- the batch being filled, and the colour last given to it
+local cur, curR, curG, curB, curA = nil
+function FAST.flush()
+  if cur and cur.batch:getCount() > 0 then
+    local r, gg, bb, a = gfx.getColor()
+    gfx.setColor(1, 1, 1, 1)
+    gfx.draw(cur.batch)
+    gfx.setColor(r, gg, bb, a)
+    cur.batch:clear()
+  end
+  cur = nil
+end
+
+-- a plain particle: batched when its image is in an atlas, else drawn
+local function plain(img, x, y, rot, s, ox, oy, r, gg, bb, a)
+  local q = FAST.ATLAS and img and atlasPlace(img)
+  if q then
+    local b = q[1]
+    if cur ~= b then FAST.flush() cur = b curR = nil end
+    if r ~= curR or gg ~= curG or bb ~= curB or a ~= curA then
+      b.batch:setColor(r, gg, bb, a)
+      curR, curG, curB, curA = r, gg, bb, a
+    end
+    b.batch:add(q[2], x, y, rot, s, s, ox, oy)
+    if b.batch:getCount() >= b.batch:getBufferSize() then FAST.flush() end
+    return false                       -- the global colour was not set
+  end
+  FAST.flush()
+  gfx.setColor(r, gg, bb, a)
+  gfx.draw(img, x, y, rot, s, s, ox, oy)
+  return true
+end
+
+-- ---- the game's particle loop (drawFiles: drawState0) ----------------------
+local function particles(p)
+  local list = p.particles
+  local n = #list
+  if n == 0 then return end
+  local cull = FAST.CULL
+  if cull then vx0, vy0, vx1, vy1 = FAST.view() end
+  local last                          -- the colour the game's loop would leave set
+  cur = nil
+  for i = 1, n do
+    local q = list[i]
+    local t = q.typez
+    local img = _G[q.sprite]
+    local r, gg, bb, a = colorFromBytes(255, 255, 255, q.alpha)
+    if t == 'muzzleFlash' then
+      FAST.flush()
+      gfx.setColor(r, gg, bb, a)
+      local s, ox, oy = q.scale, q.xoffset, q.yoffset - 20
+      if not cull or not img or seen(img, q.x, q.y, s * 1.1, ox, oy) then
+        gfx.setShader(muzzleFlashShader)
+        gfx.setBlendMode('add')
+        gfx.draw(img, q.x, q.y, q.innerRotation, s, s, ox, oy)
+        gfx.setShader()
+        local al = q.alpha
+        gfx.setColor(255, 230, 160, math.min(180, al))
+        gfx.draw(img, q.x, q.y, q.innerRotation, s * 1.1, s * 1.1, ox, oy)
+        gfx.setBlendMode('alpha')
+      else
+        gfx.setShader(muzzleFlashShader)
+        gfx.setShader()
+        gfx.setColor(255, 230, 160, math.min(180, q.alpha))
+        gfx.setBlendMode('alpha')
+      end
+      last = false
+    elseif t == 'flarePart' or t == 'redFlarePart' then
+      FAST.flush()
+      gfx.setColor(r, gg, bb, a)
+      if randNbr(100) < 50 then
+        local flareScale = randNbr(15) / 10
+        local rot = math.rad(randNbr(360))
+        if not cull or not img or seen(img, q.x, q.y, flareScale, q.xoffset, q.yoffset) then
+          gfx.draw(img, q.x, q.y, rot, flareScale, flareScale, q.xoffset, q.yoffset)
+        end
+      end
+      last = false
+    else
+      local oy = t == 'bazookaFlash' and q.yoffset - 20 or q.yoffset
+      if not img then
+        FAST.flush()
+        gfx.setColor(r, gg, bb, a)
+        gfx.draw(img, q.x, q.y, q.innerRotation, q.scale, q.scale, q.xoffset, oy)   -- the game's own error
+      elseif not cull or seen(img, q.x, q.y, q.scale, q.xoffset, oy) then
+        if plain(img, q.x, q.y, q.innerRotation, q.scale, q.xoffset, oy, r, gg, bb, a) then last = false
+        else last = q end
+      else
+        last = q
+      end
+    end
+  end
+  FAST.flush()
+  if last then gfx.setColor(colorFromBytes(255, 255, 255, last.alpha)) end
+end
+
+-- ---- the game's smoke loop (topParticles) ---------------------------------
+local function topParticles(p)
+  local list = p.topParticles
+  local n = #list
+  if n == 0 then return end
+  local cull = FAST.CULL
+  if cull then vx0, vy0, vx1, vy1 = FAST.view() end
+  local last
+  cur = nil
+  for i = 1, n do
+    local q = list[i]
+    local img = _G[q.sprite]
+    local r, gg, bb, a = colorFromBytes(255, 255, 255, q.alpha)
+    if not img then
+      FAST.flush()
+      gfx.setColor(r, gg, bb, a)
+      gfx.draw(img, q.x, q.y, q.innerRotation, q.scale, q.scale, q.xoffset, q.yoffset)
+    elseif not cull or seen(img, q.x, q.y, q.scale, q.xoffset, q.yoffset) then
+      if plain(img, q.x, q.y, q.innerRotation, q.scale, q.xoffset, q.yoffset, r, gg, bb, a) then last = false
+      else last = q end
+    else
+      last = q
+    end
+  end
+  FAST.flush()
+  if last then gfx.setColor(colorFromBytes(255, 255, 255, last.alpha)) end
+end
+
+-- the entry points the qm.toml patches call: true = drawn here, false = the
+-- game draws (outside a session, or after an error)
+local function run(fn)
+  if not session or FAST.failed or not (FAST.CULL or FAST.ATLAS) then return false end
+  local p = player
+  if type(p) ~= 'table' then return false end
+  local ok, err = pcall(fn, p)
+  if not ok then
+    FAST.failed = true
+    cur = nil
+    pcall(gfx.setShader)
+    pcall(gfx.setBlendMode, 'alpha')
+    log('Fast particle drawing switched off: ' .. tostring(err))
+    return false
+  end
+  return true
+end
+function QM_ReconDrawParticles() return run(particles) end
+function QM_ReconDrawTopParticles() return run(topParticles) end
+
+-- a ground decal (deco): drawn centred, at size / 10
+function QM_ReconDecoSeen(img, d)
+  if not session or not FAST.CULL or FAST.failed then return true end
+  local frame = R.frame
+  if FAST.viewFrame ~= frame then
+    FAST.viewFrame = frame
+    FAST.dv = { FAST.view() }
+  end
+  local v = FAST.dv
+  local rr = diag(img)[1] * 0.5 * abs((d.size or 0) / 10)
+  if rr ~= rr then return true end
+  local x, y = d.x, d.y
+  return not (x + rr < v[1] or x - rr > v[3] or y + rr < v[2] or y - rr > v[4])
+end
+
+-- ---- cached name matches (the game's fire update) ----------------------------
+-- fireUpdate tests every ground decal's name against "liveRoundLarge",
+-- "liveRoundMed" and "liveRoundSmall" for every fire, every second. The
+-- answer for a name never changes, so it is worked out once.
+local matches = {}
+function QM_ReconMatch(s, pat)
+  local c = matches[pat]
+  if not c then c = {} matches[pat] = c end
+  local r = c[s]
+  if r == nil then
+    r = string.match(s, pat) or false
+    c[s] = r
+  end
+  return r
+end
+
+function FAST.reset()
+  FAST.viewFrame = -1
+  cur = nil
+end
+
+-- made ahead (first frames of a mission), so the first blast doesn't pay
+-- for a new 2048 px canvas: the page for the default filter
+function FAST.prewarm()
+  if not FAST.ATLAS then return end
+  local fmin, fmag, anis = gfx.getDefaultFilter()
+  book(fmin, fmag, anis)
 end
 end
 local planRivers, placeRivers; do  -- src/world/rivers.lua
@@ -2730,6 +3056,7 @@ function leave()
   squad.SPOT.reset()
   session = nil
   PERF.reset()
+  FAST.reset()
   hudShifted = false
   R.mapOpen = false
   R.rivers = {}
@@ -12783,8 +13110,17 @@ for _,u in ipairs(V.units) do V.byTag[u.tag], V.byId[u.id] = u,u end
 function V.isUnit(s) return s and V.byTag[s.tag] ~= nil end
 -- a Recon unit's corpse (deco '<unit tag>_dead'): the game gibs and burns
 -- it like its own axis_dead bodies (qm.toml patches)
+-- (asked for every ground decal by every fire and blast: the answer for a
+-- name never changes, so it is kept)
+local isBody = {}
 rawset(_G,'QM_ReconIsBody',function(name)
-  return type(name)=='string' and V.byTag[name:match('^(.-)_dead$') or '']~=nil
+  if type(name)~='string' then return false end
+  local r = isBody[name]
+  if r == nil then
+    r = V.byTag[name:match('^(.-)_dead$') or '']~=nil
+    isBody[name] = r
+  end
+  return r
 end)
 
 function V.installFrames(states)
@@ -17698,22 +18034,33 @@ local HITCH; do  -- src/core/hitch.lua
 --     not make the graphics driver set them up mid-fight.
 --   * the game's water and ground-surface checks (inWater, groundSurfaceTell)
 --     look only at the ground areas near the point (the rivers add hundreds
---     of water circles); same answer as looping over all of them.
+--     of water circles); same answer as looping over all of them. Its
+--     building and cover checks (coveredBuilding, blastSave, insideBuilding
+--     and the rest, HITCH.POINT) get the same treatment: for the length of
+--     the call they see only the ground areas whose bounds hold their point,
+--     in list order, which are the only ones that can answer.
+--   * the log also times what runs outside Recon's update and draw: the
+--     whole of love.update and love.draw (other mods' wrappers included),
+--     the input handlers and the frame being presented, and how much Lua
+--     memory each timed function allocated.
 -- None of this changes what is drawn.
 -- ---------------------------------------------------------------------------
 HITCH = {
   LIMIT = 0.05,             -- seconds
   MAXLINES = 300,           -- per mission
   GC_BUDGET = 0.001,        -- seconds of collector work a frame
-  acc = {}, cnt = {}, explo = {}, lines = 0, prev = nil,
+  acc = {}, cnt = {}, mem = {}, explo = {}, lines = 0, prev = nil, outer = {},
   warm = nil, warmIndex = 0,
 }
 local clock = love.timer.getTime
 
-function HITCH.done(name, t, ...)
-  local acc, cnt = HITCH.acc, HITCH.cnt
+local gcount = collectgarbage
+function HITCH.done(name, t, m, ...)
+  local acc, cnt, mem = HITCH.acc, HITCH.cnt, HITCH.mem
   acc[name] = (acc[name] or 0) + clock() - t
   cnt[name] = (cnt[name] or 0) + 1
+  local d = gcount('count') - m
+  if d > 0 then mem[name] = (mem[name] or 0) + d end   -- (a collection during the call reads as 0)
   return ...
 end
 
@@ -17724,7 +18071,58 @@ function HITCH.time(name)
   local done = HITCH.done
   _G[name] = function(...)
     if not session then return native(...) end
-    return done(name, clock(), native(...))
+    return done(name, clock(), gcount('count'), native(...))
+  end
+end
+
+-- the time and memory of what runs outside Recon's own update and draw:
+-- the outermost love.update / love.draw (with other mods' wrappers), the
+-- input handlers (love.handlers) and love.graphics.present
+local function outerAdd(key, t, m)
+  local o = HITCH.outer
+  local e = o[key]
+  if not e then e = { 0, 0, 0 } o[key] = e end
+  e[1] = e[1] + clock() - t
+  e[2] = e[2] + 1
+  local d = gcount('count') - m
+  if d > 0 then e[3] = e[3] + d end
+end
+local function outerWrap(key, fn)
+  return function(...)
+    if not session then return fn(...) end
+    local t, m = clock(), gcount('count')
+    local a, b, c, d = fn(...)
+    outerAdd(key, t, m)
+    return a, b, c, d
+  end
+end
+HITCH.wraps = 0
+function HITCH.outerInstall()
+  if HITCH.wraps > 6 then return end               -- someone re-wraps every frame: stop
+  if love.update ~= HITCH.outerUpdate and type(love.update) == 'function' then
+    HITCH.outerUpdate = outerWrap('love.update', love.update)
+    love.update = HITCH.outerUpdate
+    HITCH.wraps = HITCH.wraps + 1
+  end
+  if love.draw ~= HITCH.outerDraw and type(love.draw) == 'function' then
+    HITCH.outerDraw = outerWrap('love.draw', love.draw)
+    love.draw = HITCH.outerDraw
+    HITCH.wraps = HITCH.wraps + 1
+  end
+  local gr = love.graphics
+  if gr.present ~= HITCH.outerPresent and type(gr.present) == 'function' then
+    HITCH.outerPresent = outerWrap('present', gr.present)
+    gr.present = HITCH.outerPresent
+  end
+  if type(love.handlers) == 'table' then
+    HITCH.handlerWraps = HITCH.handlerWraps or {}
+    for name, fn in pairs(love.handlers) do
+      if type(name) == 'string' and type(fn) == 'function' and HITCH.handlerWraps[name] ~= fn then
+        local w = outerWrap('on ' .. name, fn)
+        HITCH.handlerWraps[name] = w
+        love.handlers[name] = w
+      end
+    end
   end
 end
 
@@ -17732,7 +18130,9 @@ function HITCH.install()
   for _, name in ipairs({ 'createExplosion', 'addParticle', 'particleUpdate', 'topParticleUpdate', 'fireUpdate',
     'exploDamageCheck', 'destruction', 'bridgeDestruction', 'createCrater', 'confuseTroops', 'scareNeutrals',
     'inWater', 'groundSurfaceTell', 'soldierAI', 'drawState0', 'dropLoot', 'death', 'createFire',
-    'createWaterCircle', 'delayedActionUpdate' }) do
+    'createWaterCircle', 'delayUpdate', 'buffUpdate', 'getOccupantBuildingId', 'coveredBuilding',
+    'inWoodenBuilding', 'blastSave', 'insideBuilding', 'insideBunker', 'insidePillBox', 'savedByCover',
+    'vehicleUpdate', 'neutralUpdate', 'QM_ReconDrawParticles', 'QM_ReconDrawTopParticles' }) do
     HITCH.time(name)
   end
 end
@@ -17758,7 +18158,7 @@ end
 
 function HITCH.begin(p)
   HITCH.lines, HITCH.prev, HITCH.t0 = 0, nil, nil
-  HITCH.acc, HITCH.cnt, HITCH.explo = {}, {}, {}
+  HITCH.acc, HITCH.cnt, HITCH.mem, HITCH.explo, HITCH.outer = {}, {}, {}, {}, {}
   HITCH.warm, HITCH.warmIndex = nil, 0
   HITCH.write(string.format('--- %s  Recon mission start: %d ground areas, %d deco, %d KB Lua memory',
     os.date('%Y-%m-%d %H:%M:%S'), p and #(p.groundType or {}) or 0,
@@ -17777,6 +18177,7 @@ function HITCH.frame(dt)
     HITCH.session = session
     HITCH.begin(currentPlayer())
   end
+  pcall(HITCH.outerInstall)
   local now = clock()
   local prev = HITCH.prev
   if prev and dt and dt > HITCH.LIMIT then
@@ -17785,8 +18186,32 @@ function HITCH.frame(dt)
     table.sort(list, function(a, b) return a[2] > b[2] end)
     local top = {}
     for i = 1, math.min(8, #list) do
-      top[#top + 1] = string.format('%s %.1f(%d)', list[i][1], list[i][2] * 1000, HITCH.cnt[list[i][1]] or 0)
+      local kb = HITCH.mem[list[i][1]]
+      top[#top + 1] = string.format('%s %.1f(%d)%s', list[i][1], list[i][2] * 1000, HITCH.cnt[list[i][1]] or 0,
+        kb and kb >= 1 and string.format(' %dKB', math.floor(kb)) or '')
     end
+    -- outside Recon's update/draw: outer update/draw, input handlers, present
+    local outer = {}
+    for key, e in pairs(HITCH.outer) do outer[#outer + 1] = { key, e } end
+    table.sort(outer, function(a, b) return a[2][1] > b[2][1] end)
+    local ot = {}
+    for _, o in ipairs(outer) do
+      local e = o[2]
+      if e[1] >= 0.0005 or e[3] >= 64 then
+        ot[#ot + 1] = string.format('%s %.1f(%d)%s', o[1], e[1] * 1000, e[2],
+          e[3] >= 1 and string.format(' %dKB', math.floor(e[3])) or '')
+      end
+    end
+    -- the biggest allocators, whatever their time
+    local al = {}
+    for name, kb in pairs(HITCH.mem) do al[#al + 1] = { name, kb } end
+    table.sort(al, function(a, b) return a[2] > b[2] end)
+    local at = {}
+    for i = 1, math.min(5, #al) do
+      if al[i][2] >= 64 then at[#at + 1] = string.format('%s %dKB', al[i][1], math.floor(al[i][2])) end
+    end
+    local extra = (#ot > 0 and (' | outside: ' .. table.concat(ot, ', ')) or '')
+      .. (#at > 0 and (' | alloc: ' .. table.concat(at, ', ')) or '')
     local p = currentPlayer()
     local mem = collectgarbage('count')
     HITCH.write(string.format('%.1fs frame %.0f ms: update %.0f, draw %.0f, other %.0f | mem %d KB (%+d) gc %.1f | parts %d fire %d deco %d | %s%s',
@@ -17794,10 +18219,10 @@ function HITCH.frame(dt)
       dt * 1000 - (prev.updEnd - prev.updStart) * 1000 - prev.draw * 1000,
       math.floor(mem), math.floor(mem - prev.mem), prev.gc * 1000,
       p and #(p.particles or {}) or 0, p and #(p.fire or {}) or 0, p and #(p.deco or {}) or 0,
-      table.concat(top, ', '), #HITCH.explo > 0 and (' | blasts: ' .. table.concat(HITCH.explo, ', ')) or ''))
+      table.concat(top, ', '), (#HITCH.explo > 0 and (' | blasts: ' .. table.concat(HITCH.explo, ', ')) or '') .. extra))
   end
   HITCH.t0 = HITCH.t0 or now
-  HITCH.acc, HITCH.cnt, HITCH.explo = {}, {}, {}
+  HITCH.acc, HITCH.cnt, HITCH.mem, HITCH.explo, HITCH.outer = {}, {}, {}, {}, {}
   HITCH.prev = { updStart = now, updEnd = now, draw = 0, gc = 0, mem = collectgarbage('count') }
 end
 
@@ -17850,6 +18275,7 @@ function HITCH.drawWarm()
   if not session or HITCH.warm == false then return end
   local g = love.graphics
   if not HITCH.warm then
+    pcall(FAST.prewarm)
     HITCH.warm = HITCH.warmList()
     HITCH.warmIndex = 0
     HITCH.warmT = clock()
@@ -17993,6 +18419,48 @@ local function surfaceOf(ticle, e)
   return nil
 end
 
+-- the building and cover checks: each loops over every ground area testing
+-- one point (the soldier, the explosion, or x, y). For the call, the game's
+-- list is swapped for the entries whose bounds hold that point (in list
+-- order), then put back; the functions only read the list, and a nested
+-- check gets its own entries from the full list.
+HITCH.POINT = {
+  getOccupantBuildingId = 'dude', coveredBuilding = 'dude', inWoodenBuilding = 'dude', blastSave = 'dude',
+  insideBuilding = 'dude', insideBunker = 'dude', insidePillBox = 'xy',
+}
+local full, depth = nil, 0
+local function restoreAfter(p, saved, ok, ...)
+  depth = depth - 1
+  p.groundType = saved
+  if depth == 0 then full = nil end
+  if not ok then error((...), 0) end
+  return ...
+end
+function HITCH.indexPoints()
+  for name, how in pairs(HITCH.POINT) do
+    local native = rawget(_G, name)
+    if type(native) == 'function' then
+      _G[name] = function(a, b, ...)
+        local p = player
+        if not session or type(p) ~= 'table' or type(p.groundType) ~= 'table' then return native(a, b, ...) end
+        local x, y
+        if how == 'xy' then x, y = a, b
+        elseif type(a) == 'table' then x, y = a.x, a.y end
+        local list = full or p.groundType
+        local near = giNear(list, x, y)
+        if not near then return native(a, b, ...) end
+        local sub = {}
+        for i, u in ipairs(near) do sub[i] = list[u] end
+        local saved = p.groundType
+        full = list
+        depth = depth + 1
+        p.groundType = sub
+        return restoreAfter(p, saved, pcall(native, a, b, ...))
+      end
+    end
+  end
+end
+
 function HITCH.indexGround()
   local nativeWater = rawget(_G, 'inWater')
   if type(nativeWater) == 'function' then
@@ -18001,7 +18469,7 @@ function HITCH.indexGround()
       if not session or type(dude) ~= 'table' or type(p) ~= 'table' or type(p.groundType) ~= 'table' then
         return nativeWater(dude)
       end
-      local list = p.groundType
+      local list = full or p.groundType
       local near = giNear(list, dude.x, dude.y)
       if not near then return nativeWater(dude) end
       for _, u in ipairs(near) do
@@ -18018,7 +18486,7 @@ function HITCH.indexGround()
       if not session or type(ticle) ~= 'table' or type(p) ~= 'table' or type(p.groundType) ~= 'table' then
         return nativeSurface(ticle)
       end
-      local list = p.groundType
+      local list = full or p.groundType
       local near = giNear(list, ticle.x, ticle.y)
       if not near then return nativeSurface(ticle) end
       for _, u in ipairs(near) do
@@ -18455,6 +18923,7 @@ function install()
   -- hitch log, garbage collection pacing, indexed ground checks (core/hitch.lua)
   local okH, errH = pcall(function()
     HITCH.indexGround()
+    HITCH.indexPoints()
     HITCH.install()
   end)
   if not okH then log('Hitch tools not installed: ' .. tostring(errH)) end
@@ -19032,7 +19501,7 @@ love.run = function(...)
     end
   end
 
-  log('v0.68.0 installed: commander\'s table main menu (table art ' .. (deskReady() and 'loaded' or 'MISSING, using the fallback button') .. ').')
+  log('v0.69.0 installed: commander\'s table main menu (table art ' .. (deskReady() and 'loaded' or 'MISSING, using the fallback button') .. ').')
   return loop
 end
 end
