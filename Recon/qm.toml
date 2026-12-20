@@ -48,7 +48,7 @@ payload = '${lhs}${op}(QM_ReconYMax and QM_ReconYMax(${num}) or ${num})'
 # ---------------------------------------------------------------------------
 # Particles (Recon sessions only; outside one both helpers do exactly what
 # the replaced code did).
-#   1.0 already compacts via Lifecycle.update. Only 0.5.3 matches below.
+#   Keep the native 1.0 lifecycle pass. Only redirect 0.5.3 removals.
 #   particleUpdate's removals: marked, then removed in one pass when the
 #   update is done, instead of shifting the whole list once per particle.
 #   new particles: reuse the emptied tables of removed ones.
@@ -58,9 +58,9 @@ payload = '${lhs}${op}(QM_ReconYMax and QM_ReconYMax(${num}) or ${num})'
 id = "recon_particle_removal"
 name = "Recon: particle removal in one pass"
 target = "includes/particlesSystem.lua"
-pattern = 'table\.remove\(player\.particles, i\)'
+pattern = '(?P<call>(?P<fn>table\.remove|Lifecycle\.update)\(player\.particles, (?:i|dt, updateParticle)\))'
 position = "at"
-payload = 'if QM_ReconPartKill then QM_ReconPartKill(i, ticle) else table.remove(player.particles, i) end'
+payload = 'if "${fn}" == "table.remove" and QM_ReconPartKill then QM_ReconPartKill(i, ticle) else ${call} end'
 
 [[patches]]
 [patches.regex]
