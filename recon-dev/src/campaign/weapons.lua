@@ -1,0 +1,518 @@
+--@export RECON_WEAPONS, reconWeaponByTag, reconVariants, attachOption, registerVariant, reconBuild, installWeapons, weaponStats, weaponArt
+-- ---------------------------------------------------------------------------
+-- Recon weapons
+--
+-- New weapons the mod adds. Each is built by the game's own weaponCreator
+-- from the vanilla weapon it is `like` (stats for now), then given its own
+-- tag; QuarterMaster's weapon behaviour (QM.Weapons) is copied the same way.
+-- Art: assets/sprites/side_<tag>.png and top_<tag>.png (vanilla 100x100
+-- layout), loaded by QuarterMaster as the globals the game looks up; the
+-- side view is sized like the vanilla rifles (dropped weapon, portrait).
+-- The mod's own screens use reconArt_<tag>.png, the same art smaller.
+-- `crop`: where the reconArt sprite's pixels are in its 100x100 canvas.
+-- ---------------------------------------------------------------------------
+RECON_WEAPONS = {
+  {
+    tag = 'm16', name = 'M16', like = 'stg44', crop = { 22, 40, 56, 20 },
+    rests = { { 16, 7 }, { 46, 8 } },    -- where it lies on the armory hooks (sprite pixels: x, underside)
+    -- magazine options: each has its own complete sprites (side_/top_<tag>)
+    mags = { { rounds = 20, tag = 'm16' }, { rounds = 30, tag = 'm16_30' } },
+    defaultMag = 20,
+    sound = 'reconM16Shot',               -- assets/reconM16Shot.wav (old Recon flash game)
+    -- attachments: drawn as layers over the magazine sprite (side_/top_<layer>)
+    attach = {
+      { key = 'muzzle', label = 'Muzzle', options = {
+        { id = 'none', name = 'None' },
+        { id = 'supp', name = 'Suppressor', layer = 'reconPart_m16_supp', cropX = 13,
+          sound = 'reconM16sShot', range = 0.9 },
+      } },
+      { key = 'under', label = 'Underbarrel', options = {
+        { id = 'none', name = 'None' },
+        { id = 'm203', name = 'M203', layer = 'reconPart_m16_m203',
+          sound = 'reconM16m203Shot', bulk = 3 },
+      } },
+    },
+    text = 'M16, 5.56mm select-fire rifle. Light, fast and accurate, if it is kept clean.',
+    title = 'Rifle, 5.56mm, M16A1',
+    brief = 'Gas-operated, select-fire rifle designed by Eugene Stoner at ArmaLite as the AR-15 '
+      .. 'and manufactured by Colt\'s Patent Firearms. Adopted as the M16 in 1964 and issued '
+      .. 'to Army and Marine units in Vietnam from 1965-66; standardised as the M16A1 in 1967 '
+      .. 'with a forward assist and a chromed chamber. Light, short and quick to handle in '
+      .. 'jungle, but the early rifles earned a reputation for jamming until cleaning kits '
+      .. 'and better ammunition reached the field.',
+  },
+}
+reconWeaponByTag = {}
+-- every game tag the mod adds -> { base = weapon, rounds = n, opts = {attachment options} }
+-- Magazine tags are registered at start; attachment builds (e.g. m16_30_supp_m203)
+-- are made the first time a soldier carries one (reconBuild).
+reconVariants = {}
+-- Captured equipment is unlocked by card.
+-- AK-47: the old Recon flash game's side sprite (360) and sound (AK47shot);
+-- top_ak47 drawn for the mod in the vanilla top-sprite style.
+RECON_WEAPONS.enemy = {
+  {
+    tag = 'ak47', name = 'AK-47', like = 'stg44', sound = 'reconAK47Shot',
+    mags = { { rounds = 30, tag = 'ak47' } }, defaultMag = 30,
+    crop = { 25, 40, 50, 16 }, rests = { { 13, 5 }, { 43, 8 } },   -- assets/sprites/reconArt_ak47
+    brief = 'Gas-operated 7.62x39mm assault rifle designed by Mikhail Kalashnikov and adopted by the '
+      .. 'Soviet Army in 1949. Copies from the Soviet Union, China (Type 56) and the Eastern Bloc armed '
+      .. 'the NVA and the Viet Cong. Heavier and less accurate at range than the M16, but famously '
+      .. 'reliable: it fires wet, muddy and uncleaned. Captured rifles were prized by recon teams, whose '
+      .. 'muzzle report then sounded like the enemy\'s.',
+    text = 'AK-47, 7.62mm assault rifle. Rugged, simple and reliable, it keeps firing when wet and dirty.',
+    title = 'Rifle, 7.62mm, AK-47',
+  },
+}
+-- The rest of the armory, in wall order after the M16. unlock: the career
+-- rank that puts it on the wall (1: from the start). vanilla: the game's own
+-- weapon, used as it is (its tag, stats, sprites and sound). The flash
+-- weapons (side sprite from the old Recon flash game, scaled to the M16's
+-- size; top sprite drawn from it; shot sound from the flash game) take the
+-- stats of the closest vanilla weapon (`like`) with their own magazine.
+RECON_WEAPONS.extra = {
+  {tag='m1Carbine',name='M1 Carbine',vanilla=true,unlock=1,artPrefix='side_',
+   crop={24,44,70,16},rests={{20,6},{54,11}},
+   title='Carbine, cal .30, M1',
+   text='M1 Carbine, .30 caliber semi-automatic carbine. Light and handy, but weak at range.',
+   brief='Light semi-automatic carbine developed by Winchester in 1941 for rear-echelon troops, '
+     ..'officers and crews who needed more than a pistol. Over six million were made in the Second '
+     ..'World War, more than any other American service arm. In Vietnam it armed advisers, '
+     ..'Special Forces camps, the ARVN and the CIDG irregulars, and its small size and light '
+     ..'weight suited the Vietnamese soldiers who carried it. The .30 Carbine round lacks the '
+     ..'reach and stopping power of a rifle cartridge.'},
+  {tag='bar',name='BAR',vanilla=true,unlock=2,artPrefix='side_',rackScale=5,
+   crop={12,41,79,19},rests={{20,8},{63,12}},
+   title='Rifle, automatic, cal .30, M1918A2',
+   text='Browning Automatic Rifle, .30-06 automatic rifle. Heavy, but it hits hard at any range.',
+   brief='John Browning\'s automatic rifle, rushed to France in 1918 and the backbone of the '
+     ..'American rifle squad through the Second World War and Korea. The M1918A2 fires the full-power '
+     ..'.30-06 round from 20-round magazines, at a slow or fast rate selected on the receiver. At '
+     ..'nearly twenty pounds it is a load, but stocks were handed to the ARVN, the CIDG and early '
+     ..'advisers, and its long-range punch still counted in the hills.'},
+  {tag='shotgun',name='Shotgun',vanilla=true,unlock=3,artPrefix='side_',rackScale=5,
+   crop={17,42,74,19},rests={{24,12},{59,13}},
+   title='Shotgun, 12 gauge, pump action',
+   text='Pump-action 12 gauge shotgun. Devastating up close, useless at range.',
+   brief='Commercial pump-action shotguns such as the Ithaca 37, Remington 870 and Winchester '
+     ..'Model 12 were bought by the services for guards and jungle fighting. In Vietnam they found '
+     ..'a home with point men, Navy SEALs and recon teams, where a load of 00 buckshot clears the '
+     ..'trail ahead in the first seconds of a close-range ambush. Slow to reload and short ranged, '
+     ..'but nothing beats it at five meters.'},
+  {
+    tag = 'tommy', name = 'Thompson', vanilla = true, unlock = 1, artPrefix = 'side_',
+    crop = { 35, 41, 55, 16 }, rests = { { 15, 7 }, { 45, 13 } },
+    title = 'Submachine gun, cal .45, Thompson M1A1',
+    text = 'Thompson M1A1, .45 caliber submachine gun. Heavy, but it hits hard and fires fast.',
+    brief = 'The "Tommy gun", designed by John T. Thompson and made by Auto-Ordnance. The simplified '
+      .. 'M1 and M1A1 of 1942 equipped American troops through the Second World War, and stocks of '
+      .. 'them were still being handed out in Vietnam to advisers, Special Forces, the ARVN and local '
+      .. 'militias. Heavy for its size and short ranged, but its .45 ACP rounds stop a man at jungle '
+      .. 'distances and the weapon keeps working when dirty.',
+  },
+  {
+    tag = 'm3', name = 'Grease gun', vanilla = true, unlock = 1, artPrefix = 'side_',
+    crop = { 39, 43, 50, 21 }, rests = { { 6, 3 }, { 38, 7 } },
+    title = 'Submachine gun, cal .45, M3A1',
+    text = 'M3A1 "grease gun", .45 caliber submachine gun. Cheap, light and slow firing.',
+    brief = 'Stamped-steel .45 submachine gun built by General Motors\' Guide Lamp division as a '
+      .. 'cheap replacement for the Thompson, adopted in 1942 and nicknamed for its likeness to a '
+      .. 'mechanic\'s grease gun. The M3A1 stayed in service with tank crews and support units well '
+      .. 'into Vietnam, where recon men liked its light weight and slow, controllable rate of fire.',
+  },
+  {
+    tag = 'm14', name = 'M14', like = 'g43', unlock = 2, sound = 'reconM14Shot',
+    mags = { { rounds = 20, tag = 'm14' } }, defaultMag = 20,
+    crop = { 19, 42, 62, 15 }, rests = { { 17, 6 }, { 50, 11 } },
+    title = 'Rifle, 7.62mm, M14',
+    text = 'M14, 7.62mm battle rifle. Long range and hard hitting, but heavy, with a strong kick.',
+    brief = 'Springfield Armory\'s successor to the M1 Garand, adopted in 1957 and chambered for the '
+      .. '7.62mm NATO round with a 20-round box magazine. The first US troops in Vietnam carried it '
+      .. 'until the M16 replaced it from 1966-67. Accurate and powerful at long range, it was too '
+      .. 'heavy and too long for jungle work, and nearly uncontrollable on full auto, so most were '
+      .. 'locked to semi-automatic fire.',
+  },
+  {
+    tag = 'stoner63', name = 'Stoner 63', range = 350, like = 'fg42', unlock = 3, sound = 'reconStoner63Shot',
+    mags = { { rounds = 30, tag = 'stoner63' } }, defaultMag = 30,
+    crop = { 22, 42, 56, 15 }, rests = { { 14, 4 }, { 46, 7 } },
+    title = 'Rifle, 5.56mm, Stoner 63',
+    text = 'Stoner 63, 5.56mm automatic rifle. Accurate and reliable; a favorite of special forces.',
+    brief = 'A modular 5.56mm weapon system designed by Eugene Stoner after he left ArmaLite and '
+      .. 'built by Cadillac Gage: one receiver could be set up as a carbine, a rifle or a machine gun. '
+      .. 'The Navy SEALs and some Marine and Army recon units took it to Vietnam. More demanding to '
+      .. 'maintain than the M16, but accurate and steady in automatic fire.',
+  },
+  {
+    tag = 'xm177', name = 'XM177', range = 325, like = 'm2CarbineA1', unlock = 4, sound = 'reconXM177Shot',   -- full auto, the M2A1's stats
+    mags = { { rounds = 30, tag = 'xm177' } }, defaultMag = 30,
+    crop = { 29, 42, 42, 16 }, rests = { { 11, 7 }, { 34, 7 } },
+    title = 'Submachine gun, 5.56mm, XM177E2 (Colt Commando)',
+    text = 'XM177E2 "Colt Commando", 5.56mm carbine. Short and handy; loud, with less range.',
+    brief = 'Colt\'s shortened M16 with a telescoping stock and a long moderator on its 11.5-inch '
+      .. 'barrel, issued from 1967 to Special Forces, MACV-SOG and LRRP teams who needed a compact '
+      .. 'weapon for helicopter work and close jungle fighting. The short barrel costs range and '
+      .. 'velocity and makes a fierce muzzle flash and report.',
+  },
+  {
+    tag = 'm60', name = 'M60', like = 'm1919', unlock = 5, sound = 'reconM60Shot',
+    mags = { { rounds = 200, tag = 'm60' } }, defaultMag = 200,
+    crop = { 19, 42, 62, 28 }, rests = { { 17, 13 }, { 50, 13 } },
+    title = 'Machine gun, 7.62mm, M60',
+    text = 'M60, 7.62mm belt-fed machine gun. A lot of firepower; heavy and slow to handle.',
+    brief = 'The US Army\'s general purpose machine gun from 1957, borrowing from the German FG 42 '
+      .. 'and MG 42 and fed from a belt of 7.62mm NATO. Nicknamed "the Pig" by the grunts who carried '
+      .. 'it, it gave a squad its base of fire in Vietnam. Recon teams sometimes carried one to break '
+      .. 'contact, at the price of its weight and the ammunition it ate.',
+  },
+}
+-- Original Flash inventory IDs. Keep the Steam game behaviour templates.
+RECON_WEAPONS.flash={[100]='ak47'}
+do
+  local captures={
+    {91,'vcPps43','PPS-43','tommy',35,44},
+    {92,'vcMat49s','MAT-49S','m3',32,49},
+    {93,'vcSvd','SVD','g43',10,62},
+    {94,'vcMusket','Musket','g43',1,64},
+    {95,'vcBaikal','Baikal','g43',1,59},
+    {96,'vcMosin','Mosin-Nagant','g43',5,62},
+    {97,'vcRpd','RPD','m1919',100,58},
+    {98,'vcMat49','MAT-49','m3',32,40},
+    {99,'vcSks','SKS','g43',10,55},
+  }
+  -- The two supports are measured from the top left of the 68 x 32 crop.
+  -- rack supports (from the top left of the 68 x 32 crop), then the armory texts
+  local display={
+    [91]={18,10,48,13,title='Submachine gun, 7.62mm, PPS-43',
+      text='PPS-43, 7.62mm submachine gun. Compact and fast firing, short ranged.',
+      brief='Designed by Alexei Sudayev and built inside besieged Leningrad from 1942, the PPS-43 '
+        ..'is stamped steel with a folding stock: cheap, light and quick to make. It fires the '
+        ..'7.62x25mm Tokarev pistol round from a curved 35-round magazine. China copied it as the '
+        ..'Type 54, and Soviet and Chinese guns reached Main Force and local units alike.'},
+    [92]={17,11,51,12,title='Submachine gun, 9mm, MAT-49 (suppressed)',
+      text='MAT-49, suppressed submachine gun. Quiet, compact, short ranged.',
+      brief='A MAT-49 with a long suppressor in place of its barrel shroud, as carried by the '
+        ..'counter-recon teams that hunted American patrols on the infiltration routes. Captured '
+        ..'French guns were reworked in Viet Minh and Viet Cong workshops, and a quiet weapon gave '
+        ..'its owner the first shot in an ambush. The suppressor cuts its report but not its '
+        ..'short range.'},
+    [93]={18,17,59,24,title='Rifle, 7.62mm, sniper, SVD',
+      text='SVD Dragunov, 7.62mm sniper rifle. Scoped, semi-automatic, ten rounds.',
+      brief='Yevgeny Dragunov\'s semi-automatic sniper rifle, adopted by the Soviet Army in 1963 '
+        ..'with the PSO-1 telescopic sight. It fires the full-power 7.62x54R round from a 10-round '
+        ..'magazine. Few if any reached Vietnam during the war, where enemy snipers mostly used '
+        ..'scoped Mosin-Nagants, but in Recon it marks the enemy\'s best marksmen.'},
+    [94]={18,16,57,19,title='Musket, muzzle-loading',
+      text='Muzzle-loading musket. One shot, then a long reload.',
+      brief='Old muzzle-loading long guns, some from the French colonial years and some made by '
+        ..'village smiths, hung in Vietnamese homes for hunting and for driving off thieves. Early '
+        ..'in the war local guerrillas fought with whatever they had, and a musket loaded with '
+        ..'scrap and black powder still kills at close range. One shot, then a long reload.'},
+    [95]={20,14,54,20,title='Shotgun, single barrel, Baikal',
+      text='Baikal single-barrel shotgun. A hunting gun: one shot, short ranged.',
+      brief='A plain single-barrel, break-action hunting shotgun from the Soviet Izhevsk works, '
+        ..'exported under the Baikal name. Cheap and nearly unbreakable, guns like it came south '
+        ..'as aid and armed village militias and local guerrillas. One cartridge at a time, '
+        ..'deadly only at close range.'},
+    [96]={17,13,55,21,title='Rifle, 7.62mm, Mosin-Nagant',
+      text='Mosin-Nagant, 7.62mm bolt-action rifle. Slow, but powerful and accurate.',
+      brief='The Russian Empire\'s service rifle of 1891, made by the millions through two world '
+        ..'wars as the M1891/30 rifle and the M44 carbine. China built the carbine as the Type 53, '
+        ..'and both reached the NVA and the Viet Cong in large numbers. A five-round bolt action, '
+        ..'slow to fire but powerful and accurate; with a PU scope it was the enemy\'s standard '
+        ..'sniper rifle in Vietnam.'},
+    [97]={23,10,57,16,title='Machine gun, light, 7.62mm, RPD',
+      text='RPD, 7.62mm light machine gun. A 100-round belt and a bipod.',
+      brief='Vasily Degtyaryov\'s light machine gun, adopted by the Soviet Army around 1953 and '
+        ..'chambered for the same 7.62x39mm round as the AK and SKS. It feeds from a 100-round '
+        ..'belt carried in a drum under the gun and fires from a folding bipod. China built it '
+        ..'as the Type 56 light machine gun, and it was the base of fire of the NVA infantry '
+        ..'squad. Recon teams cut down captured RPDs for their point and tail men.'},
+    [98]={21,11,48,12,title='Submachine gun, 9mm, MAT-49',
+      text='MAT-49, 9mm submachine gun. Compact and reliable, short ranged.',
+      brief='The French Army\'s submachine gun from 1949, made by the Manufacture d\'Armes de Tulle. '
+        ..'Its 32-round magazine folds forward under the barrel for carrying, and a grip safety '
+        ..'keeps it from firing if dropped. Thousands were captured from the French in Indochina, '
+        ..'and Viet Minh workshops rebarrelled many of them for the Soviet 7.62x25mm round.'},
+    [99]={19,15,53,20,title='Carbine, 7.62mm, SKS',
+      text='SKS, 7.62mm semi-automatic carbine. Ten rounds, accurate and reliable.',
+      brief='Sergei Simonov\'s semi-automatic carbine, adopted by the Soviet Army after the Second '
+        ..'World War and the first to fire the 7.62x39mm round. It loads from stripper clips into '
+        ..'a fixed 10-round magazine and carries a folding bayonet. China made it as the Type 56 '
+        ..'carbine, and until AKs were plentiful it was the most common rifle of the Viet Cong and '
+        ..'the NVA.'},
+  }
+  for _,row in ipairs(captures) do
+    local id,tag,label,template,n,width=unpack(row)
+    RECON_WEAPONS.flash[id]=tag
+    local info=display[id]
+    table.insert(RECON_WEAPONS.enemy,{
+      tag=tag,name=label,like=template,rackScale=id==97 and 5 or nil,defaultMag=n,mags={{tag=tag,rounds=n}},
+      title=info.title,text=info.text,brief=info.brief,
+      sound=id==92 and 'reconM16sShot' or nil,
+      crop={16,34,68,32},rests={{info[1],info[2]},{info[3],info[4]}}
+    })
+  end
+end
+for _, list in ipairs({ RECON_WEAPONS, RECON_WEAPONS.enemy, RECON_WEAPONS.extra }) do
+  for _, w in ipairs(list) do
+    reconWeaponByTag[w.tag] = w
+    if not w.vanilla then
+      for _, m in ipairs(w.mags or { { tag = w.tag } }) do
+        reconVariants[m.tag] = { base = w, rounds = m.rounds, magTag = m.tag, opts = {} }
+      end
+    end
+  end
+end
+
+-- Pistols: the sidearm every soldier carries (art and sounds from the old
+-- Recon flash game). unlock: the career rank that puts it in the armory (on
+-- the pistol rack along the top of the wall) and in the squad folder's
+-- pistol folder. Built from the M1 Carbine, then given their own stats; no
+-- bulk, and a soldier never runs out of pistol rounds.
+squad.PISTOLS = {
+  { tag = 'colt1903', unlock = 1, name = 'Colt M1903', sound = 'reconHiPowerShot', crop = { 37, 40, 27, 20 },
+    stats = { ammo = 8, range = 160, damage = 35, recoil = 3, jam = 2 },
+    title = 'Pistol, cal .32, Colt M1903 Pocket Hammerless',
+    text = 'Colt M1903, .32 caliber pocket pistol. Small and light; weak rounds.',
+    brief = 'A slim .32 ACP pocket pistol designed by John Browning and made by Colt until 1945. The '
+      .. 'Army issued it to general officers, and old ones were still carried in Vietnam as a light '
+      .. 'last-ditch weapon.' },
+  { tag = 'm10revolver', unlock = 1, name = 'S&W Model 10', sound = 'reconColt1911Shot', crop = { 33, 40, 34, 23 },
+    stats = { ammo = 6, range = 170, damage = 50, recoil = 6, jam = 0 },
+    title = 'Revolver, cal .38, Smith & Wesson Model 10',
+    text = 'Smith & Wesson Model 10, .38 Special revolver. Six rounds; it never jams.',
+    brief = 'The Military & Police revolver, made by Smith & Wesson since 1899. The Air Force and Navy '
+      .. 'issued .38s to aircrew, and Army helicopter crews and tunnel rats carried them in Vietnam. '
+      .. 'Slow to reload, but it never jams.' },
+  { tag = 'coltCommander', unlock = 3, name = 'Colt Commander', sound = 'reconColtCommanderShot', crop = { 34, 40, 32, 26 },
+    stats = { ammo = 7, range = 160, damage = 60, recoil = 8, jam = 2 },
+    title = 'Pistol, cal .45, Colt Commander',
+    text = 'Colt Commander, .45 caliber pistol. A shorter, lighter 1911; a little less range.',
+    brief = 'Colt\'s shortened 1911 with an aluminium frame and a 4.25-inch barrel, introduced in 1950 '
+      .. 'as a lighter pistol for officers. Privately bought Commanders found their way into the '
+      .. 'holsters of advisers and Special Forces men in Vietnam.' },
+  { tag = 'hiPower', unlock = 3, name = 'Browning Hi-Power', sound = 'reconHiPowerShot', crop = { 34, 40, 32, 21 },
+    stats = { ammo = 13, range = 180, damage = 45, recoil = 5, jam = 2 },
+    title = 'Pistol, 9mm, Browning Hi-Power',
+    text = 'Browning Hi-Power, 9mm pistol. Thirteen rounds in the magazine; light recoil.',
+    brief = 'The last design of John Browning, finished by Dieudonne Saive at FN Herstal in 1935. Its '
+      .. 'double-stack 13-round magazine made it popular with special operations units, and MACV-SOG '
+      .. 'teams carried them, often with a suppressor, across the border.' },
+  { tag = 'colt1911', unlock = 4, name = 'M1911A1', sound = 'reconColt1911Shot', crop = { 33, 40, 35, 22 },
+    stats = { ammo = 7, range = 180, damage = 60, recoil = 7, jam = 2 },
+    title = 'Pistol, cal .45, M1911A1',
+    text = 'M1911A1, .45 caliber pistol. Standard issue sidearm; heavy rounds that stop a man.',
+    brief = 'John Browning\'s .45 automatic, adopted by the US Army in 1911 and improved as the M1911A1 '
+      .. 'in 1924. The standard American sidearm through two world wars, Korea and Vietnam, carried '
+      .. 'by officers, machine gunners, radiomen and tunnel rats. Seven rounds of .45 ACP.' },
+}
+squad.PISTOL, squad.PISTOL_DEFAULT = {}, 'colt1903'
+-- the career rank of the player's profile (also during a mission)
+function squad.careerRank()
+  local p = (session and session.profile) or currentPlayer()
+  return p and type(p.reconCareer) == 'table' and num(p.reconCareer.rank, 1) or 1
+end
+function squad.pistolsUnlocked(rank)
+  rank = rank or squad.careerRank()
+  local list = {}
+  for _, w in ipairs(squad.PISTOLS) do if num(w.unlock, 1) <= rank then list[#list + 1] = w end end
+  return list
+end
+function squad.pistolsAt(rank)
+  local list = {}
+  for _, w in ipairs(squad.PISTOLS) do if num(w.unlock, 1) == rank then list[#list + 1] = w end end
+  return list
+end
+for _, w in ipairs(squad.PISTOLS) do
+  w.like, w.pistol = 'm1Carbine', true
+  w.mags, w.defaultMag = { { rounds = w.stats.ammo, tag = w.tag } }, w.stats.ammo
+  squad.PISTOL[w.tag] = w
+  reconVariants[w.tag] = { base = w, rounds = w.stats.ammo, magTag = w.tag, opts = {} }
+end
+
+-- the game tag for a weapon with a given magazine
+-- the armory for this profile: the M16, the weapons its career rank has
+-- unlocked, and the captured equipment awarded by cards
+RECON_WEAPONS.base = RECON_WEAPONS[1]
+function squad.weaponsAt(rank)
+  local list = {}
+  for _, w in ipairs(RECON_WEAPONS.extra) do if num(w.unlock, 1) == rank then list[#list + 1] = w end end
+  return list
+end
+function squad.syncWeapons(p)
+  local rank = p and type(p.reconCareer) == 'table' and num(p.reconCareer.rank, 1) or 1
+  local want = { RECON_WEAPONS.base }
+  for _, w in ipairs(RECON_WEAPONS.extra) do
+    if num(w.unlock, 1) <= rank then want[#want + 1] = w end
+  end
+  if p and type(p.reconUnlocks)=='table' then
+    for _,w in ipairs(RECON_WEAPONS.enemy) do
+      if p.reconUnlocks[w.tag] then want[#want+1]=w end
+    end
+  end
+  local same = #want == #RECON_WEAPONS
+  for i = 1, #want do if RECON_WEAPONS[i] ~= want[i] then same = false end end
+  if same then return end
+  for i = #RECON_WEAPONS, 1, -1 do RECON_WEAPONS[i] = nil end
+  for i, w in ipairs(want) do RECON_WEAPONS[i] = w end
+end
+
+local function variantTag(w, rounds)
+  for _, m in ipairs(w.mags or {}) do if m.rounds == rounds then return m.tag end end
+  return w.tag
+end
+
+function attachOption(w, key, id)
+  for _, slot in ipairs(w.attach or {}) do
+    if slot.key == key then
+      for _, o in ipairs(slot.options) do if o.id == id then return o end end
+    end
+  end
+  return nil
+end
+
+function registerVariant(tag, v)
+  local txt = v.base.text
+  if v.rounds then txt = txt .. ' ' .. v.rounds .. '-round magazine.' end
+  for _, o in ipairs(v.opts) do txt = txt .. ' ' .. o.name .. '.' end
+  rawset(_G, 'weaponText_' .. tag, txt)
+  local QW = _G.QM and _G.QM.Weapons
+  if QW and QW.set then pcall(QW.set, tag, { like = v.base.like }) end
+end
+
+-- draws a magazine sprite and attachment layers into one new image
+local function layered(base, layers)
+  local w, h = base:getDimensions()
+  local c = love.graphics.newCanvas(w, h)
+  love.graphics.push('all')
+  love.graphics.setCanvas(c)
+  love.graphics.clear(0, 0, 0, 0)
+  love.graphics.origin()
+  love.graphics.setBlendMode('alpha')
+  love.graphics.setColor(1, 1, 1, 1)
+  love.graphics.draw(base, 0, 0)
+  for _, l in ipairs(layers) do love.graphics.draw(l, 0, 0) end
+  love.graphics.pop()
+  local img = love.graphics.newImage(c:newImageData())
+  pcall(function() img:setFilter(base:getFilter()) end)
+  return img
+end
+
+local function buildArt(tag, v)
+  for _, prefix in ipairs({ 'side_', 'top_', 'reconArt_' }) do
+    local base = rawget(_G, prefix .. v.magTag)
+    if type(base) == 'userdata' then
+      local layers = {}
+      for _, o in ipairs(v.opts) do
+        local l = rawget(_G, prefix .. o.layer)
+        if type(l) == 'userdata' then layers[#layers + 1] = l end
+      end
+      local ok, img = pcall(layered, base, layers)
+      rawset(_G, prefix .. tag, ok and img or base)
+      if not ok then log('could not draw ' .. prefix .. tag .. ': ' .. tostring(img)) end
+    end
+  end
+end
+
+-- the game tag for a soldier's weapon setup {rounds, muzzle, under, ...};
+-- attachment builds get their stats and sprites made here, once
+function squad.optionLock(w,key,o)
+  local need
+  if key=='rounds' and o.rounds and o.rounds>(w.defaultMag or o.rounds) then need='extendedMags'
+  elseif key=='under' and o.id~='none' then need='m203'
+  elseif o.id=='supp' or o.id=='suppressor' then need='suppressor' end
+  if not need then return end
+  local p=(session and session.profile) or currentPlayer()
+  if not (p and p.reconUnlocks and p.reconUnlocks[need]) then return need end
+end
+
+function squad.checkSetup(w,cfg)
+  if squad.optionLock(w,'rounds',cfg) then cfg.rounds=w.defaultMag end
+  for _,slot in ipairs(w.attach or {}) do
+    local o=attachOption(w,slot.key,cfg[slot.key])
+    if not o or squad.optionLock(w,slot.key,o) then cfg[slot.key]='none' end
+  end
+end
+
+function reconBuild(w, cfg)
+  squad.checkSetup(w,cfg)
+  if w.vanilla then return w.tag end              -- the game's own weapon, as it is
+  local magTag = variantTag(w, cfg.rounds)
+  local tag, opts = magTag, {}
+  for _, slot in ipairs(w.attach or {}) do
+    local o = attachOption(w, slot.key, cfg[slot.key])
+    if o and o.id ~= 'none' then
+      tag = tag .. '_' .. o.id
+      opts[#opts + 1] = o
+    end
+  end
+  if not reconVariants[tag] then
+    local v = { base = w, rounds = cfg.rounds, magTag = magTag, opts = opts }
+    reconVariants[tag] = v
+    registerVariant(tag, v)
+    buildArt(tag, v)
+  end
+  return tag
+end
+
+function installWeapons()
+  for tag, v in pairs(reconVariants) do registerVariant(tag, v) end
+  local native = rawget(_G, 'weaponCreator')
+  if type(native) == 'function' then
+    _G.weaponCreator = function(weapon, tag, ...)
+      local v = reconVariants[tag]
+      if v and type(weapon) == 'table' then
+        local ret = native(weapon, v.base.like, ...)     -- the vanilla weapon's stats
+        weapon.tag = tag
+        if v.base.range then weapon.range = v.base.range end
+        if v.rounds then weapon.ammo, weapon.maxAmmo = v.rounds, v.rounds end
+        local snd = v.base.sound
+        for i = #v.opts, 1, -1 do                        -- muzzle first, then underbarrel
+          local o = v.opts[i]
+          if o.sound then snd = o.sound end
+          if o.range and weapon.range then weapon.range = math.floor(weapon.range * o.range + 0.5) end
+          if o.bulk and weapon.bulk then weapon.bulk = weapon.bulk + o.bulk end
+        end
+        if snd and rawget(_G, snd) ~= nil then weapon.sound = snd end
+        if v.base.pistol then
+          for k, val in pairs(v.base.stats) do weapon[k] = val end
+          weapon.maxAmmo, weapon.bulk, weapon.action, weapon.rgCapable = weapon.ammo, 0, 'semi', 0
+        end
+        return ret
+      end
+      return native(weapon, tag, ...)
+    end
+  else
+    log('weaponCreator not found: Recon weapons are not available.')
+  end
+end
+
+-- a weapon's stats as the game builds them
+function weaponStats(tag)
+  if type(weaponCreator) ~= 'function' then return nil end
+  local t = {}
+  local ok = pcall(weaponCreator, t, tag)
+  return ok and t or nil
+end
+
+-- the side sprite as image + quad of its pixels (nil if the art did not load);
+-- tag: a magazine variant's or build's tag, default the weapon's own
+function weaponArt(w, tag)
+  tag = tag or w.tag
+  local img = rawget(_G, (w.artPrefix or 'reconArt_') .. tag)
+  if type(img) ~= 'userdata' then return nil end
+  w.quads = w.quads or {}
+  local q = w.quads[tag]
+  if not q or q.img ~= img then
+    pcall(function() img:setFilter('nearest', 'nearest') end)
+    local x0, x1 = w.crop[1], w.crop[1] + w.crop[3]
+    local v = reconVariants[tag]
+    for _, o in ipairs(v and v.opts or {}) do if o.cropX then x0 = math.min(x0, o.cropX) end end
+    local iw, ih = img:getDimensions()
+    q = { img = img, quad = love.graphics.newQuad(x0, w.crop[2], x1 - x0, w.crop[4], iw, ih), w = x1 - x0 }
+    w.quads[tag] = q
+  end
+  return img, q.quad, q.w, w.crop[4]
+end
+

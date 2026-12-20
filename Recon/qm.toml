@@ -1,0 +1,296 @@
+[manifest]
+version = "0.68.0"
+priority = 50
+
+[publish]
+repository = "cheekistrelok/MudandBloodRecon"
+asset = "Recon.zip"
+summary = "Lead a Ranger patrol in Vietnam across 18 mission types. Track enemy patrols, call for air support and bring your squad home to a persistent campaign."
+channel = "stable"
+
+# ---------------------------------------------------------------------------
+# Main module: menu button, Recon test field, vertical camera, HUD fix,
+# sector map (M), double-tap centring, chatter removal. All runtime hooks.
+# ---------------------------------------------------------------------------
+[[patches]]
+[patches.module]
+id = "recon_module"
+name = "recon_qm"
+source = "recon.lua"
+before = "main.lua"
+load_now = true
+
+# ---------------------------------------------------------------------------
+# Vertical map limits. Vanilla keeps soldiers, move orders, cover seeking,
+# vehicles, artillery scatter, civilians and trucks inside y 0..720 (plus a
+# few off-map margins). One patch per file routes each of those numbers
+# through QM_ReconYMax(): the vanilla number outside a Recon session, the
+# same margin from the bottom of the taller map inside one.
+# ---------------------------------------------------------------------------
+[[patches]]
+[patches.regex]
+id = "recon_ylimits_urb"
+name = "Recon: vertical map limits (urb_engine)"
+target = "includes/urb_engine.lua"
+pattern = '(?P<lhs>blasty|\.y|\.targety|\by|\btargety)(?P<op>[ \t]*(?:[<>]=?|=)[ \t]*)(?P<num>71[0-9]|72[0-9]|900|1010)\b'
+position = "at"
+payload = '${lhs}${op}(QM_ReconYMax and QM_ReconYMax(${num}) or ${num})'
+
+[[patches]]
+[patches.regex]
+id = "recon_ylimits_ai"
+name = "Recon: vertical map limits (ai)"
+target = "includes/ai.lua"
+pattern = '(?P<lhs>blasty|\.y|\.targety|\by|\btargety)(?P<op>[ \t]*(?:[<>]=?|=)[ \t]*)(?P<num>71[0-9]|72[0-9]|900|1010)\b'
+position = "at"
+payload = '${lhs}${op}(QM_ReconYMax and QM_ReconYMax(${num}) or ${num})'
+
+# ---------------------------------------------------------------------------
+# Particles (Recon sessions only; outside one both helpers do exactly what
+# the replaced code did).
+#   particleUpdate's removals: marked, then removed in one pass when the
+#   update is done, instead of shifting the whole list once per particle.
+#   new particles: reuse the emptied tables of removed ones.
+# ---------------------------------------------------------------------------
+[[patches]]
+[patches.regex]
+id = "recon_particle_removal"
+name = "Recon: particle removal in one pass"
+target = "includes/particlesSystem.lua"
+pattern = 'table\.remove\(player\.particles, i\)'
+position = "at"
+payload = 'if QM_ReconPartKill then QM_ReconPartKill(i, ticle) else table.remove(player.particles, i) end'
+
+[[patches]]
+[patches.regex]
+id = "recon_particle_pool_ps"
+name = "Recon: particle table reuse (particlesSystem)"
+target = "includes/particlesSystem.lua"
+pattern = '\bnewPart = \{\}'
+position = "at"
+payload = 'newPart = (QM_ReconNewPart and QM_ReconNewPart() or {})'
+
+[[patches]]
+[patches.regex]
+id = "recon_particle_pool_urb"
+name = "Recon: particle table reuse (urb_engine)"
+target = "includes/urb_engine.lua"
+pattern = '\bnewPart = \{\}'
+position = "at"
+payload = 'newPart = (QM_ReconNewPart and QM_ReconNewPart() or {})'
+
+[[patches]]
+[patches.regex]
+id = "recon_particle_pool_ai"
+name = "Recon: particle table reuse (ai)"
+target = "includes/ai.lua"
+pattern = '\bnewPart = \{\}'
+position = "at"
+payload = 'newPart = (QM_ReconNewPart and QM_ReconNewPart() or {})'
+
+[[patches]]
+[patches.regex]
+id = "recon_particle_pool_veh"
+name = "Recon: particle table reuse (vehicleEngine)"
+target = "includes/vehicleEngine.lua"
+pattern = '\bnewPart = \{\}'
+position = "at"
+payload = 'newPart = (QM_ReconNewPart and QM_ReconNewPart() or {})'
+
+[[patches]]
+[patches.regex]
+id = "recon_morale_0"
+name = "Recon morale_0"
+target = "includes/urb_engine.lua"
+pattern = 'soldier\.morale = soldier\.morale - randNbr\(50\)'
+position = "at"
+payload = 'soldier.morale = soldier.morale - (QM_ReconMoraleLoss and QM_ReconMoraleLoss(soldier, randNbr(50)) or randNbr(50))'
+
+[[patches]]
+[patches.regex]
+id = "recon_morale_1"
+name = "Recon morale_1"
+target = "includes/urb_engine.lua"
+pattern = 'dude\.morale = dude\.morale - randNbr\(15\)'
+position = "at"
+payload = 'dude.morale = dude.morale - (QM_ReconMoraleLoss and QM_ReconMoraleLoss(dude, randNbr(15)) or randNbr(15))'
+
+[[patches]]
+[patches.regex]
+id = "recon_morale_2"
+name = "Recon morale_2"
+target = "includes/urb_engine.lua"
+pattern = 'dude\.morale = dude\.morale - randNbr\(5\)'
+position = "at"
+payload = 'dude.morale = dude.morale - (QM_ReconMoraleLoss and QM_ReconMoraleLoss(dude, randNbr(5)) or randNbr(5))'
+
+[[patches]]
+[patches.regex]
+id = "recon_morale_3"
+name = "Recon morale_3"
+target = "includes/urb_engine.lua"
+pattern = 'dude\.morale = dude\.morale - hit'
+position = "at"
+payload = 'dude.morale = dude.morale - (QM_ReconMoraleLoss and QM_ReconMoraleLoss(dude, hit) or hit)'
+
+[[patches]]
+[patches.regex]
+id = "recon_morale_4"
+name = "Recon morale_4"
+target = "includes/urb_engine.lua"
+pattern = 'player\.deployedTroops\[u\]\.morale = player\.deployedTroops\[u\]\.morale - hit'
+position = "at"
+payload = 'player.deployedTroops[u].morale = player.deployedTroops[u].morale - (QM_ReconMoraleLoss and QM_ReconMoraleLoss(player.deployedTroops[u], hit) or hit)'
+
+[[patches]]
+[patches.regex]
+id = "recon_morale_5"
+name = "Recon morale_5"
+target = "includes/ai.lua"
+pattern = 'player\.deployedTroops\[#player\.deployedTroops\]\.morale = player\.deployedTroops\[#player\.deployedTroops\]\.morale - 5'
+position = "at"
+payload = 'player.deployedTroops[#player.deployedTroops].morale = player.deployedTroops[#player.deployedTroops].morale - (QM_ReconMoraleLoss and QM_ReconMoraleLoss(player.deployedTroops[#player.deployedTroops], 5) or 5)'
+
+[[patches]]
+[patches.regex]
+id = "recon_morale_6"
+name = "Recon morale_6"
+target = "includes/bcChecks.lua"
+pattern = 'player\.deployedTroops\[i\]\.morale = player\.deployedTroops\[i\]\.morale - 5'
+position = "at"
+payload = 'player.deployedTroops[i].morale = player.deployedTroops[i].morale - (QM_ReconMoraleLoss and QM_ReconMoraleLoss(player.deployedTroops[i], 5) or 5)'
+
+[[patches]]
+[patches.regex]
+id = "recon_fx_11455"
+name = "Recon fx_11455"
+target = "includes/urb_engine.lua"
+pattern = 'for o=1, player\.explosions\[#player\.explosions\]\.size\*player\.option_maxParticles, 1 do'
+position = "at"
+payload = 'for o=1, (QM_ReconFxCount and QM_ReconFxCount(player.explosions[#player.explosions].size*player.option_maxParticles, 32) or player.explosions[#player.explosions].size*player.option_maxParticles), 1 do'
+
+[[patches]]
+[patches.regex]
+id = "recon_fx_11731"
+name = "Recon fx_11731"
+target = "includes/urb_engine.lua"
+pattern = 'for o=1, player\.explosions\[#player\.explosions\]\.blastDamage/5, 1 do'
+position = "at"
+payload = 'for o=1, (QM_ReconFxCount and QM_ReconFxCount(player.explosions[#player.explosions].blastDamage/5, 16) or player.explosions[#player.explosions].blastDamage/5), 1 do'
+
+[[patches]]
+[patches.regex]
+id = "recon_fx_11750"
+name = "Recon fx_11750"
+target = "includes/urb_engine.lua"
+pattern = 'for o=1, player\.explosions\[#player\.explosions\]\.blastDamage/2, 1 do'
+position = "at"
+payload = 'for o=1, (QM_ReconFxCount and QM_ReconFxCount(player.explosions[#player.explosions].blastDamage/2, 22) or player.explosions[#player.explosions].blastDamage/2), 1 do'
+
+[[patches]]
+[patches.regex]
+id = "recon_fx_11714"
+name = "Recon fx_11714"
+target = "includes/urb_engine.lua"
+pattern = 'for o=1,  boop, 1 do'
+position = "at"
+payload = 'for o=1, (QM_ReconFxCount and QM_ReconFxCount(boop, 22) or boop), 1 do'
+
+[[patches]]
+[patches.regex]
+id = "recon_fast_air_mk82"
+name = "Recon Mk 82 before native blast processing"
+target = "includes/urb_engine.lua"
+pattern = 'elseif\(tag == "bombExplosion"\) then'
+position = "at"
+payload = '''
+elseif tag == "reconMk82" then
+  tag = "bombExplosion"
+  clone_sfx = bombSound:clone()
+  local bomb = {tag=tag,x=x,y=y,dad=dad,currentFrame=1,size=5,reconVisualSize=20,
+    atRadius=125,atDamage=100,blastRadius=100,blastDamage=100,
+    demoRadius=175,fragRadius=300,fragDamage=60,moraleHit=40,
+    stunRange=300,stunTime=10}
+  player.explosions[#player.explosions+1] = bomb
+  createCrater(bomb,40)
+  tempShake,tempShakeTimer = 35,3
+elseif(tag == "bombExplosion") then
+'''
+
+[[patches]]
+[patches.regex]
+id = "recon_bomb_visual_drawFiles"
+name = "Recon Mk 82 visual size (drawFiles)"
+target = "includes/drawFiles.lua"
+pattern = 'player\.explosions\[i\]\.size'
+position = "at"
+payload = '(player.explosions[i].reconVisualSize or player.explosions[i].size)'
+
+[[patches]]
+[patches.regex]
+id = "recon_bomb_visual_drawFiles_1"
+name = "Recon Mk 82 visual size (drawFiles_1)"
+target = "includes/drawFiles_1.lua"
+pattern = 'player\.explosions\[i\]\.size'
+position = "at"
+payload = '(player.explosions[i].reconVisualSize or player.explosions[i].size)'
+
+# ---------------------------------------------------------------------------
+# Recon infantry corpses (deco <unit tag>_dead, e.g. reconNVA_dead) are gibbed
+# by blasts and charred by fire like the game's axis_dead bodies.
+# ---------------------------------------------------------------------------
+[[patches]]
+[patches.regex]
+id = "recon_bodies_gib"
+name = "Recon: unit corpses can be gibbed"
+target = "includes/particlesSystem.lua"
+pattern = 'if\(place\.name == "allied_dead" or place\.name == "axis_dead"'
+position = "at"
+payload = 'if((QM_ReconIsBody and QM_ReconIsBody(place.name)) or place.name == "allied_dead" or place.name == "axis_dead"'
+
+[[patches]]
+[patches.regex]
+id = "recon_bodies_burn"
+name = "Recon: unit corpses can be burned"
+target = "includes/urb_engine.lua"
+pattern = 'elseif deco\.name == "axis_dead" or deco\.name == "allied_dead" then'
+position = "at"
+payload = 'elseif (QM_ReconIsBody and QM_ReconIsBody(deco.name)) or deco.name == "axis_dead" or deco.name == "allied_dead" then'
+
+[[patches]]
+[patches.regex]
+id = "recon_ground_guard_drawFiles"
+name = "Recon missing ground sprite guard (drawFiles)"
+target = "includes/drawFiles.lua"
+pattern = 'love\.graphics\.draw\(\s*_G\[player\.deco\[n\]\.name\],[^\r\n]*_G\[player\.deco\[n\]\.name\]:getHeight\(\s*\)/2\)'
+position = "at"
+payload = '''
+do
+  local d = player.deco[n]
+  local img = d and _G[d.name]
+  if img then
+    love.graphics.draw(img, d.x, d.y, d.rotation, d.size/10, d.size/10, img:getWidth()/2, img:getHeight()/2)
+  elseif QM_ReconMissingDeco then
+    QM_ReconMissingDeco(d,n)
+  end
+end
+'''
+
+[[patches]]
+[patches.regex]
+id = "recon_ground_guard_drawFiles_1"
+name = "Recon missing ground sprite guard (drawFiles_1)"
+target = "includes/drawFiles_1.lua"
+pattern = 'love\.graphics\.draw\(\s*_G\[player\.deco\[n\]\.name\],[^\r\n]*_G\[player\.deco\[n\]\.name\]:getHeight\(\s*\)/2\)'
+position = "at"
+payload = '''
+do
+  local d = player.deco[n]
+  local img = d and _G[d.name]
+  if img then
+    love.graphics.draw(img, d.x, d.y, d.rotation, d.size/10, d.size/10, img:getWidth()/2, img:getHeight()/2)
+  elseif QM_ReconMissingDeco then
+    QM_ReconMissingDeco(d,n)
+  end
+end
+'''

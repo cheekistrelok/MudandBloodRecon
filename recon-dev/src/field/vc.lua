@@ -1,0 +1,241 @@
+--@export (none)
+-- ---------------------------------------------------------------------------
+-- Infantry rendering and shared Flash voice banks. See vc_types.lua.
+squad.VC = { TAG = 'reconLFVC', PRONE = { pinned = true, proneAim = true, proneFire = true },
+  PINNED = { pinned = true, pinCover = true } }
+
+-- Pinned (flat, the weapon held across at his hat, as in
+-- Recon-VC-Pinned-AK): the game would draw the weapon side on along his
+-- body, so while the world is drawn a pinned VC's weapon tag points at empty
+-- art (restored right after) and his game frame is empty too; the mod draws
+-- him itself (squad.VC.drawPinned): his equipped top sprite across
+-- under the hands, then the unit's pinned frame over it.
+squad.VC.pinTags = {}
+function squad.VC.pinTag(tag)
+  local t = squad.VC.pinTags[tag]
+  if t then return t end
+  t = tostring(tag) .. 'ReconPin'
+  if not squad.VC.blank then
+    squad.VC.blank = love.graphics.newImage(love.image.newImageData(2, 2))
+  end
+  rawset(_G, 'side_' .. t, squad.VC.blank)
+  rawset(_G, 'top_' .. t, squad.VC.blank)
+  squad.VC.pinTags[tag] = t
+  return t
+end
+function squad.VC.hidePinnedGuns(p)
+  local swapped = {}
+  if not squad.VC.pinnedImg then return swapped end
+  for _, s in ipairs(p and p.deployedTroops or {}) do
+    local w = s.weapon
+    if squad.VC.isUnit(s) and squad.VC.byTag[s.tag].pinned and squad.VC.PINNED[s.state] and type(w) == 'table' and type(w.tag) == 'string' then
+      swapped[#swapped + 1] = { w, w.tag }
+      w.tag = squad.VC.pinTag(w.tag)
+    end
+  end
+  return swapped
+end
+
+-- Rotate the equipped top sprite across the pinned character's hands.
+squad.VC.topCentre={bar={45,60},shotgun={45,59},m1Carbine={44,54}}
+for _,w in ipairs(RECON_WEAPONS.enemy) do squad.VC.topCentre[w.tag]={46.5,56.5} end
+function squad.VC.drawPinned(p)
+  if not squad.VC.pinnedImg then return end
+  local g = love.graphics
+  local showAll = num(rawget(_G, 'showEnemy'), 0) == 1
+  for _, s in ipairs(p.deployedTroops or {}) do
+    local u = squad.VC.byTag[s.tag]
+    if u and u.pinned and squad.VC.PINNED[s.state] and num(s.dead,0)==0 and type(s.x)=='number'
+      and (num(s.flagged,0)>0 or showAll) then
+      local body = u.pinned
+      local bw,bh = body:getDimensions()
+      local a = showAll and 1 or math.min(1,s.flagged*100/255)
+      local rot = num(s.rotation,0)
+      g.setColor(0,0,0,math.min(a,100/255))
+      g.draw(body,s.x+2,s.y+2,rot,.5,.5,bw/2,bh/2)
+      g.setColor(1,1,1,a)
+      local tag = type(s.weapon)=='table' and s.weapon.tag
+      if tag and tag:match('ReconPin$') then tag=tag:gsub('ReconPin$','') end
+      local top = tag and rawget(_G,'top_'..tag)
+      if type(top)=='userdata' then
+        local mid=squad.VC.topCentre[tag] or squad.AMMO.GRIP[tag] or {top:getWidth()/2,top:getHeight()/2}
+        local c,sn=math.cos(rot),math.sin(rot)
+        g.draw(top,s.x-15*sn,s.y+15*c,rot+math.pi/2,1,1,mid[1],mid[2])
+      end
+      g.draw(body,s.x,s.y,rot,.5,.5,bw/2,bh/2)
+    end
+  end
+  g.setColor(1,1,1,1)
+end
+
+-- Voices: during a mission the game's axis voice lines are swapped for
+-- stand-ins (silenceChatter). The game plays a line as clone, setVolume(
+-- stepScale(speaker)), play: stepScale tells who speaks, and a Local Force
+-- VC says the closest flash Recon line instead (assets/reconVC_<set><n>.mp3);
+-- anyone else stays silent, as before.
+squad.VC.MAP = {
+  germ = { 'viet', 'vietorder' }, germIdle = { 'vietchill' }, germFiring = { 'vietfight' },
+  germPinned = { 'vietalert', 'vietmad' }, germReload = { 'viet' }, germJam = { 'vietmad' },
+  germBleed = { 'viethurt' }, germCasualty = { 'vietmad', 'vcsave' }, germBack = { 'vietorder' },
+  germTrapDoor = { 'vietorder' }, germFrag = { 'vietalert' }, germFragWarn = { 'vietalert' },
+  germArtyWarn = { 'vietalert' }, germPlaneWarn = { 'vietalert' }, germTankWarn = { 'vietalert' },
+  germBazoookaWarn = { 'vietalert' }, germFlareInc = { 'vietalert' }, germHurt = { 'vchurt' },
+  axisHurt = { 'vchurt', 'viethurt' }, axisSwing = { 'vietfight' }, huh = { 'vietalert' },
+  intelSpeak = { 'vietTransmit' }, ironCrossCall = { 'viethappy' }, germanCharge = { 'vietfight' },
+}
+squad.VC.lines = {}
+
+function squad.VC.say(prefix, vol, pitch)
+  local d = R.voiceDude
+  if type(d) ~= 'table' or not squad.VC.isUnit(d) or d.reconSilent then return end
+  if (d.reconUnit=='sniper' or d.reconUnit=='counter') and
+    (prefix=='germIdle' or prefix=='germ') then return end
+  local cats = squad.VC.MAP[prefix] or { 'viet' }
+  if (prefix == 'axisHurt' or prefix == 'germHurt') and (num(d.dead, 0) ~= 0 or num(d.health, 1) <= 0) then
+    cats = { 'vcdeath' }
+  end
+  local pool = {}
+  for _, c in ipairs(cats) do
+    for _, src in ipairs(squad.VC.lines[c] or {}) do pool[#pool + 1] = src end
+  end
+  if #pool == 0 then return end
+  local ok, s = pcall(function() return pool[love.math.random(1, #pool)]:clone() end)
+  if not ok or not s then return end
+  pcall(function()
+    s:setVolume(clamp(num(vol, 1), 0, 1))
+    s:setPitch(clamp(num(pitch, 1), 0.5, 2))
+    s:play()
+  end)
+end
+
+-- a stand-in for one of the game's axis voice sounds
+function squad.VC.voiceSource(prefix)
+  local noop = function() end
+  local mt = { __index = function() return noop end }
+  local src = setmetatable({}, mt)
+  src.clone = function()
+    local o = setmetatable({ vol = 1, pitch = 1 }, mt)
+    o.setVolume = function(self, v) self.vol = v end
+    o.setPitch = function(self, v) self.pitch = v end
+    o.play = function(self) squad.VC.say(prefix, self.vol, self.pitch) end
+    return o
+  end
+  src.play = function() squad.VC.say(prefix, 1, 1) end
+  return src
+end
+
+-- Your soldiers in Vietnam greens: every allied_<state> frame (the 29th
+-- Division grunt the squad uses) redrawn once through a shader: the pale
+-- field jacket and the grey helmet become OG-107 green, the tan webbing goes
+-- olive; skin, boots and outlines stay. Swapped in for a mission only.
+squad.GREEN = {}
+squad.GREEN_SHADER = [[
+  vec4 effect(vec4 c, Image t, vec2 tc, vec2 sc) {
+    vec4 p = Texel(t, tc);
+    if (p.a <= 0.0) return p;
+    vec3 col = p.rgb;
+    float mx = max(col.r, max(col.g, col.b));
+    float mn = min(col.r, min(col.g, col.b));
+    float lum = dot(col, vec3(0.299, 0.587, 0.114));
+    if (mx - mn < 0.16 && lum > 0.33 && !(col.r > col.g + 0.03 && col.g > col.b + 0.10)) {
+      col = mix(vec3(0.24, 0.29, 0.16), vec3(0.55, 0.60, 0.38), min(1.0, (lum - 0.33) / 0.5));
+    } else if (col.r > col.g && col.g > col.b && col.r - col.b > 0.15 && col.r - col.b < 0.35 && lum < 0.55) {
+      col = vec3(col.r * 0.82, col.g * 0.9, col.b * 0.75);
+    }
+    return vec4(col, p.a) * c;
+  }
+]]
+function squad.greenUniforms()
+  local ok, sh = pcall(love.graphics.newShader, squad.GREEN_SHADER)
+  if not ok then log('Uniform shader failed: ' .. tostring(sh)) return end
+  local names = {}
+  for name, v in pairs(_G) do
+    if type(name) == 'string' and name:match('^allied_') and type(v) == 'userdata' then
+      local okT, isImg = pcall(function() return v:typeOf('Image') end)
+      if okT and isImg then names[#names + 1] = name end
+    end
+  end
+  local g = love.graphics
+  for _, name in ipairs(names) do
+    local img = rawget(_G, name)
+    local okC, green = pcall(function()
+      local w, h = img:getDimensions()
+      local cv = g.newCanvas(w, h)
+      g.push('all')
+      g.setCanvas(cv)
+      g.clear(0, 0, 0, 0)
+      g.origin()
+      g.setShader(sh)
+      g.setBlendMode('replace')
+      g.setColor(1, 1, 1, 1)
+      g.draw(img, 0, 0)
+      g.pop()
+      local out = g.newImage(cv:newImageData())
+      out:setFilter(img:getFilter())
+      cv:release()
+      return out
+    end)
+    if okC and green then squad.GREEN[name] = green end
+  end
+  log(string.format('Vietnam uniforms: %d allied frames recoloured.', #names))
+end
+
+function squad.VC.install()
+  local states = {}
+  for name, v in pairs(_G) do
+    if type(name) == 'string' and type(v) == 'userdata' then
+      local st = name:match('^axis_(.+)$')
+      if st then states[#states + 1] = st end
+    end
+  end
+  if not squad.VC.installFrames(states) then return false end
+  local lines = 0
+  for name, v in pairs(_G) do
+    if type(name) == 'string' and type(v) == 'userdata' then
+      local set = name:match('^reconVC_(%a+)%d+$')
+      if set then
+        squad.VC.lines[set] = squad.VC.lines[set] or {}
+        table.insert(squad.VC.lines[set], v)
+        lines = lines + 1
+      end
+    end
+  end
+  -- who is speaking: the game passes the speaker to stepScale for the volume
+  local step = rawget(_G, 'stepScale')
+  if type(step) == 'function' then
+    _G.stepScale = function(dude, ...)
+      R.voiceDude = dude
+      return step(dude, ...)
+    end
+  end
+  log(string.format('Recon infantry installed (%d states, %d voice lines).', #states, lines))
+  return true
+end
+
+function squad.VC.make(s,id)
+  local u = squad.VC.byId[id] or squad.VC.units[1]
+  s.tag,s.name,s.reconUnit=u.tag,u.name,u.id
+  s.trackName=(u.id=='nva' and 'an ' or 'a ')..u.name
+  s.reconTrackExperience,s.reconRank=u.xp,u.rank
+  s.health=squad.STRAT.count(u.health,'vcSupplyStatus')
+  s.maxHealth=s.health
+  -- Readiness: +1 combat for each % (negative: less), never under 1
+  s.skill=math.max(1,u.combat+math.floor(squad.STRAT.value('vcSupplyStatus')))
+  s.helmet=0
+  if type(s.weapon)~='table' then s.weapon={} end
+  weaponCreator(s.weapon,squad.STRAT.roll(u.id))
+  return s
+end
+
+function squad.VC.spawn(x, y, id)
+  local p = currentPlayer()
+  if not p or type(spawnAxisTroops) ~= 'function' or type(p.deployedTroops) ~= 'table' then
+    return false, 'The game cannot spawn soldiers here.'
+  end
+  local before = #p.deployedTroops
+  spawnAxisTroops(x, y, '')
+  if #p.deployedTroops <= before then return false, 'No soldier was made.' end
+  squad.VC.make(p.deployedTroops[#p.deployedTroops],id)
+  return true
+end
+

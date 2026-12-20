@@ -1,0 +1,25 @@
+{
+  "schema_version": 1,
+  "id": "recon",
+  "name": "Recon",
+  "version": "0.68.0",
+  "authors": [
+    "cheeki"
+  ],
+  "description": "Vietnam Ranger patrols with 18 mission types, radio relay, extraction, squad progression and campaign intelligence.",
+  "category": "Gameplay",
+  "tags": [],
+  "load_priority": 50,
+  "game_version": ">=0.5.3",
+  "entry_patch": "qm.toml",
+  "update_keys": [],
+  "relationships": {
+    "requires": {},
+    "recommends": {},
+    "suggests": {},
+    "conflicts": {},
+    "load_after": [],
+    "load_before": [],
+    "provides": []
+  }
+}

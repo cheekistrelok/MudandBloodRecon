@@ -1,0 +1,5 @@
+/Recon.zip
+/candidate.lua
+__pycache__/
+*.pyc
+*.tmp

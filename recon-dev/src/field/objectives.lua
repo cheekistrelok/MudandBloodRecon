@@ -1,0 +1,568 @@
+--@export (none)
+-- Per-sortie state only. The board stores the seed and contract, never field references.
+local O = {}
+squad.OPS = O
+function O.foot()
+  local k=R.objective and R.objective.kind
+  return k=='breach' or k=='drop' or k=='wire'
+end
+function O.edge(north)
+  local rng=love.math.newRandomGenerator(num(R.objective.seed,1)%2147483646+(north and 79 or 71))
+  local y=R.mapH*(north and .03 or .97)
+  for i=1,100 do
+    local x=rng:random(500,R.mapW-500)
+    if not JUNGLE.wet or not JUNGLE.wet(x,y,145) then return x,y end
+  end
+  return R.mapW/2,y
+end
+local function dist(a,b) return (a.x-b.x)^2+(a.y-b.y)^2 end
+local function live(t) return t and num(t.health,0)>0 and num(t.dead,0)==0 end
+local function present(t) return live(t) and t.health>=squad.MED.DOWN and not t.reconAboard
+  and not t.reconCarriedBy and not t.reconExtracted and not t.reconEvacuated end
+local function walkOut(p,q,allies,dt)
+  local function evacuate(a)
+    if not a then return end
+    a.reconExtracted,a.selected=true,false
+    for i,t in ipairs(p.deployedTroops) do
+      if t==a then table.remove(p.deployedTroops,i) break end
+    end
+  end
+  for _,a in ipairs(allies) do
+    if present(a) and dist(a,R.mainLZ)<=230^2 then
+      if a.reconCarry then evacuate(squad.MED.release(p,a,false)) end
+      evacuate(a)
+      if not q.exitTime then
+        q.exitTime,q.done=30,true
+        R.topNote('First man across. Thirty seconds to get everyone through!')
+      end
+    end
+  end
+  if q.exitTime then
+    q.exitTime=q.exitTime-dt
+    if q.exitTime<=0 then pendingLeave=true end
+  end
+end
+local function nearest(list,o,r)
+  local best,d=nil,r*r
+  for _,a in ipairs(list) do
+    if present(a) and dist(a,o)<=d then best,d=a,dist(a,o) end
+  end
+  return best
+end
+local function finish(q,failed)
+  if q.done or q.failed then return end
+  q.failed,q.done=failed or false,not failed
+end
+local function troopGroup(x,y,n,goal,ids)
+  local _,men=squad.VC.spawnGroup(x,y,n,not goal,goal and {goal.x,goal.y},90,ids)
+  return men
+end
+local function image(g,key,x,y,width,angle)
+  local im=rawget(_G,key)
+  if not im then return end
+  local w,h=im:getDimensions()
+  g.setColor(1,1,1,1)
+  g.draw(im,x,y,angle or 0,width/w,width/w,w/2,h/2)
+end
+local art={pilot={'crash',205},pow={'camp',150},drop={'cache',56},
+ peril={'camp',115},phoenix={'camp',90},wire={'relay',55}}
+local function drawSite(o,g)
+  local k,x,y=o.kind,o.x,o.y
+  g.push('all')
+  if k=='scout' then
+    local feature=({'reconStruct_mound','reconStruct_ruins','reconStruct_camp','reconStruct_mound'})[o.task.goal]
+    image(g,feature,x,y,120)
+  elseif k=='wire' then
+    g.setColor(.1,.09,.07,1) g.setLineWidth(3) g.line(x-160,y-42,x,y,x+150,y+30)
+  elseif k=='bda' then
+    g.setColor(.14,.1,.07,.8) g.ellipse('fill',x,y,56,43)
+    image(g,'deepCrater',x,y,120)
+  end
+  if k=='village' and o.task.informant and not o.task.informant.dead then
+    g.setColor(1,.86,.33,1) g.circle('line',o.task.informant.x,o.task.informant.y,18)
+  end
+  if art[k] then image(g,'reconStruct_'..art[k][1],x,y,art[k][2]) end
+  if k=='phoenix' or (k=='pow' or k=='pilot') and not o.searched then
+    for i=1,(k=='pilot' and 1 or k=='phoenix' and 2 or 3) do
+      local key=k=='phoenix' and i==2 and 'reconVillager_1' or 'allied_idle'
+      if k=='phoenix' and o.task.contacts[i].hp<=0 then key='allied_dead' end
+      image(g,key,x-50+26*i,y+36,45,i)
+    end
+  end
+  g.setColor(.98,.83,.32,.94) g.setLineWidth(2)
+  if not o.firebase then g.circle('line',x,y,o.search and 32 or o.zone) end
+  g.setFont(font(13))
+  g.printf(o.label..(o.search and (o.searched and ' / checked' or ' / click nearby') or ''),x-150,y-(o.firebase and 284 or 55),300,'center')
+  g.pop()
+end
+local function mark(o,g,x,y)
+  g.push('all') g.setColor(.36,.09,.04,1) g.setLineWidth(2)
+  g.circle('line',x,y,6) g.setFont(font(12)) g.print('P',x+6,y-9) g.pop()
+end
+local function rescue(q,a,o)
+  q.escorts={}
+  for i=1,q.kind=='pilot' and 1 or 3 do
+    q.escorts[i]={x=o.x+18*i,y=o.y,leader=a,hp=100}
+  end
+  R.topNote('Escort survivors to the pickup zone.')
+end
+local function inspect(o,a)
+  local q=o.task
+  if q.kind=='pilot' or q.kind=='pow' then rescue(q,a,o) return end
+  q.count=q.count+1
+  if q.count>=q.goal then finish(q) end
+end
+local function place(q,k)
+  local radius=q.layout and 415 or 220
+  local x,y
+  local rng=O.rng
+  for n=1,250 do
+    x,y=rng:random(850,R.mapW-850),rng:random(1100,R.mapH-1100)
+    if k=='breach' then y=math.floor(R.mapH*.5) end
+    if k=='screen' then y=rng:random(1800,3500) end
+    local pos={x=x,y=y}
+    local ok=dist(pos,R.mainLZ)>1250^2 and not (JUNGLE.wet and JUNGLE.wet(x,y,q.layout and radius or 100))
+    for _,s in ipairs(O.sites) do if dist(pos,s)<1100^2 then ok=false end end
+    for _,s in ipairs(squad.STRUCT.live) do if dist(pos,s)<(s.r+radius)^2 then ok=false end end
+    if ok and q.layout then
+      for _,part in ipairs(q.layout) do
+        if part.key=='tentage' then
+          local tent={x=x+part.x,y=y+part.y}
+          if JUNGLE.wet and JUNGLE.wet(tent.x,tent.y,80) then ok=false end
+          for _,s in ipairs(squad.STRUCT.live) do if dist(tent,s)<(s.r+80)^2 then ok=false end end
+        end
+      end
+    end
+    if ok then break end
+  end
+  if k=='village' then
+    for _,s in ipairs(squad.STRUCT.live) do
+      if s.village then x,y,q.village=s.x,s.y,s break end
+    end
+  end
+  if not q.village and squad.STRUCT.clearObjective then
+    squad.STRUCT.clearObjective(x,y,q.layout and radius or 140)
+    if q.layout then
+      for _,part in ipairs(q.layout) do
+        if part.key=='tentage' then squad.STRUCT.clearObjective(x+part.x,y+part.y,80) end
+      end
+      JUNGLE.lastWin=nil
+      if JUNGLE.rebuildMapPoints then JUNGLE.rebuildMapPoints() end
+    end
+  end
+  local search=k=='pilot' or k=='pow' or k=='wire' or k=='bda' or k=='drop'
+  local o={x=x,y=y,task=q,kind=k,label=BOARD.typeName(k),search=search,zone=220}
+  if k=='village' and q.village then
+    q.informant=q.village.village.people[1]
+    o.zone=350
+  end
+  if k=='phoenix' then
+    q.contacts={{x=x-24,y=y+36,hp=100},{x=x+2,y=y+36,hp=100}}
+  end
+  if k=='breach' then o.label='Gap' o.zone=320 end
+  if k=='scout' then o.label=({'High ground','Firebase site','Staging area','Relay site'})[q.goal] end
+  if k=='screen' then o.label='Observation post' end
+  if k=='bda' then o.label='Impact '..(#q.sites+1) end
+  O.sites[#O.sites+1]=o
+  q.sites[#q.sites+1]=o
+  squad.SPOT.register(o,{kind='objective',range=1100,searchable=search,clickR=50,radius=110,
+    draw=drawSite,map=mark,onSearch=inspect,onReveal=function()
+      R.topNote(o.label..' located in '..sectorName(x,y)..(search and '. Move close and click the ring.' or '.'))
+      if q.village then squad.SPOT.reveal(q.village) end
+      if q.posts then squad.STRUCT.showGroup(currentPlayer(),q.posts) end
+    end})
+  return o
+end
+-- A separate AI fireteam. Only the player's chalk belongs in session.refs.
+local function fireteam(p,o)
+  local team={}
+  for i=1,4 do
+    local a={}
+    createAlliedSoldier(a)
+    weaponCreator(a.weapon,'m16')
+    a.playerControlled,a.npc,a.selected,a.faction=0,1,false,'allied'
+    a.shortcut,a.health,a.maxHealth,a.morale,a.maxMorale=0,100,100,100,100
+    a.x,a.y=o.x+(i%2==0 and 58 or -58),o.y+(i>2 and 58 or -58)
+    a.targetx,a.targety=a.x,a.y
+    a.reconRelief={x=a.x,y=a.y}
+    p.deployedTroops[#p.deployedTroops+1]=a
+    team[i]=a
+  end
+  return team
+end
+-- Let native allied infantry scan, aim and fire. Only override their movement orders.
+local function defendTeam(q)
+  local survivors=0
+  for _,a in ipairs(q.relief) do
+    if live(a) then
+      survivors=survivors+1
+      a.targetx,a.targety=a.reconRelief.x,a.reconRelief.y
+    end
+  end
+  if survivors==0 then finish(q,true) end
+end
+local function task(k,goal)
+  local q={kind=k,goal=goal,sites={},count=0,held=0,waves=0,men={},saved=0}
+  if k=='recon' or k=='headhunter' or k=='deep' or k=='surveillance' then return q end
+  if k=='attack' or k=='defend' then q.layout=squad.FIREBASE.layout(O.rng) end
+  local o=place(q,k)
+  q.site=o
+  if q.layout then
+    o.firebase=true
+    q.posts=squad.FIREBASE.build(currentPlayer(),o,q.layout)
+  end
+  if k=='bda' then for i=2,goal do place(q,k) end
+  elseif k=='attack' then
+    q.stations=squad.FIREBASE.stations(q)
+    local _,guards=squad.VC.spawnGroup(o.x,o.y,8,true,nil,90,nil,q.stations)
+    q.men=guards
+  elseif k=='pow' or k=='peril' then
+    q.men=troopGroup(o.x,o.y,4)
+    if k=='peril' then
+      q.relief=fireteam(currentPlayer(),o)
+      for i,t in ipairs(q.men) do
+        local angle=i*math.pi/2
+        local dx,dy=280*math.cos(angle),280*math.sin(angle)
+        t.x,t.y=o.x+dx,o.y+dy
+        t.targetx,t.targety=t.x,t.y
+        if t.vc then t.vc.post={t.x,t.y,o.x,o.y} end
+      end
+    end
+  elseif k=='breach' then
+    for x=500,R.mapW-400,1050 do
+      if math.abs(x-o.x)>480 then troopGroup(x,o.y,3) end
+    end
+  end
+  return q
+end
+function O.start(ob)
+  O.main,O.sites,O.elapsed=nil,{},0
+  O.rng=love.math.newRandomGenerator(num(ob.seed,1)%2147483646+17)
+  O.main=task(ob.kind,ob.goal)
+
+end
+function O.clear() O.main,O.sites,O.rng=nil,nil,nil end
+function O.signal(p)
+  local op=RADIO.operator(p)
+  local q=O.main
+  if not op or not q or q.kind~='relay' or not present(op) then return 0 end
+  return clamp(100-math.floor(math.sqrt(dist(op,q.site))/25+.5),0,100)
+end
+function O.radio(p,c)
+  local q=O.main
+  if c=='testRTX' then
+    if not q or q.kind~='relay' then return 'No relay task on this patrol.' end
+    return 'RTX signal '..O.signal(p)..'%. Move closer to '..sectorName(q.site.x,q.site.y)..' and set the right switch to Retransmit.'
+  end
+  if not q or q.kind~='screen' or q.failed or q.done then return 'TOC: No outstanding query.' end
+  if not q.contact then return 'TOC: Observe the column before reporting.' end
+  finish(q)
+  return 'TOC: Copy '..#q.men..' NVA heading south from '..q.contact..'. Reserves moving now.'
+end
+local traffic={'Checking the net','Crossing the trail','Taking fire','Moving to alternate','Objective secure','Moving to pickup'}
+local function relay(p,q,dt)
+  if RADIO.mode~=3 or RADIO.battery<=0 or not RADIO.operator(p) then return end
+  q.wait=(q.wait or 5)-dt
+  if q.wait>0 then return end
+  q.wait=12
+  local power=O.signal(p)
+  local ok=love.math.random(100)<=power
+  local msg=q.count==q.goal-1 and 'Request extraction' or traffic[q.count+1]
+  RADIO.incoming(p,'Birch Two: '..msg..' / RTX '..power..(ok and '% passed.' or '% failed.'))
+  if ok then
+    q.count=q.count+1
+    if q.count>=q.goal then finish(q) end
+  end
+end
+function O.blast(x,y,r,dmg)
+  local q=O.main
+  if not q or q.done then return end
+  for _,b in ipairs(q.contacts or q.escorts or {}) do
+    if not b.safe and (b.x-x)^2+(b.y-y)^2<r*r then b.hp=b.hp-dmg end
+  end
+end
+local function hostiles(p,o,r,includePerimeter)
+  local count=0
+  for _,t in ipairs(p.deployedTroops) do
+    if squad.VC.isUnit(t) and live(t) and (dist(t,o)<r*r or (includePerimeter and squad.FIREBASE.inside(o,t))) then count=count+1 end
+  end
+  return count
+end
+local function escort(p,q,allies,dt)
+  local survivors=0
+  for i,b in ipairs(q.escorts) do
+    if b.hp>0 and not b.safe then
+      survivors=survivors+1
+      local a=b.leader
+      if not present(a) then a=nearest(allies,b,600) b.leader=a end
+      if a then
+        local d=math.sqrt(dist(a,b))
+        if d>22+i*9 then
+          local step=math.min(1,dt*180/d)
+          b.x,b.y=b.x+(a.x-b.x)*step,b.y+(a.y-b.y)*step
+        end
+      end
+      if hostiles(p,b,95)>0 then b.hp=b.hp-12*dt end
+      if b.hp>0 and (dist(b,R.mainLZ)<220^2 or HELI.active and HELI.phase=='wait' and HELI.mission=='extract' and dist(b,HELI)<220^2) then
+        b.safe=true q.saved=q.saved+1
+      end
+    end
+  end
+  if survivors==0 then finish(q,q.saved==0) end
+end
+function O.draw()
+  local g=love.graphics
+  g.push('all')
+  local q=O.main
+  if q then
+    if q.kind=='breach' and R.mainLZ then
+      g.setColor(.76,.92,.52,.85) g.setLineWidth(2)
+      g.circle('line',R.mainLZ.x,R.mainLZ.y,230)
+      g.setFont(font(16))
+      g.print('EXIT',R.mainLZ.x-18,R.mainLZ.y-14)
+    end
+    for _,b in ipairs(q.escorts or {}) do
+      if not b.safe then
+        image(g,b.hp>0 and 'allied_idle' or 'allied_dead',b.x,b.y,42)
+        if b.hp>0 then g.setColor(.9,.84,.51,1) g.rectangle('fill',b.x-9,b.y-16,18*b.hp/100,2) end
+      end
+    end
+  end
+  g.pop()
+end
+local function hold(p,q,near,dt)
+  local o=q.site
+  if not q.active and not near then return end
+  q.active=true
+  if near then q.held=q.held+dt end
+  if q.waves<2 and q.held>=q.waves*42 then
+    local dir=q.waves==0 and 1 or -1
+    local wave=troopGroup(o.x+dir*710,o.y-280,5,o)
+    for _,t in ipairs(wave) do q.men[#q.men+1]=t end
+    q.waves=q.waves+1
+    R.topNote(o.label..': inbound from '..(dir==1 and 'east' or 'west')..'.')
+  end
+  if q.informant then
+    local v=q.informant
+    if hostiles(p,v,95)>0 then q.exposed=(q.exposed or 0)+dt end
+    if (q.exposed or 0)>=12 then v.dead=true end
+    if v.dead then finish(q,true) return end
+  end
+  if q.contacts then
+    for _,b in ipairs(q.contacts) do
+      if hostiles(p,b,100)>0 then b.hp=b.hp-10*dt end
+      if b.hp<=0 then finish(q,true) return end
+    end
+  end
+  local close=hostiles(p,o,145)
+  q.overrun=math.max(0,(q.overrun or 0)+dt*(close>0 and 1 or -1))
+  if q.overrun>=25 then finish(q,true)
+  elseif q.waves==2 and q.held>=90 and near and hostiles(p,o,320,o.firebase)==0 then finish(q) end
+end
+local function screen(q,near,dt)
+  local o=q.site
+  if not q.active then
+    if not near then return end
+    q.active=true
+    q.men=troopGroup(o.x,o.y-1050,5,{x=o.x,y=o.y+1200},{'nva','nva','nva','nva','nva'})
+    q.wait=150
+    R.topNote('Watch north. Report the column via TOC > Answer Query.')
+  end
+  q.wait=q.wait-dt
+  local any=false
+  for _,t in ipairs(q.men) do
+    if t.reconSpotted and not q.contact then
+      q.contact=sectorName(t.x,t.y)
+      R.topNote('Column sighted. TOC > Answer Query now.')
+    end
+    if live(t) then
+      any=true
+      if t.y>o.y+820 then finish(q,true) return end
+    end
+  end
+  if q.wait<=0 or not any and not q.contact then finish(q,true) end
+end
+local function updateTask(p,q,allies,dt)
+  local k,o=q.kind,q.site
+  if q.relief then defendTeam(q) end
+  if q.crossed then walkOut(p,q,allies,dt) return end
+  if q.failed or q.done then return end
+  if q.escorts then escort(p,q,allies,dt) return end
+
+  if k=='deep' then
+    if O.elapsed>=1440 and not HELI.active and HELI.call(p,'extract') then
+      q.done=true
+      R.topNote('0600. Pickup inbound to original LZ. One pass only.')
+    end
+    return
+  end
+  if not o then return end
+  local near
+  if o.spotted and o.firebase then
+    for _,a in ipairs(allies) do
+      if present(a) and squad.FIREBASE.inside(o,a) then near=a break end
+    end
+  elseif o.spotted then near=nearest(allies,o,o.zone) end
+  if k=='relay' then relay(p,q,dt)
+  elseif k=='scout' and near then finish(q)
+  elseif k=='screen' then screen(q,near,dt)
+  elseif k=='breach' then
+    if near and not q.crossed then
+      q.crossed=true
+      R.topNote('Gap located. Move north to the exit at '..sectorName(R.mainLZ.x,R.mainLZ.y)..'.')
+    end
+    if q.crossed then walkOut(p,q,allies,dt) end
+  elseif k=='attack' or k=='peril' then
+    q.left=0
+    for _,t in ipairs(q.men) do if live(t) then q.left=q.left+1 end end
+    if q.left==0 and near then
+      if k=='peril' then finish(q) return end
+      q.held=q.held+dt
+    end
+    if q.held>=15 then finish(q) end
+  elseif k=='defend' or k=='village' or k=='phoenix' then hold(p,q,near,dt) end
+end
+function O.spots(p)
+  local count=0
+  for _,t in ipairs(p.deployedTroops or {}) do
+    if squad.VC.isUnit(t) and t.reconSpotted and live(t) then count=count+1 end
+  end
+  return count
+end
+function O.update(p,dt)
+  if not O.main or not R.mission or pause==1 or HELI.mission=='insert' and HELI.aboard() then return end
+  if O.main.kind=='deep' and O.main.done and not HELI.active then pendingLeave=true return end
+  local allies=squad.VC.alive(p)
+  if #allies==0 then
+    if O.main.escorts and not O.main.done and HELI.active and HELI.phase=='wait' then
+      escort(p,O.main,allies,dt)
+    end
+    return
+  end
+  O.elapsed=O.elapsed+dt*CLOCK.RATE/60
+  if RADIO.mode==3 and RADIO.battery>0 and RADIO.operator(p) then
+    RADIO.rtxDrain=(RADIO.rtxDrain or 0)+dt*(RADIO.power=='high' and 2 or 1)
+    if RADIO.rtxDrain>=30 then RADIO.rtxDrain=RADIO.rtxDrain-30 RADIO.battery=RADIO.battery-1 end
+  end
+  updateTask(p,O.main,allies,dt)
+
+end
+function O.status(q,p)
+  local k=q.kind
+  if q.failed then return 'Failed - extract' end
+  if q.exitTime then return 'Foot exit closes in '..math.ceil(q.exitTime)..' seconds' end
+  if q.done and not q.escorts then return 'Ready for pickup' end
+  if k=='headhunter' then return 'Confirmed '..R.mission.vcKills..' of '..q.goal..' kills' end
+  if k=='recon' then return 'Tasking calls for '..q.goal..' percent' end
+  if k=='surveillance' then return O.spots(p)..' of '..q.goal..' still in sight or accounted for' end
+  if k=='deep' then return 'Pickup in '..math.ceil(1440-O.elapsed)..' game min' end
+  if q.escorts then
+    for _,b in ipairs(q.escorts) do
+      if not b.safe and b.hp>0 and not b.leader then return 'Recover survivor at '..sectorName(b.x,b.y) end
+    end
+    return q.saved..' of '..#q.escorts..' safe at the LZ'
+  end
+  if q.crossed then return 'Moving to northern exit '..sectorName(R.mainLZ.x,R.mainLZ.y) end
+  local o=q.site
+  for _,s in ipairs(q.sites) do if not s.searched then o=s break end end
+  if not o.spotted then
+    return k=='bda' and q.count..' of '..q.goal..' impacts checked. Searching for the next site' or 'Still searching, no visual'
+  end
+  local grid=sectorName(o.x,o.y)
+  if k=='relay' then return 'Relay at '..grid..', '..q.count..' of '..q.goal..' messages passed' end
+  if k=='screen' and q.active then return (q.contact and 'Answer Query ' or 'Watch north ')..math.ceil(q.wait)..'s' end
+  if q.active then
+    local warning=q.overrun>0 and ' Overrun in '..math.ceil(25-q.overrun) or q.held>=90 and ' Secure ring' or ''
+    if q.exposed then warning=' Informant '..math.max(0,math.ceil(100-q.exposed*100/12))..'%' end
+    if q.contacts then warning=' Contact '..math.max(0,math.ceil(math.min(q.contacts[1].hp,q.contacts[2].hp)))..'%' end
+    return grid..' Hold '..math.min(90,math.floor(q.held))..'/90s'..warning
+  end
+  if k=='peril' and o.spotted then return grid..' Encircling VC '..(q.left or #q.men)..' / reach team' end
+  if k=='attack' and o.spotted then return grid..' Guards '..(q.left or #q.men)..' Hold '..math.floor(q.held)..'/15s' end
+  return 'Site located in '..grid..(k=='bda' and ', '..q.count..' of '..q.goal..' impacts checked' or '')
+end
+-- Radio and debrief use the same counters, including kills from support.
+function O.assess(p,ob,refs)
+  local kills,lost=0,0
+  for _,pair in ipairs(refs or {}) do
+    kills=kills+math.max(0,num(pair.field.kills,0)-num(pair.ref and pair.ref.kills,0))
+    lost=lost+num(pair.lost,0)
+  end
+  local m=R.mission or {}
+  kills=math.max(kills,num(m.vcKills,0))
+  local cover=num(m.coverN,0)
+  local met,bonus=O.results(ob,kills,cover,O.spots(p),lost,refs or {})
+  return met,bonus,cover,kills
+end
+
+function RADIO.sitrep(p)
+  local ob=R.objective or {kind='recon',goal=0}
+  local done,bonus,coverage=O.assess(p,ob,session and session.refs)
+  local task=BOARD.typeName(ob.kind)
+  local status=done and RADIO.pick({'objective secure','task complete','mission objective met'})
+    or O.main and O.main.failed and 'objective failed'
+    or RADIO.pick({'objective outstanding','task still open','objective incomplete'})
+  if O.main and not O.main.failed and (not done or O.main.escorts) then
+    status=status..'. '..O.status(O.main,p)
+  end
+  local card=bonus and RADIO.pick({'Kill card conditions met so far','Still good for the kill card','Kill card requirement met'})
+    or RADIO.pick({'Kill card requirement not met','Negative on the kill card','Kill card conditions unmet'})
+  if O.main and O.main.failed then card='Kill card unavailable' end
+  local fmt=RADIO.pick({
+    'TOC, Birch Six. SITREP. Covered %d percent of the AO. %s, %s. %s. Over.',
+    'Control, this is Birch. Patrol report follows. %d percent swept. %s, %s. %s. Over.',
+    'TOC, Birch Six on the net. We have checked %d percent of the AO. %s, %s. %s. How copy?'
+  })
+  return string.format(fmt,coverage,task,status,card)
+end
+
+-- One turnaround clock per aircraft service. Count mission minutes, never wall time.
+function RADIO.turnaround(key)
+  RADIO.cooldowns=RADIO.cooldowns or {}
+  RADIO.cooldowns[key]=120
+  return RADIO.pick({
+    ' Figure two hours before we can cover you again.',
+    ' Allow two hours for turnaround.',
+    ' Next sortie in two hours, Birch.'
+  })
+end
+function RADIO.cooling(ch,opt)
+  local key=ch.cobra and 'cobra' or ch.fast and 'fast' or ch.bird and 'bird' or opt.call=='spectre' and 'spectre'
+  local minutes=key and RADIO.cooldowns and RADIO.cooldowns[key]
+  if not minutes or minutes<=0 then return false end
+  local n=math.ceil(minutes)
+  local wait=(n>=60 and (math.floor(n/60)..(n>=120 and ' hours' or ' hour')) or '')
+  if n%60>0 then wait=wait..(n>=60 and ' ' or '')..(n%60)..(n%60==1 and ' minute' or ' minutes') end
+  local line=ch.name..': '..string.format(RADIO.pick({
+    'Negative, Birch. Still turning the aircraft around. Try again in %s, out.',
+    'Birch, unable at this time. Next aircraft available in %s, over.',
+    'Stand down on that request. We need another %s before we can get back on station.'
+  }),wait)
+  RADIO.popup=nil
+  RADIO.answer(line)
+  playSound('reconRadioCall')
+  return true
+end
+
+-- Only rewards consult exposure. Mission success is always objective + live extraction.
+function O.results(ob,kills,coverage,spots,lost,refs)
+  local q=O.main or {}
+  local goal=q.done or (q.saved or 0)>0
+  if ob.kind=='headhunter' then goal=kills>=ob.goal
+  elseif ob.kind=='recon' then goal=coverage>=ob.goal
+  elseif ob.kind=='surveillance' then goal=spots>=ob.goal end
+  local bonus=BOARD.tasks[ob.kind][3]
+  local earned=false
+  if bonus=='safe' then earned=lost<=0
+  elseif bonus=='quiet' then earned=not (R.mission and R.mission.squadSpotted)
+  elseif bonus=='fast' then earned=(O.elapsed or 0)<300
+  elseif bonus=='deep' then earned=kills>=25 or coverage>=25
+  elseif bonus=='prisoners' then earned=q.saved==3
+  elseif bonus=='passive' then
+    earned=kills==0 and not (R.mission and R.mission.engaged)
+    for _,pair in ipairs(refs) do
+      if num(pair.field.shots,0)>num(pair.base and pair.base.shots,0) then earned=false end
+    end
+  end
+  return goal,earned
+end

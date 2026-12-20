@@ -1,0 +1,69 @@
+-- Run in the LuaJIT harness with the decoded sprite registry as argument.
+local registry=...
+local f=assert(io.open('reconreleases/MudandBloodRecon/Recon/recon.lua','rb'))
+local src=f:read('*a') f:close()
+love.run=function() end
+local S,J,W,V=assert(loadstring(src..'\nreturn squad,JUNGLE,reconWeaponByTag,reconVariants'))()
+local missing={}
+local function check(k)
+ if k and not registry[k] then missing[k]=true end
+end
+for k,v in pairs(registry) do _G[k]=v end
+for _,d in pairs(S.STRUCT.KINDS) do
+ check(d.img) check(d.dead) if d.under then check(d.under[1]) end
+end
+for _,item in ipairs(S.ITEMS) do check(item.sprite) end
+for k,w in pairs(W) do
+ if w.vanilla then check('top_'..k) check('side_'..k) end
+end
+for tag,v in pairs(V) do
+ if not S.PISTOL[tag] then check('top_'..tag) else check('reconPTop_'..tag) end
+ check('side_'..tag)
+ check('reconArt_'..tag)
+end
+local seen={}
+local function validate(p)
+ for _,d in ipairs(p.deco) do assert(d.name) check(d.name) seen[d.name]=true end
+end
+for seed=1,500 do
+ math.randomseed(seed)
+ J.grid={} J.vgrid={}
+ local vil=S.VILLAGE
+ vil.list={}
+ local site={x=900,y=900,planned={x=900,y=900}}
+ vil.layout(site.planned)
+ local p={deco={},groundType={}}
+ vil.spawn(p,site)
+ vil.show(p,site)
+ validate(p)
+ vil.blast(p,900,900,800,200,800)
+ validate(p)
+end
+for _,k in ipairs({'wellDestroyed','reconVil_roof_dead','reconVil_basket','reconVil_basket2','potatoPot1_post'}) do assert(seen[k],k) end
+for _,k in ipairs({'antena_destroyed','antena_floor','antena_roof','barrelDebris1','barrelDebris3','crate1_destroyed'}) do check(k) end
+S.VC.spawnGroup=function() end
+J.wet=function() return false end
+local st=S.STRUCT
+local add=st.addSite
+st.addSite=function(p,d,...)
+ d.grouped=true
+ return add(p,d,...)
+end
+for _,spawn in ipairs({S.HVT.spawn_radio,S.HVT.spawn_cache}) do
+ local p={deco={},groundType={}}
+ st.live={}
+ spawn(p,500,500,{name='Test'})
+ st.showGroup(p,st.live)
+ validate(p)
+ local a=st.live[1]
+ p.explosions={{x=a.x,y=a.y,blastRadius=200,blastDamage=300}}
+ st.blast(p,a.x,a.y)
+ assert(a.destroyed)
+ validate(p)
+end
+assert(seen.antena_roof and seen.antena_destroyed)
+local bad={}
+for k in pairs(missing) do bad[#bad+1]=k end
+table.sort(bad)
+assert(#bad==0,table.concat(bad,', '))
+return 'PASS - village layouts and destruction over 500 seeds, structures, equipment, weapon art'
