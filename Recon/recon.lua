@@ -5473,8 +5473,10 @@ function WEATHER.draw(p)
 end
 
 function drawSessionHud(g, p)
-  pcall(squad.drawKitBar, g, p)
-  pcall(squad.ROE.draw, g, p)
+  local ok, err = pcall(squad.drawKitBar, g, p)
+  if not ok and not session.kitError then session.kitError=true log('Kit draw: '..tostring(err)) end
+  ok, err = pcall(squad.ROE.draw, g, p)
+  if not ok and not session.roeError then session.roeError=true log('ROE draw: '..tostring(err)) end
 end
 
 function drawMenuButton(g)
@@ -18946,10 +18948,31 @@ function install()
     endHudShift()
     ZOOM.injected = false
     if not ok then error(err, 0) end
+    -- Finish the patrol UI on the same target as the battlefield, before
+    -- any external draw wrappers regain control.
+    if session and R.drawPatrol then R.drawPatrol(p) end
   end)
 
   local write = love.filesystem and love.filesystem.write
-  if write then
+  local store = rawget(_G, 'ProfileStore')
+  if store and type(store.save) == 'function' then
+    -- 1.0 verifies the serialized bytes, including its pending file. Never
+    -- rewrite them in filesystem.write or commit the temporary field profile.
+    local save = store.save
+    store.save = function(slot, profile, ...)
+      if session and profile == currentPlayer() then return true end
+      if type(profile) ~= 'table' or profile ~= squad.SAVE.bound then
+        return save(slot, profile, ...)
+      end
+      if not squad.SAVE.save('with the game save') then return false end
+      local fields = squad.SAVE.gather(profile)
+      for k in pairs(fields) do profile[k] = nil end
+      local ok, result, reason = pcall(save, slot, profile, ...)
+      for k, v in pairs(fields) do profile[k] = v end
+      if not ok then error(result, 0) end
+      return result, reason
+    end
+  elseif write then
     local saves = { ['saveMNB2.lua'] = true, ['saveMNB3.lua'] = true, ['backUp.lua'] = true }
     squad.SAVE.rawWrite = write
     love.filesystem.write = function(filename, data, ...)
@@ -19428,6 +19451,18 @@ love.run = function(...)
   -- game loop calls before love.mousepressed. A mod or loader that later
   -- replaces love.mousepressed without chaining can't bypass the table.
   local handlers = love.handlers
+  -- Dispatch patrol toggles once, even if another mod replaces keypressed.
+  local patrolKey = love.keypressed
+  if handlers and handlers.keypressed then
+    local dispatch = handlers.keypressed
+    handlers.keypressed = function(key, scancode, repeated, ...)
+      if session and not R.debugOpen() and (key == 'm' or key == 'r' or session.confirmLeave) then
+        if not repeated then return patrolKey(key, scancode, repeated, ...) end
+        return
+      end
+      return dispatch(key, scancode, repeated, ...)
+    end
+  end
   if handlers and handlers.wheelmoved then
     local hw = handlers.wheelmoved
     handlers.wheelmoved = function(dx, dy, ...)
@@ -19477,9 +19512,52 @@ love.run = function(...)
     end
   end
 
+  function R.drawPatrol(p)
+    R.patrolDrawn = true
+    local g = love.graphics
+    g.push('all')
+    g.origin()
+    g.setScissor()
+    g.setShader()
+    g.setBlendMode('alpha')
+    g.setColor(1,1,1,1)
+    if g.setStencilTest then g.setStencilTest() end
+    if g.setColorMask then g.setColorMask(true,true,true,true) end
+    if ZOOM.z ~= 1 and rawget(_G, 'selecting') and ZOOM.selRaw and love.mouse.isDown(1) then
+      local mx, my = love.mouse.getPosition()
+      g.setColor(0, 150 / 255, 0, 1)
+      g.rectangle('line', ZOOM.selRaw[1], ZOOM.selRaw[2], mx - ZOOM.selRaw[1], my - ZOOM.selRaw[2])
+    end
+    if RADIO.air then RADIO.FAST.fly(g) end
+    drawSessionHud(g, p)
+    -- search results (R.topNote), at the top of the screen
+    if R.note and not R.debugOpen() then
+      g.setFont(font(16))
+      outlinedText(g, R.note.text, 190, 56, 900, 'center', 0.98, 0.88, 0.57, math.min(1, R.note.t * 2))
+    end
+    if not R.debugOpen() then                  -- (not over Cheeki's debug menu)
+      local okMh, overMed = pcall(squad.MED.hud, g, p)
+      if okMh and overMed then
+      elseif not squad.EnemyTracks.hud(g, p) then
+        local okHh, overH = pcall(squad.HVT.hud, g, p, love.mouse.getPosition())
+        local okSh, overStruct = true, okHh and overH
+        if not overStruct then okSh, overStruct = pcall(squad.STRUCT.hud, g, p) end
+        if not (okSh and overStruct) then pcall(squad.VC.drawHud, g, p) end
+      end
+      local okr, errr = pcall(RADIO.draw, g, p)
+      if not okr then log('Radio draw error: ' .. tostring(errr)) RADIO.open = false end
+      if R.mapOpen then drawMap(g, p) end
+      if RADIO.air then RADIO.FAST.draw(g,p) end
+      if session.camera and pause~=1 then squad.PHOTO.draw(g,p) end
+    end
+    if session.confirmLeave then R.leaveWarning(g) end
+    g.pop()
+  end
+
   love.draw = function(...)
     R.frame = num(R.frame, 0) + 1
     local drawT0 = love.timer.getTime()
+    R.patrolDrawn = false
     if originalDraw then originalDraw(...) end
     local g = love.graphics
     g.push('all')
@@ -19487,33 +19565,7 @@ love.run = function(...)
     g.setScissor()
     local p = currentPlayer()
     if session and p then
-      if ZOOM.z ~= 1 and rawget(_G, 'selecting') and ZOOM.selRaw and love.mouse.isDown(1) then
-        local mx, my = love.mouse.getPosition()
-        g.setColor(0, 150 / 255, 0, 1)
-        g.rectangle('line', ZOOM.selRaw[1], ZOOM.selRaw[2], mx - ZOOM.selRaw[1], my - ZOOM.selRaw[2])
-      end
-      if RADIO.air then RADIO.FAST.fly(g) end
-      drawSessionHud(g, p)
-      -- search results (R.topNote), at the top of the screen
-      if R.note and not R.debugOpen() then
-        g.setFont(font(16))
-        outlinedText(g, R.note.text, 190, 56, 900, 'center', 0.98, 0.88, 0.57, math.min(1, R.note.t * 2))
-      end
-      if not R.debugOpen() then                  -- (not over Cheeki's debug menu)
-        local okMh, overMed = pcall(squad.MED.hud, g, p)
-        if okMh and overMed then
-        elseif not squad.EnemyTracks.hud(g, p) then
-          local okHh, overH = pcall(squad.HVT.hud, g, p, love.mouse.getPosition())
-          local okSh, overStruct = true, okHh and overH
-          if not overStruct then okSh, overStruct = pcall(squad.STRUCT.hud, g, p) end
-          if not (okSh and overStruct) then pcall(squad.VC.drawHud, g, p) end
-        end
-        local okr, errr = pcall(RADIO.draw, g, p)
-        if not okr then log('Radio draw error: ' .. tostring(errr)) RADIO.open = false end
-        if R.mapOpen then drawMap(g, p) end
-        if RADIO.air then RADIO.FAST.draw(g,p) end
-        if session.camera and pause~=1 then squad.PHOTO.draw(g,p) end
-      end
+      if not R.patrolDrawn then R.drawPatrol(p) end
     elseif onMainMenu() then
       if deskReady() then
         if desk.screen == 'squad' then squad.draw(g)
@@ -19541,7 +19593,6 @@ love.run = function(...)
       g.setFont(font(14))
       outlinedText(g, message, 10, 690, 1260, 'center', 0.98, 0.88, 0.57, 1)
     end
-    if session and session.confirmLeave then R.leaveWarning(g) end
     g.pop()
     if session then
       pcall(HITCH.drawWarm)

@@ -155,8 +155,10 @@ function WEATHER.draw(p)
 end
 
 function drawSessionHud(g, p)
-  pcall(squad.drawKitBar, g, p)
-  pcall(squad.ROE.draw, g, p)
+  local ok, err = pcall(squad.drawKitBar, g, p)
+  if not ok and not session.kitError then session.kitError=true log('Kit draw: '..tostring(err)) end
+  ok, err = pcall(squad.ROE.draw, g, p)
+  if not ok and not session.roeError then session.roeError=true log('ROE draw: '..tostring(err)) end
 end
 
 function drawMenuButton(g)

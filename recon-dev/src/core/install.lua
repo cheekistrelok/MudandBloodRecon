@@ -438,10 +438,31 @@ function install()
     endHudShift()
     ZOOM.injected = false
     if not ok then error(err, 0) end
+    -- Finish the patrol UI on the same target as the battlefield, before
+    -- any external draw wrappers regain control.
+    if session and R.drawPatrol then R.drawPatrol(p) end
   end)
 
   local write = love.filesystem and love.filesystem.write
-  if write then
+  local store = rawget(_G, 'ProfileStore')
+  if store and type(store.save) == 'function' then
+    -- 1.0 verifies the serialized bytes, including its pending file. Never
+    -- rewrite them in filesystem.write or commit the temporary field profile.
+    local save = store.save
+    store.save = function(slot, profile, ...)
+      if session and profile == currentPlayer() then return true end
+      if type(profile) ~= 'table' or profile ~= squad.SAVE.bound then
+        return save(slot, profile, ...)
+      end
+      if not squad.SAVE.save('with the game save') then return false end
+      local fields = squad.SAVE.gather(profile)
+      for k in pairs(fields) do profile[k] = nil end
+      local ok, result, reason = pcall(save, slot, profile, ...)
+      for k, v in pairs(fields) do profile[k] = v end
+      if not ok then error(result, 0) end
+      return result, reason
+    end
+  elseif write then
     local saves = { ['saveMNB2.lua'] = true, ['saveMNB3.lua'] = true, ['backUp.lua'] = true }
     squad.SAVE.rawWrite = write
     love.filesystem.write = function(filename, data, ...)
