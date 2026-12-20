@@ -8,10 +8,12 @@ love.math.random=function(a,b) calls=calls+1 return 1 end
 local ak=squad.drawCard(p)
 assert(ak.id=='ak47' and not ak.rarity and calls==1 and #p.reconHand==1)
 for _,d in ipairs(squad.CARDS) do if d.once then p.reconUnlocks[d.id]=true assert(not d.rarity) end end
+local handCount=0
+for _,d in ipairs(squad.CARDS) do if d.hand then handCount=handCount+1 end end
 for tier=1,5 do
  local rolls=-1
  love.math.random=function(a,b)
-  if b==9 and rolls==-1 then rolls=0 return 1 end
+  if rolls==-1 then assert(b==handCount) rolls=0 return 1 end
   assert(a==1 and b==6)
   rolls=rolls+1
   return rolls<tier and 6 or 3

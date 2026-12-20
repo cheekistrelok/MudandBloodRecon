@@ -67,8 +67,9 @@ function install()
   -- no panic for your soldiers: pinned instead
   wrap('soldierAI', squad.VC.noPanic)
   wrap('thirdPartyAI',function(native,t,...)
-    if session and t and t.reconRelief then
-      t.targetx,t.targety=t.reconRelief.x,t.reconRelief.y
+    if session and t and (t.reconRelief or t.reconGuide) then
+      local order=t.reconRelief or t.reconGuide
+      t.targetx,t.targety=order.x,order.y
       return
     end
     return native(t,...)
@@ -191,7 +192,7 @@ function install()
         end
       end
     end
-    if session and type(dude) == 'table' and dude.faction == 'allied' and num(dude.playerControlled, 0) == 1 then
+    if session and type(dude) == 'table' and dude.faction == 'allied' and (num(dude.playerControlled, 0) == 1 or dude.reconGuide) then
       -- a knife while covert: no hand-to-hand on his own (the right-click takedown instead)
       if dude.reconKnife and squad.STEALTH.covert() and type(convertedId) == 'function' then
         local idx = convertedId(dude.targetPointer)

@@ -68,6 +68,25 @@ Open the deck below the mission map to play cards, check permanent unlocks or re
 | Radio Priority | +15 to +55 percentage points, capped at 100% success | Next mission |
 | Mission Payoff | Multiply final XP by 1.5 to 3.5 after other bonuses | Next mission |
 
+### Additional cards on the main branch
+
+These eight cards are in the development build. The v0.68.0 download predates them.
+
+| Card | Bronze | Silver | Gold | Ruby | Skull | Effect |
+| --- | ---: | ---: | ---: | ---: | ---: | --- |
+| Range Day | +3 | +6 | +9 | +12 | +15 | CBT per deployed ranger for one mission |
+| Jungle Training | +5% | +10% | +15% | +20% | +25% | Ranger movement speed for one mission |
+| Air Superiority | 15% | 30% | 45% | 60% | 75% | Shorter air support cooldowns for one mission |
+| Defector | 200 px | 300 px | 400 px | 500 px | 600 px | Scouting radius of an allied guide for one mission |
+| Lay Low | 5 | 10 | 15 | 20 | 25 | Heat removed immediately |
+| New Opportunities | 1 | 2 | 3 | 4 | 5 | Extra missions on the current board |
+| Hearts and Minds | 1 | 2 | 3 | 4 | 5 | Percentage points removed from each tactical variable |
+| Black Market | 1 | 2 | 3 | 4 | 5 | Additional draws, resolved immediately |
+
+Each **Defector** brings an AI ally with an AK-47 and 10 to 30 CBT. The guide joins on foot, follows the selected ranger, obeys the squad's rules of engagement and marks visible enemies and traps. Hover over nearby tracks to read the guide's identification. Guides appear in cyan on the sector map and occupy no roster or helicopter seats.
+
+Air Superiority stacks up to 100% cooldown reduction. It does not shorten pickup or flight times. If the board cannot fit the full New Opportunities draw, you keep the card. Lay Low and Hearts and Minds also stay in the deck when they would have no effect.
+
 ![Kill card deck with multiple cards queued](docs/deck.png)
 
 ## Controls

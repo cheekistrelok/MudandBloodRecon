@@ -519,7 +519,10 @@ end
 -- One turnaround clock per aircraft service. Count mission minutes, never wall time.
 function RADIO.turnaround(key)
   RADIO.cooldowns=RADIO.cooldowns or {}
-  RADIO.cooldowns[key]=120
+  local minutes=math.floor(120*(100-num(session and session.airReduction,0))/100+0.5)
+  RADIO.cooldowns[key]=minutes>0 and minutes or nil
+  if minutes==0 then return ' No turnaround delay after this sortie.' end
+  if minutes<120 then return string.format(' Next sortie in %d minutes, Birch.',minutes) end
   return RADIO.pick({
     ' Figure two hours before we can cover you again.',
     ' Allow two hours for turnaround.',

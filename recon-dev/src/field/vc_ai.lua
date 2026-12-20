@@ -315,6 +315,14 @@ function squad.VC.update(p, dt)
     a.reconPX, a.reconPY = a.x, a.y
   end
   pcall(squad.VC.allyStep, p, dt, allies)
+  if session and session.guides then
+    for _,a in ipairs(session.guides) do
+      if alive(a) then
+        a.reconMoving=(a.targetx-a.x)^2+(a.targety-a.y)^2>25^2
+        allies[#allies+1]=a
+      end
+    end
+  end
   for _,t in ipairs(squad.OPS.main and squad.OPS.main.relief or {}) do
     if num(t.dead,0)==0 and t.health>0 then allies[#allies+1]=t end
   end

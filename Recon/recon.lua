@@ -3420,7 +3420,7 @@ function drawMap(g, p, preview)
   for _, dude in ipairs(p.deployedTroops or {}) do
     if num(dude.dead, 0) == 0 and dude.faction == 'allied' and onGrid(dude.x, dude.y) then
       local mx, my = toMap(dude.x, dude.y)
-      if dude.reconRelief then marker(g,mx,my,4,.08,.65,.82)
+      if dude.reconRelief or dude.reconGuide then marker(g,mx,my,4,.08,.65,.82)
       else marker(g, mx, my, 3, 0.20, 0.42, 0.95) end
     end
   end
@@ -6461,6 +6461,57 @@ squad.CARDS = {
   { id = 'intel', title = 'INTEL', hand = true, baseReward = 10, perTier = 5,
     describe = function(value) return '+' .. value .. ' intel from captured documents.' end,
     use = function(p, value) p.reconIntel = num(p.reconIntel, 50) + value end },
+  {id='rangeDay',title='Range Day',hand=true,mission=true,baseReward=3,perTier=3,
+    describe=function(v) return '+'..v..' CBT for each ranger.' end},
+  {id='jungleTraining',title='Jungle Training',hand=true,mission=true,baseReward=5,perTier=5,
+    describe=function(v) return '+'..v..'% ranger movement speed.' end},
+  {id='airSuperiority',title='Air Superiority',hand=true,mission=true,baseReward=15,perTier=15,
+    describe=function(v) return 'Reduce support cooldowns by '..v..'%.' end},
+  {id='defector',title='Defector',hand=true,mission=true,baseReward=200,perTier=100,
+    describe=function(v) return 'AI scout with '..(v/20)..' CBT and '..v..' px sight.' end},
+  {id='layLow',title='Lay Low',hand=true,baseReward=5,perTier=5,
+    describe=function(v) return 'Reduce campaign heat by '..v..'.' end,
+    use=function(p,v)
+      if num(p.reconHeat,0)<=0 then toast('Heat is already zero. Card kept.') return false end
+      p.reconHeat=math.max(0,p.reconHeat-v)
+    end},
+  {id='opportunities',title='New Opportunities',hand=true,baseReward=1,perTier=1,
+    describe=function(v) return 'Add '..v..(v==1 and ' mission.' or ' missions.') end,
+    use=function(p,v)
+      local board=BOARD.get(p)
+      local start=#board.missions
+      local used=p.reconMissionUsed
+      p.reconMissionUsed={}
+      for name,taken in pairs(used or {}) do p.reconMissionUsed[name]=taken end
+      for n=1,v do
+        BOARD.get(p,true)
+        if #board.missions<start+n then
+          for j=#board.missions,start+1,-1 do board.missions[j]=nil end
+          p.reconMissionUsed=used
+          toast('Not enough room on the board. Card kept.')
+          return false
+        end
+      end
+    end},
+  {id='hearts',title='Hearts and Minds',hand=true,baseReward=1,perTier=1,
+    describe=function(v) return 'Reduce all tactical variables by '..v..'%.' end,
+    use=function(p,v)
+      local changed=false
+      for _,row in ipairs(squad.STRAT) do
+        if squad.STRAT.value(row[1],p)>0 then
+          squad.STRAT.change(p,row[1],-v)
+          changed=true
+        end
+      end
+      if not changed then toast('All tactical variables are zero. Card kept.') return false end
+    end},
+  {id='market',title='Black Market',hand=true,baseReward=1,perTier=1,
+    describe=function(v) return 'Draw '..v..(v==1 and ' kill card.' or ' kill cards.') end,
+    use=function(p,v)
+      local results={}
+      for i=1,v do results[i]=squad.drawCard(p) end
+      squad.DECK.drawn,squad.DECK.tab,squad.DECK.page=results,4,1
+    end},
   {id='paperwork',title='Detailed Paperwork',hand=true,baseReward=5,perTier=5,
     describe=function(v) return '+'..v..' merit.' end,
     use=function(p,v) squad.MEMO.addMerit(p,v) end},
@@ -6556,22 +6607,31 @@ local Deck={tab=1,page=1,rows=6}
 squad.DECK=Deck
 function Deck.bonuses(p)
   local trees,assets,cobras,priority,xp=0,0,0,0,1
+  local buffs={combat=0,speed=0,air=0,scouts={}}
   for _,entry in ipairs(p.reconNextCards or {}) do
     local c=squad.handCard(entry)
     if c and c.id=='orange' then trees=math.min(100,trees+c.reward)
     elseif c and c.id=='preflight' then assets=assets+c.reward
     elseif c and c.id=='cobra' then cobras=cobras+c.reward
     elseif c and c.id=='priority' then priority=priority+c.reward
-    elseif c and c.id=='payoff' then xp=xp*c.reward end
+    elseif c and c.id=='payoff' then xp=xp*c.reward
+    elseif c and c.id=='rangeDay' then buffs.combat=buffs.combat+c.reward
+    elseif c and c.id=='jungleTraining' then buffs.speed=buffs.speed+c.reward
+    elseif c and c.id=='airSuperiority' then buffs.air=math.min(100,buffs.air+c.reward)
+    elseif c and c.id=='defector' then table.insert(buffs.scouts,c.reward) end
   end
-  return trees,assets,cobras,priority,xp
+  return trees,assets,cobras,priority,xp,buffs
 end
 
 function squad.useHandCard(p,i)
   local c=squad.handCard(p.reconHand[i])
   if not c then return false end
   if c.mission then
-    if c.id=='orange' and Deck.bonuses(p)>=100 then
+    local trees,_,_,_,_,buffs=Deck.bonuses(p)
+    if c.id=='airSuperiority' and buffs.air>=100 then
+      toast('Support cooldowns already removed. Card kept.') return false
+    end
+    if c.id=='orange' and trees>=100 then
       toast('All trees are already marked for removal.') return false
     end
     p.reconNextCards=p.reconNextCards or {}
@@ -6595,7 +6655,16 @@ local function choose(items,n)
 end
 function Deck.deploy(p,field)
   if not p.reconNextCards or #p.reconNextCards==0 then return end
-  local trees,assets,cobras,priority,xp=Deck.bonuses(p)
+  local trees,assets,cobras,priority,xp,buffs=Deck.bonuses(p)
+  if buffs.combat>0 or buffs.speed>0 then
+    for _,pair in ipairs(session.refs) do
+      local a=pair.field
+      a.skill=num(a.skill,30)+buffs.combat
+      a.speed=num(a.speed,1)*(1+buffs.speed/100)
+    end
+  end
+  if buffs.air>0 then session.airReduction=buffs.air end
+  if #buffs.scouts>0 then session.scoutOrders=buffs.scouts end
   if priority>0 then session.radioPriority=priority end
   if xp>1 then session.cardXP=xp end
   if cobras>0 then RADIO.COBRA.deploy(cobras) end
@@ -6640,6 +6709,7 @@ function squad.drawHand(g,p,mx,my)
 end
 local tabs={'Available','Next mission','Permanent'}
 local function entries(p)
+  if Deck.tab==4 then return Deck.drawn end
   if Deck.tab==1 then return p.reconHand or {} end
   if Deck.tab==2 then return p.reconNextCards or {} end
   local unlocked={}
@@ -6655,7 +6725,7 @@ local function page(p)
   return list,pages,(Deck.page-1)*Deck.rows
 end
 local function face(entry)
-  if Deck.tab==3 then return entry end
+  if Deck.tab>=3 then return entry end
   return squad.handCard(entry)
 end
 function Deck.at(p,x,y)
@@ -6727,6 +6797,10 @@ function Deck.draw(g,p)
     box(x,98,215,44,active and paper or hit=='tab'..i and red or olive)
     label(name,x,107,215,21,active and ink or light)
   end
+  if Deck.tab==4 then
+    box(805,98,185,44,paper)
+    label('Black Market',805,107,185,21,ink)
+  end
   button('back','Back  [Esc]',998,98,141)
   local focus=type(hit)=='number' and hit or offset+1
   if #list==0 then
@@ -6752,7 +6826,7 @@ function Deck.draw(g,p)
       else g.setColor(0.15,0.16,0.11,1) REPORT.spade(g,198,y+31,11) end
       label(c.title,231,y+5,383,21,ink,'left')
       label(c.text,231,y+33,401,16,olive,'left')
-      local action=c.once and 'Unlocked' or Deck.tab==2 and 'Return' or c.mission and 'Next mission' or 'Use now'
+      local action=c.once and 'Unlocked' or Deck.tab==4 and 'In deck' or Deck.tab==2 and 'Return' or c.mission and 'Next mission' or 'Use now'
       label(action,635,y+18,126,19,c.once and olive or red)
     end
   end
@@ -6760,22 +6834,29 @@ function Deck.draw(g,p)
   if Deck.page<pages then button('next','Next >',650,588,120) end
   label(Deck.page..' / '..pages..'     '..#list..' cards',284,596,365,18,ink)
   local c=face(list[focus])
-  if c then REPORT.cardFace(g,c,870,173,192,271)
-  else REPORT.cardBack(g,870,173,192,271) end
-  local trees,assets,cobras,priority,xp=Deck.bonuses(p)
+  local trees,assets,cobras,priority,xp,buffs=Deck.bonuses(p)
+  local compact=buffs.combat+buffs.speed+buffs.air+#buffs.scouts>0
+  local w=compact and 148 or 192
+  local top=compact and 388 or 459
+  if c then REPORT.cardFace(g,c,966-w/2,top-16-math.floor(w*110/78),w,w*110/78)
+  else REPORT.cardBack(g,966-w/2,top-16-math.floor(w*110/78),w,w*110/78) end
   local n=#(p.reconNextCards or {})
-  label('NEXT MISSION   /   '..n..' QUEUED',807,459,319,20,light)
-  box(836,492,261,2,olive)
-  local y=503
+  label('NEXT MISSION   /   '..n..' QUEUED',807,top,319,20,light)
+  box(836,top+33,261,2,olive)
+  local y=top+44
   local function summary(text)
     label(text,807,y,319,18,paper)
-    y=y+27
+    y=y+(compact and 23 or 27)
   end
   if trees>0 then summary(trees..'% of trees removed') end
   if assets>0 then summary(assets..' assets spotted') end
   if cobras>0 then summary(cobras..(cobras==1 and ' Cobra gunship' or ' Cobra gunships')) end
   if priority>0 then summary('+'..priority..'% radio success chance') end
   if xp>1 then summary(string.format('%.6g',xp)..'x mission XP') end
+  if buffs.combat>0 then summary('+'..buffs.combat..' ranger CBT') end
+  if buffs.speed>0 then summary('+'..buffs.speed..'% movement speed') end
+  if buffs.air>0 then summary('-'..buffs.air..'% support cooldowns') end
+  if #buffs.scouts>0 then summary('Defectors   '..#buffs.scouts) end
   if n==0 then summary('No mission cards queued') end
 end
 
@@ -10700,8 +10781,11 @@ function REPORT.cardFace(g, c, x, y, w, h)
   elseif c.hand then
     g.setFont(inkFont(15))
     g.setColor(0.52, 0.08, 0.07, 1)
-    local amount=c.id=='orange' and ('-'..c.reward..'%')
-      or c.id=='priority' and ('+'..c.reward..'%')
+    local amount=(c.id=='orange' or c.id=='airSuperiority') and ('-'..c.reward..'%')
+      or (c.id=='priority' or c.id=='jungleTraining') and ('+'..c.reward..'%')
+      or c.id=='hearts' and ('-'..c.reward..'%')
+      or c.id=='layLow' and ('-'..c.reward)
+      or c.id=='defector' and (c.reward..' px')
       or c.id=='payoff' and (c.reward..'x') or ('+'..c.reward)
     g.printf(amount, 0, 72, W, 'center')
   end
@@ -14165,6 +14249,14 @@ function squad.VC.update(p, dt)
     a.reconPX, a.reconPY = a.x, a.y
   end
   pcall(squad.VC.allyStep, p, dt, allies)
+  if session and session.guides then
+    for _,a in ipairs(session.guides) do
+      if alive(a) then
+        a.reconMoving=(a.targetx-a.x)^2+(a.targety-a.y)^2>25^2
+        allies[#allies+1]=a
+      end
+    end
+  end
   for _,t in ipairs(squad.OPS.main and squad.OPS.main.relief or {}) do
     if num(t.dead,0)==0 and t.health>0 then allies[#allies+1]=t end
   end
@@ -14526,17 +14618,28 @@ local function drawTrack(o, g)
   g.setColor(1, 1, 1, 1)
 end
 
+local function trackReport(o)
+  local age = math.max(0, math.floor(Tracks.time - o.created))
+  local text = o.unitKnown and ('Tracks left by ' .. o.unit .. '.') or 'Unidentified enemy tracks.'
+  local when = o.ageKnown and string.format('%dm %02ds old.', math.floor(age/60), age%60) or 'Age unknown.'
+  local size = o.sizeKnown and ('Group size ' .. o.count .. '.') or 'At least one. Possibly more.'
+  o.report = text .. ' ' .. when .. ' ' .. size
+end
+
+function Tracks.identify(o,a)
+  if not o.spotted and not squad.SPOT.reveal(o,a) then return end
+  if squad.SPOT.job and squad.SPOT.job.o==o then squad.SPOT.job=nil end
+  o.searched,o.unitKnown,o.ageKnown,o.sizeKnown=true,true,true,true
+  trackReport(o)
+end
+
 local function studyTrack(o, a)
   local chance = 30 + 5 * clamp(num(a.reconSkills.Viet, 0), 0, 5)
   local rand = love.math.random
   o.unitKnown = rand(100) <= chance
   o.ageKnown = rand(100) <= chance
   o.sizeKnown = rand(100) <= chance
-  local age = math.max(0, math.floor(Tracks.time - o.created))
-  local text = o.unitKnown and ('Tracks left by ' .. o.unit .. '.') or 'Unidentified enemy tracks.'
-  local when = o.ageKnown and string.format('%dm %02ds old.', math.floor(age/60), age%60) or 'Age unknown.'
-  local size = o.sizeKnown and ('Group size ' .. o.count .. '.') or 'At least one. Possibly more.'
-  o.report = text .. ' ' .. when .. ' ' .. size
+  trackReport(o)
   toast(o.report)
 end
 
@@ -14610,6 +14713,93 @@ function Tracks.hud(g, p)
   g.setFont(font(13))
   outlinedText(g, hint, clamp(mx+16, 4, 942), clamp(my-8, 4, 653), 330, 'left', 0.98, 0.88, 0.57, 1)
   return true
+end
+end
+do  -- src/field/defectors.lua
+-- Defectors are field-only allies. They never occupy a roster or Huey seat.
+local Guides={}
+squad.Guides=Guides
+
+local function ready(a)
+  return a and num(a.dead,0)==0 and num(a.health,0)>=squad.MED.DOWN
+    and not a.reconAboard and not a.reconExtracted and not a.reconEvacuated
+    and not a.reconCarriedBy
+end
+
+local function guideLeader()
+  local first
+  for _,pair in ipairs(session.refs) do
+    local s=pair.field
+    if ready(s) then
+      if s.selected==true or s.selected==1 then return s end
+      first=first or s
+    end
+  end
+  return first
+end
+
+local function join(p,leader,radius,index)
+  local a={}
+  createAlliedSoldier(a)
+  weaponCreator(a.weapon,'ak47')
+  a.name,a.skill='Defector',radius/20
+  a.playerControlled,a.npc,a.selected,a.faction=0,1,false,'allied'
+  a.shortcut,a.health,a.maxHealth,a.morale,a.maxMorale=0,100,100,100,100
+  local angle=index*2.4
+  local dx,dy=math.cos(angle)*55,math.sin(angle)*55
+  a.x,a.y=clamp(leader.x+dx,0,R.mapW),clamp(leader.y+dy,0,R.mapH)
+  a.targetx,a.targety=a.x,a.y
+  a.reconGuide={range=radius,dx=dx,dy=dy,x=a.x,y=a.y}
+  p.deployedTroops[#p.deployedTroops+1]=a
+  return a
+end
+
+local function guideCanSee(a,t)
+  local d=(t.x-a.x)^2+(t.y-a.y)^2
+  return d<=a.reconGuide.range^2 and squad.VC.sees(a.x,a.y,t.x,t.y)
+end
+
+local function scout(p,a)
+  for _,t in ipairs(p.deployedTroops) do
+    if squad.VC.isUnit(t) and alive(t) and guideCanSee(a,t) then
+      t.flagged=math.max(15,num(t.flagged,0))
+      squad.SPOT.mark(t)
+    end
+  end
+  for _,trap in ipairs(R.traps or {}) do
+    if not trap.spotted and guideCanSee(a,trap) then squad.SPOT.reveal(trap,a) end
+  end
+  for _,track in ipairs(R.enemyTracks or {}) do
+    if not (track.unitKnown and track.ageKnown and track.sizeKnown) and guideCanSee(a,track) then
+      squad.EnemyTracks.identify(track,a)
+    end
+  end
+end
+
+function Guides.update(p,dt)
+  if not session or pause==1 or not (session.guides or session.scoutOrders) then return end
+  session.guideCheck=num(session.guideCheck,0)-dt
+  if session.guideCheck>0 then return end
+  session.guideCheck=0.4
+  local leader=guideLeader()
+  if session.scoutOrders and leader then
+    session.guides={}
+    for i,radius in ipairs(session.scoutOrders) do
+      session.guides[i]=join(p,leader,radius,i)
+    end
+    session.scoutOrders=nil
+  end
+  for _,a in ipairs(session.guides or {}) do
+    if ready(a) then
+      local guide=a.reconGuide
+      if leader then
+        guide.x=clamp(leader.x+guide.dx,0,R.mapW)
+        guide.y=clamp(leader.y+guide.dy,0,R.mapH)
+      else guide.x,guide.y=a.x,a.y end
+      a.targetx,a.targety=guide.x,guide.y
+      if leader and num(a.pinned,0)==0 then scout(p,a) end
+    end
+  end
 end
 end
 do  -- src/world/structures.lua
@@ -17441,7 +17631,10 @@ end
 -- One turnaround clock per aircraft service. Count mission minutes, never wall time.
 function RADIO.turnaround(key)
   RADIO.cooldowns=RADIO.cooldowns or {}
-  RADIO.cooldowns[key]=120
+  local minutes=math.floor(120*(100-num(session and session.airReduction,0))/100+0.5)
+  RADIO.cooldowns[key]=minutes>0 and minutes or nil
+  if minutes==0 then return ' No turnaround delay after this sortie.' end
+  if minutes<120 then return string.format(' Next sortie in %d minutes, Birch.',minutes) end
   return RADIO.pick({
     ' Figure two hours before we can cover you again.',
     ' Allow two hours for turnaround.',
@@ -17906,8 +18099,9 @@ function install()
   -- no panic for your soldiers: pinned instead
   wrap('soldierAI', squad.VC.noPanic)
   wrap('thirdPartyAI',function(native,t,...)
-    if session and t and t.reconRelief then
-      t.targetx,t.targety=t.reconRelief.x,t.reconRelief.y
+    if session and t and (t.reconRelief or t.reconGuide) then
+      local order=t.reconRelief or t.reconGuide
+      t.targetx,t.targety=order.x,order.y
       return
     end
     return native(t,...)
@@ -18030,7 +18224,7 @@ function install()
         end
       end
     end
-    if session and type(dude) == 'table' and dude.faction == 'allied' and num(dude.playerControlled, 0) == 1 then
+    if session and type(dude) == 'table' and dude.faction == 'allied' and (num(dude.playerControlled, 0) == 1 or dude.reconGuide) then
       -- a knife while covert: no hand-to-hand on his own (the right-click takedown instead)
       if dude.reconKnife and squad.STEALTH.covert() and type(convertedId) == 'function' then
         local idx = convertedId(dude.targetPointer)
@@ -18372,6 +18566,10 @@ love.run = function(...)
         WEATHER.update(p, dt)
         CLOCK.update(p, dt)
         if session.started then
+          if session.scoutOrders or session.guides then
+            local okGuide,errGuide=pcall(squad.Guides.update,p,dt)
+            if not okGuide then log('Defector error: '..tostring(errGuide)) session.scoutOrders=nil session.guides=nil end
+          end
           local okSpot, errSpot = pcall(squad.SPOT.update, p, dt)
           if not okSpot then log('Spot update error: ' .. tostring(errSpot)) end
         end

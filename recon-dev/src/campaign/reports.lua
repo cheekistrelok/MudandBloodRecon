@@ -403,8 +403,11 @@ function REPORT.cardFace(g, c, x, y, w, h)
   elseif c.hand then
     g.setFont(inkFont(15))
     g.setColor(0.52, 0.08, 0.07, 1)
-    local amount=c.id=='orange' and ('-'..c.reward..'%')
-      or c.id=='priority' and ('+'..c.reward..'%')
+    local amount=(c.id=='orange' or c.id=='airSuperiority') and ('-'..c.reward..'%')
+      or (c.id=='priority' or c.id=='jungleTraining') and ('+'..c.reward..'%')
+      or c.id=='hearts' and ('-'..c.reward..'%')
+      or c.id=='layLow' and ('-'..c.reward)
+      or c.id=='defector' and (c.reward..' px')
       or c.id=='payoff' and (c.reward..'x') or ('+'..c.reward)
     g.printf(amount, 0, 72, W, 'center')
   end

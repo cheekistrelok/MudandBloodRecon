@@ -371,7 +371,7 @@ function drawMap(g, p, preview)
   for _, dude in ipairs(p.deployedTroops or {}) do
     if num(dude.dead, 0) == 0 and dude.faction == 'allied' and onGrid(dude.x, dude.y) then
       local mx, my = toMap(dude.x, dude.y)
-      if dude.reconRelief then marker(g,mx,my,4,.08,.65,.82)
+      if dude.reconRelief or dude.reconGuide then marker(g,mx,my,4,.08,.65,.82)
       else marker(g, mx, my, 3, 0.20, 0.42, 0.95) end
     end
   end

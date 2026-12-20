@@ -65,6 +65,7 @@ field/squad_noise.lua
 field/vc_ai.lua
 field/spotting.lua
 field/enemy_tracks.lua
+field/defectors.lua
 world/structures.lua
 world/village.lua
 field/medical.lua

@@ -103,6 +103,10 @@ love.run = function(...)
         WEATHER.update(p, dt)
         CLOCK.update(p, dt)
         if session.started then
+          if session.scoutOrders or session.guides then
+            local okGuide,errGuide=pcall(squad.Guides.update,p,dt)
+            if not okGuide then log('Defector error: '..tostring(errGuide)) session.scoutOrders=nil session.guides=nil end
+          end
           local okSpot, errSpot = pcall(squad.SPOT.update, p, dt)
           if not okSpot then log('Spot update error: ' .. tostring(errSpot)) end
         end

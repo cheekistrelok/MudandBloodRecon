@@ -29,17 +29,28 @@ local function drawTrack(o, g)
   g.setColor(1, 1, 1, 1)
 end
 
+local function trackReport(o)
+  local age = math.max(0, math.floor(Tracks.time - o.created))
+  local text = o.unitKnown and ('Tracks left by ' .. o.unit .. '.') or 'Unidentified enemy tracks.'
+  local when = o.ageKnown and string.format('%dm %02ds old.', math.floor(age/60), age%60) or 'Age unknown.'
+  local size = o.sizeKnown and ('Group size ' .. o.count .. '.') or 'At least one. Possibly more.'
+  o.report = text .. ' ' .. when .. ' ' .. size
+end
+
+function Tracks.identify(o,a)
+  if not o.spotted and not squad.SPOT.reveal(o,a) then return end
+  if squad.SPOT.job and squad.SPOT.job.o==o then squad.SPOT.job=nil end
+  o.searched,o.unitKnown,o.ageKnown,o.sizeKnown=true,true,true,true
+  trackReport(o)
+end
+
 local function studyTrack(o, a)
   local chance = 30 + 5 * clamp(num(a.reconSkills.Viet, 0), 0, 5)
   local rand = love.math.random
   o.unitKnown = rand(100) <= chance
   o.ageKnown = rand(100) <= chance
   o.sizeKnown = rand(100) <= chance
-  local age = math.max(0, math.floor(Tracks.time - o.created))
-  local text = o.unitKnown and ('Tracks left by ' .. o.unit .. '.') or 'Unidentified enemy tracks.'
-  local when = o.ageKnown and string.format('%dm %02ds old.', math.floor(age/60), age%60) or 'Age unknown.'
-  local size = o.sizeKnown and ('Group size ' .. o.count .. '.') or 'At least one. Possibly more.'
-  o.report = text .. ' ' .. when .. ' ' .. size
+  trackReport(o)
   toast(o.report)
 end
 
