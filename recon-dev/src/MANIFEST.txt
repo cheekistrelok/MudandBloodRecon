@@ -4,6 +4,7 @@ core/helpers.lua
 world/zoom.lua
 core/qm_globals.lua
 core/performance.lua
+core/draw_fast.lua
 world/rivers.lua
 world/roads.lua
 core/session_layout.lua

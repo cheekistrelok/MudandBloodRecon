@@ -13,7 +13,7 @@
 PERF = {
   CELL = 256,          -- soldier grid cell (px)
   MARGIN = 64,         -- slack for soldiers that moved since the grid was built
-  POOL_MAX = 4096,     -- spare particle tables kept
+  POOL_MAX = 16384,    -- spare particle tables kept (big fights run 30,000+ particles)
   frame = 0, gridFrame = -1, grid = {}, inGrid = {},
   near = nil, nearFor = nil, nearFrame = -1,
   dead = {}, deadN = 0, pool = {}, inUpdate = false,

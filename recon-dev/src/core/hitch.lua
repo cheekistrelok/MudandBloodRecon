@@ -14,22 +14,33 @@
 --     not make the graphics driver set them up mid-fight.
 --   * the game's water and ground-surface checks (inWater, groundSurfaceTell)
 --     look only at the ground areas near the point (the rivers add hundreds
---     of water circles); same answer as looping over all of them.
+--     of water circles); same answer as looping over all of them. Its
+--     building and cover checks (coveredBuilding, blastSave, insideBuilding
+--     and the rest, HITCH.POINT) get the same treatment: for the length of
+--     the call they see only the ground areas whose bounds hold their point,
+--     in list order, which are the only ones that can answer.
+--   * the log also times what runs outside Recon's update and draw: the
+--     whole of love.update and love.draw (other mods' wrappers included),
+--     the input handlers and the frame being presented, and how much Lua
+--     memory each timed function allocated.
 -- None of this changes what is drawn.
 -- ---------------------------------------------------------------------------
 HITCH = {
   LIMIT = 0.05,             -- seconds
   MAXLINES = 300,           -- per mission
   GC_BUDGET = 0.001,        -- seconds of collector work a frame
-  acc = {}, cnt = {}, explo = {}, lines = 0, prev = nil,
+  acc = {}, cnt = {}, mem = {}, explo = {}, lines = 0, prev = nil, outer = {},
   warm = nil, warmIndex = 0,
 }
 local clock = love.timer.getTime
 
-function HITCH.done(name, t, ...)
-  local acc, cnt = HITCH.acc, HITCH.cnt
+local gcount = collectgarbage
+function HITCH.done(name, t, m, ...)
+  local acc, cnt, mem = HITCH.acc, HITCH.cnt, HITCH.mem
   acc[name] = (acc[name] or 0) + clock() - t
   cnt[name] = (cnt[name] or 0) + 1
+  local d = gcount('count') - m
+  if d > 0 then mem[name] = (mem[name] or 0) + d end   -- (a collection during the call reads as 0)
   return ...
 end
 
@@ -40,7 +51,58 @@ function HITCH.time(name)
   local done = HITCH.done
   _G[name] = function(...)
     if not session then return native(...) end
-    return done(name, clock(), native(...))
+    return done(name, clock(), gcount('count'), native(...))
+  end
+end
+
+-- the time and memory of what runs outside Recon's own update and draw:
+-- the outermost love.update / love.draw (with other mods' wrappers), the
+-- input handlers (love.handlers) and love.graphics.present
+local function outerAdd(key, t, m)
+  local o = HITCH.outer
+  local e = o[key]
+  if not e then e = { 0, 0, 0 } o[key] = e end
+  e[1] = e[1] + clock() - t
+  e[2] = e[2] + 1
+  local d = gcount('count') - m
+  if d > 0 then e[3] = e[3] + d end
+end
+local function outerWrap(key, fn)
+  return function(...)
+    if not session then return fn(...) end
+    local t, m = clock(), gcount('count')
+    local a, b, c, d = fn(...)
+    outerAdd(key, t, m)
+    return a, b, c, d
+  end
+end
+HITCH.wraps = 0
+function HITCH.outerInstall()
+  if HITCH.wraps > 6 then return end               -- someone re-wraps every frame: stop
+  if love.update ~= HITCH.outerUpdate and type(love.update) == 'function' then
+    HITCH.outerUpdate = outerWrap('love.update', love.update)
+    love.update = HITCH.outerUpdate
+    HITCH.wraps = HITCH.wraps + 1
+  end
+  if love.draw ~= HITCH.outerDraw and type(love.draw) == 'function' then
+    HITCH.outerDraw = outerWrap('love.draw', love.draw)
+    love.draw = HITCH.outerDraw
+    HITCH.wraps = HITCH.wraps + 1
+  end
+  local gr = love.graphics
+  if gr.present ~= HITCH.outerPresent and type(gr.present) == 'function' then
+    HITCH.outerPresent = outerWrap('present', gr.present)
+    gr.present = HITCH.outerPresent
+  end
+  if type(love.handlers) == 'table' then
+    HITCH.handlerWraps = HITCH.handlerWraps or {}
+    for name, fn in pairs(love.handlers) do
+      if type(name) == 'string' and type(fn) == 'function' and HITCH.handlerWraps[name] ~= fn then
+        local w = outerWrap('on ' .. name, fn)
+        HITCH.handlerWraps[name] = w
+        love.handlers[name] = w
+      end
+    end
   end
 end
 
@@ -48,7 +110,9 @@ function HITCH.install()
   for _, name in ipairs({ 'createExplosion', 'addParticle', 'particleUpdate', 'topParticleUpdate', 'fireUpdate',
     'exploDamageCheck', 'destruction', 'bridgeDestruction', 'createCrater', 'confuseTroops', 'scareNeutrals',
     'inWater', 'groundSurfaceTell', 'soldierAI', 'drawState0', 'dropLoot', 'death', 'createFire',
-    'createWaterCircle', 'delayedActionUpdate' }) do
+    'createWaterCircle', 'delayUpdate', 'buffUpdate', 'getOccupantBuildingId', 'coveredBuilding',
+    'inWoodenBuilding', 'blastSave', 'insideBuilding', 'insideBunker', 'insidePillBox', 'savedByCover',
+    'vehicleUpdate', 'neutralUpdate', 'QM_ReconDrawParticles', 'QM_ReconDrawTopParticles' }) do
     HITCH.time(name)
   end
 end
@@ -74,7 +138,7 @@ end
 
 function HITCH.begin(p)
   HITCH.lines, HITCH.prev, HITCH.t0 = 0, nil, nil
-  HITCH.acc, HITCH.cnt, HITCH.explo = {}, {}, {}
+  HITCH.acc, HITCH.cnt, HITCH.mem, HITCH.explo, HITCH.outer = {}, {}, {}, {}, {}
   HITCH.warm, HITCH.warmIndex = nil, 0
   HITCH.write(string.format('--- %s  Recon mission start: %d ground areas, %d deco, %d KB Lua memory',
     os.date('%Y-%m-%d %H:%M:%S'), p and #(p.groundType or {}) or 0,
@@ -93,6 +157,7 @@ function HITCH.frame(dt)
     HITCH.session = session
     HITCH.begin(currentPlayer())
   end
+  pcall(HITCH.outerInstall)
   local now = clock()
   local prev = HITCH.prev
   if prev and dt and dt > HITCH.LIMIT then
@@ -101,8 +166,32 @@ function HITCH.frame(dt)
     table.sort(list, function(a, b) return a[2] > b[2] end)
     local top = {}
     for i = 1, math.min(8, #list) do
-      top[#top + 1] = string.format('%s %.1f(%d)', list[i][1], list[i][2] * 1000, HITCH.cnt[list[i][1]] or 0)
+      local kb = HITCH.mem[list[i][1]]
+      top[#top + 1] = string.format('%s %.1f(%d)%s', list[i][1], list[i][2] * 1000, HITCH.cnt[list[i][1]] or 0,
+        kb and kb >= 1 and string.format(' %dKB', math.floor(kb)) or '')
     end
+    -- outside Recon's update/draw: outer update/draw, input handlers, present
+    local outer = {}
+    for key, e in pairs(HITCH.outer) do outer[#outer + 1] = { key, e } end
+    table.sort(outer, function(a, b) return a[2][1] > b[2][1] end)
+    local ot = {}
+    for _, o in ipairs(outer) do
+      local e = o[2]
+      if e[1] >= 0.0005 or e[3] >= 64 then
+        ot[#ot + 1] = string.format('%s %.1f(%d)%s', o[1], e[1] * 1000, e[2],
+          e[3] >= 1 and string.format(' %dKB', math.floor(e[3])) or '')
+      end
+    end
+    -- the biggest allocators, whatever their time
+    local al = {}
+    for name, kb in pairs(HITCH.mem) do al[#al + 1] = { name, kb } end
+    table.sort(al, function(a, b) return a[2] > b[2] end)
+    local at = {}
+    for i = 1, math.min(5, #al) do
+      if al[i][2] >= 64 then at[#at + 1] = string.format('%s %dKB', al[i][1], math.floor(al[i][2])) end
+    end
+    local extra = (#ot > 0 and (' | outside: ' .. table.concat(ot, ', ')) or '')
+      .. (#at > 0 and (' | alloc: ' .. table.concat(at, ', ')) or '')
     local p = currentPlayer()
     local mem = collectgarbage('count')
     HITCH.write(string.format('%.1fs frame %.0f ms: update %.0f, draw %.0f, other %.0f | mem %d KB (%+d) gc %.1f | parts %d fire %d deco %d | %s%s',
@@ -110,10 +199,10 @@ function HITCH.frame(dt)
       dt * 1000 - (prev.updEnd - prev.updStart) * 1000 - prev.draw * 1000,
       math.floor(mem), math.floor(mem - prev.mem), prev.gc * 1000,
       p and #(p.particles or {}) or 0, p and #(p.fire or {}) or 0, p and #(p.deco or {}) or 0,
-      table.concat(top, ', '), #HITCH.explo > 0 and (' | blasts: ' .. table.concat(HITCH.explo, ', ')) or ''))
+      table.concat(top, ', '), (#HITCH.explo > 0 and (' | blasts: ' .. table.concat(HITCH.explo, ', ')) or '') .. extra))
   end
   HITCH.t0 = HITCH.t0 or now
-  HITCH.acc, HITCH.cnt, HITCH.explo = {}, {}, {}
+  HITCH.acc, HITCH.cnt, HITCH.mem, HITCH.explo, HITCH.outer = {}, {}, {}, {}, {}
   HITCH.prev = { updStart = now, updEnd = now, draw = 0, gc = 0, mem = collectgarbage('count') }
 end
 
@@ -166,6 +255,7 @@ function HITCH.drawWarm()
   if not session or HITCH.warm == false then return end
   local g = love.graphics
   if not HITCH.warm then
+    pcall(FAST.prewarm)
     HITCH.warm = HITCH.warmList()
     HITCH.warmIndex = 0
     HITCH.warmT = clock()
@@ -309,6 +399,48 @@ local function surfaceOf(ticle, e)
   return nil
 end
 
+-- the building and cover checks: each loops over every ground area testing
+-- one point (the soldier, the explosion, or x, y). For the call, the game's
+-- list is swapped for the entries whose bounds hold that point (in list
+-- order), then put back; the functions only read the list, and a nested
+-- check gets its own entries from the full list.
+HITCH.POINT = {
+  getOccupantBuildingId = 'dude', coveredBuilding = 'dude', inWoodenBuilding = 'dude', blastSave = 'dude',
+  insideBuilding = 'dude', insideBunker = 'dude', insidePillBox = 'xy',
+}
+local full, depth = nil, 0
+local function restoreAfter(p, saved, ok, ...)
+  depth = depth - 1
+  p.groundType = saved
+  if depth == 0 then full = nil end
+  if not ok then error((...), 0) end
+  return ...
+end
+function HITCH.indexPoints()
+  for name, how in pairs(HITCH.POINT) do
+    local native = rawget(_G, name)
+    if type(native) == 'function' then
+      _G[name] = function(a, b, ...)
+        local p = player
+        if not session or type(p) ~= 'table' or type(p.groundType) ~= 'table' then return native(a, b, ...) end
+        local x, y
+        if how == 'xy' then x, y = a, b
+        elseif type(a) == 'table' then x, y = a.x, a.y end
+        local list = full or p.groundType
+        local near = giNear(list, x, y)
+        if not near then return native(a, b, ...) end
+        local sub = {}
+        for i, u in ipairs(near) do sub[i] = list[u] end
+        local saved = p.groundType
+        full = list
+        depth = depth + 1
+        p.groundType = sub
+        return restoreAfter(p, saved, pcall(native, a, b, ...))
+      end
+    end
+  end
+end
+
 function HITCH.indexGround()
   local nativeWater = rawget(_G, 'inWater')
   if type(nativeWater) == 'function' then
@@ -317,7 +449,7 @@ function HITCH.indexGround()
       if not session or type(dude) ~= 'table' or type(p) ~= 'table' or type(p.groundType) ~= 'table' then
         return nativeWater(dude)
       end
-      local list = p.groundType
+      local list = full or p.groundType
       local near = giNear(list, dude.x, dude.y)
       if not near then return nativeWater(dude) end
       for _, u in ipairs(near) do
@@ -334,7 +466,7 @@ function HITCH.indexGround()
       if not session or type(ticle) ~= 'table' or type(p) ~= 'table' or type(p.groundType) ~= 'table' then
         return nativeSurface(ticle)
       end
-      local list = p.groundType
+      local list = full or p.groundType
       local near = giNear(list, ticle.x, ticle.y)
       if not near then return nativeSurface(ticle) end
       for _, u in ipairs(near) do

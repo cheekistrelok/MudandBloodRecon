@@ -15,8 +15,17 @@ for _,u in ipairs(V.units) do V.byTag[u.tag], V.byId[u.id] = u,u end
 function V.isUnit(s) return s and V.byTag[s.tag] ~= nil end
 -- a Recon unit's corpse (deco '<unit tag>_dead'): the game gibs and burns
 -- it like its own axis_dead bodies (qm.toml patches)
+-- (asked for every ground decal by every fire and blast: the answer for a
+-- name never changes, so it is kept)
+local isBody = {}
 rawset(_G,'QM_ReconIsBody',function(name)
-  return type(name)=='string' and V.byTag[name:match('^(.-)_dead$') or '']~=nil
+  if type(name)~='string' then return false end
+  local r = isBody[name]
+  if r == nil then
+    r = V.byTag[name:match('^(.-)_dead$') or '']~=nil
+    isBody[name] = r
+  end
+  return r
 end)
 
 function V.installFrames(states)
