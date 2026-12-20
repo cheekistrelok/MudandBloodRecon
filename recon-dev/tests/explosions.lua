@@ -25,8 +25,8 @@ love.math.colorFromBytes=function(...) return ... end
 love.graphics.draw=function() end
 love.graphics.setColor=function() end
 function distanceCheck(x,y,u,v) return math.sqrt((x-u)^2+(y-v)^2) end
-for _,name in ipairs({'drawFiles','drawFiles_1'}) do
- local file=assert(io.open('../../../mnb/includes/'..name..'.lua','rb'))
+do
+ local file=assert(io.open('../../../mnb/includes/drawFiles.lua','rb'))
  local s=file:read('*a') file:close()
  local i=assert(s:find('if%(#player.explosions > 0%)'))
  local j=assert(s:find('%-%- fire',i))
@@ -40,5 +40,5 @@ for _,name in ipairs({'drawFiles','drawFiles_1'}) do
  step()
  assert(#p.explosions==0)
 end
-return 'PASS - 10k mixed entries, skipped draws, pause, both native explosion draw loops'
+return 'PASS - 10k mixed entries, skipped draws, pause, native explosion draw loop'
 ]=],'@explosions'))()

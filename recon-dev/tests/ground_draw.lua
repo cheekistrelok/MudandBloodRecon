@@ -19,11 +19,11 @@ local function deco(name)return {name=name,x=80,y=60,rotation=.4,size=12} end
 valid=img
 player={deco={deco('valid'),deco('gone'),deco('valid'),deco(nil),deco('valid')}}
 local rules=read('../Recon/qm.toml')
-for _,part in ipairs({'drawFiles','drawFiles_1'}) do
- local file=read('../../../mnb/includes/'..part..'.lua')
- local original=assert(file:match('love%.graphics%.draw%( _G%[player%.deco%[n%].name%][^\r\n]+'))
- local patch=assert(rules:match('id = "recon_ground_guard_'..part..'".-payload = '.."'''(.-)'''"))
- local function renderer(line)return assert(loadstring('for n=1,#player.deco do\n'..line..'\nend')) end
+local template=assert(rules:match('id = "recon_ground_guard_drawFiles".-payload = '.."'''(.-)'''"))
+for _,sprite in ipairs({'_G[player.deco[n].name]', 'frame'}) do
+ local original='love.graphics.draw('..sprite..',80,60,.4,1.2,1.2,'..sprite..':getWidth()/2,'..sprite..':getHeight()/2)'
+ local patch=template:gsub('%${sprite}',sprite):gsub('%${draw}',original)
+ local function renderer(line)return assert(loadstring('for n=1,#player.deco do local frame=_G[player.deco[n].name]\n'..line..'\nend')) end
  local ok,err=pcall(renderer(original))
  assert(not ok and err:find('nil value'))
  local draw=renderer(patch)

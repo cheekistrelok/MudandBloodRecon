@@ -28,6 +28,9 @@ p.particles={}
 local engine=assert(io.open('../../../mnb/includes/urb_engine.lua','rb'))
 assert(loadstring(assert(engine:read('*a'):match('(function fliegering.-\nend)'))))()
 engine:close()
+-- 1.0 tracks rescue ribbon sources in Classic only.
+function classicRescueSource() return nil end
+CampaignMemorial={launch=function() return nil end}
 function distanceCheck(x,y,u,v) return math.sqrt((x-u)^2+(y-v)^2) end
 function insideBunker() return false end
 coveredBuilding=insideBunker

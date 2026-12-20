@@ -226,15 +226,6 @@ pattern = 'player\.explosions\[i\]\.size'
 position = "at"
 payload = '(player.explosions[i].reconVisualSize or player.explosions[i].size)'
 
-[[patches]]
-[patches.regex]
-id = "recon_bomb_visual_drawFiles_1"
-name = "Recon Mk 82 visual size (drawFiles_1)"
-target = "includes/drawFiles_1.lua"
-pattern = 'player\.explosions\[i\]\.size'
-position = "at"
-payload = '(player.explosions[i].reconVisualSize or player.explosions[i].size)'
-
 # ---------------------------------------------------------------------------
 # Recon infantry corpses (deco <unit tag>_dead, e.g. reconNVA_dead) are gibbed
 # by blasts and charred by fire like the game's axis_dead bodies.
@@ -262,35 +253,12 @@ payload = 'elseif (QM_ReconIsBody and QM_ReconIsBody(deco.name)) or deco.name ==
 id = "recon_ground_guard_drawFiles"
 name = "Recon missing ground sprite guard (drawFiles)"
 target = "includes/drawFiles.lua"
-pattern = 'love\.graphics\.draw\(\s*_G\[player\.deco\[n\]\.name\],[^\r\n]*_G\[player\.deco\[n\]\.name\]:getHeight\(\s*\)/2\)'
+pattern = '(?P<draw>love\.graphics\.draw\(\s*(?P<sprite>_G\[player\.deco\[n\]\.name\]|frame),\s*(?:player\.deco\[n\]|deco)\.x,[^\r\n]*?\s*(?:_G\[player\.deco\[n\]\.name\]|frame):getWidth\(\s*\)/2,\s*(?:_G\[player\.deco\[n\]\.name\]|frame):getHeight\(\s*\)/2\))'
 position = "at"
 payload = '''
-do
-  local d = player.deco[n]
-  local img = d and _G[d.name]
-  if img then
-    love.graphics.draw(img, d.x, d.y, d.rotation, d.size/10, d.size/10, img:getWidth()/2, img:getHeight()/2)
-  elseif QM_ReconMissingDeco then
-    QM_ReconMissingDeco(d,n)
-  end
-end
-'''
-
-[[patches]]
-[patches.regex]
-id = "recon_ground_guard_drawFiles_1"
-name = "Recon missing ground sprite guard (drawFiles_1)"
-target = "includes/drawFiles_1.lua"
-pattern = 'love\.graphics\.draw\(\s*_G\[player\.deco\[n\]\.name\],[^\r\n]*_G\[player\.deco\[n\]\.name\]:getHeight\(\s*\)/2\)'
-position = "at"
-payload = '''
-do
-  local d = player.deco[n]
-  local img = d and _G[d.name]
-  if img then
-    love.graphics.draw(img, d.x, d.y, d.rotation, d.size/10, d.size/10, img:getWidth()/2, img:getHeight()/2)
-  elseif QM_ReconMissingDeco then
-    QM_ReconMissingDeco(d,n)
-  end
+if ${sprite} then
+  ${draw}
+elseif QM_ReconMissingDeco then
+  QM_ReconMissingDeco(player.deco[n],n)
 end
 '''

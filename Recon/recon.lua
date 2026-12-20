@@ -18349,6 +18349,46 @@ function install()
     end)
   end
 
+  -- 1.0 puts its footer inside the table area. Replace only the home
+  -- page and keep the native action handlers, options and intro.
+  local menu = rawget(_G, 'MainMenu')
+  if menu and menu.draw and menu.buttons and menu.keypressed then
+    local draw, register, key = menu.draw, menu.buttons, menu.keypressed
+    local footer = {{24, 'Quit', 'pause_yes'}, {1160, 'Mods', 'menu_mods'}}
+    local function ownsHome() return onMainMenu() and deskReady() end
+    menu.buttons = function(...)
+      if not ownsHome() then return register(...) end
+      player.brutalityWarn = 1
+      if desk.screen or desk.notice then return end
+      for _, b in ipairs(footer) do
+        buttons[#buttons+1] = Button.new(b[1], SCENE_H, 96, 48, b[3], 'active', true, '')
+      end
+    end
+    menu.draw = function(...)
+      if not ownsHome() then return draw(...) end
+      local g = love.graphics
+      g.push('all')
+      g.origin()
+      g.setScissor()
+      g.setColor(0.13, 0.13, 0.11, 1)
+      g.rectangle('fill', 0, 0, 1280, 720)
+      if not desk.screen and not desk.notice then
+        local x,y = love.mouse.getPosition()
+        g.setFont(font(20))
+        for _, b in ipairs(footer) do
+          local hot = inRect(x,y,b[1],SCENE_H,96,48)
+          g.setColor(1, hot and 0.76 or 0.94, hot and 0.35 or 0.8, 1)
+          g.printf(b[2], b[1], SCENE_H + 11, 96, 'center')
+        end
+      end
+      g.pop()
+    end
+    menu.keypressed = function(...)
+      if ownsHome() then return true end
+      return key(...)
+    end
+  end
+
   -- main menu: the table replaces the vanilla page-1 buttons; the bottom
   -- strip (Quit, QuarterMaster's mod buttons) stays. Our own screens take
   -- every click.
