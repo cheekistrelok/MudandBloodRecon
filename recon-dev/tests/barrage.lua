@@ -32,9 +32,20 @@ for i=1,120 do
   love.draw()
 end
 assert(n==0)
+love.keypressed('f7')
+love.draw()
+assert(n==0) -- transient Recon mission, even with F7 open
+love.keypressed('f7')
 active=false
 player.deco={{name='missingSprite',x=10,y=10}}
 love.draw()
+assert(n==0) -- normal save, F7 closed
+love.keypressed('f7')
+love.draw()
 love.draw()
 assert(n==1)
-return 'PASS - bounded smoke at 30/60/144 FPS, no F7 discovery during missions, normal save restoration'
+love.keypressed('escape')
+player.deco={{name='anotherMissingSprite',x=10,y=10}}
+love.draw()
+assert(n==1)
+return 'PASS - bounded smoke at 30/60/144 FPS, F7 auto-discovery only while open outside Recon'
