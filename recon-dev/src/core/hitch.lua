@@ -20,7 +20,7 @@
 --     the call they see only the ground areas whose bounds hold their point,
 --     in list order, which are the only ones that can answer.
 --   * the log also times what runs outside Recon's update and draw: the
---     whole of love.update and love.draw (other mods' wrappers included),
+--     whole of love.update and Recon's draw callback,
 --     the input handlers and the frame being presented, and how much Lua
 --     memory each timed function allocated.
 -- None of this changes what is drawn.
@@ -56,7 +56,7 @@ function HITCH.time(name)
 end
 
 -- the time and memory of what runs outside Recon's own update and draw:
--- the outermost love.update / love.draw (with other mods' wrappers), the
+-- the outermost love.update (with other mods' wrappers), the
 -- input handlers (love.handlers) and love.graphics.present
 local function outerAdd(key, t, m)
   local o = HITCH.outer
@@ -84,11 +84,9 @@ function HITCH.outerInstall()
     love.update = HITCH.outerUpdate
     HITCH.wraps = HITCH.wraps + 1
   end
-  if love.draw ~= HITCH.outerDraw and type(love.draw) == 'function' then
-    HITCH.outerDraw = outerWrap('love.draw', love.draw)
-    love.draw = HITCH.outerDraw
-    HITCH.wraps = HITCH.wraps + 1
-  end
+  -- Do not replace love.draw mid-mission. The F7 menu puts itself back
+  -- in front of new draw callbacks. Wrapping its front callback creates
+  -- a cycle that bypasses the desk and report even after leaving patrol.
   local gr = love.graphics
   if gr.present ~= HITCH.outerPresent and type(gr.present) == 'function' then
     HITCH.outerPresent = outerWrap('present', gr.present)
@@ -171,7 +169,13 @@ function HITCH.frame(dt)
         kb and kb >= 1 and string.format(' %dKB', math.floor(kb)) or '')
     end
     -- outside Recon's update/draw: outer update/draw, input handlers, present
+    -- Distinguish a stall between frames from the work a large dt
+    -- triggers on the next update. Never wrap the renderer to time it.
     local outer = {}
+    if prev.drawEnd then
+      outer[#outer+1] = { 'post-draw gap', { now-prev.drawEnd, 1, 0 } }
+      outer[#outer+1] = { 'pre-draw gap', { math.max(0,prev.drawEnd-prev.draw-prev.updEnd), 1, 0 } }
+    end
     for key, e in pairs(HITCH.outer) do outer[#outer + 1] = { key, e } end
     table.sort(outer, function(a, b) return a[2][1] > b[2][1] end)
     local ot = {}
@@ -211,7 +215,10 @@ function HITCH.updateDone()
 end
 
 function HITCH.drawTime(t)
-  if HITCH.prev then HITCH.prev.draw = HITCH.prev.draw + t end
+  if HITCH.prev then
+    HITCH.prev.draw = HITCH.prev.draw + t
+    HITCH.prev.drawEnd = clock()
+  end
 end
 
 -- a slice of garbage collection

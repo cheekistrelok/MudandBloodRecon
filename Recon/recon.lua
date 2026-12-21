@@ -718,6 +718,14 @@ end
 function QM_ReconDrawParticles(casings) return run(particles, casings) end
 function QM_ReconDrawTopParticles(casings) return run(topParticles, casings) end
 
+-- The largest native destruction check reaches live rounds at 2x radius.
+function QM_ReconBlastSkip(d, x, y, radius)
+  if not session then return false end
+  if d.reconJungle then return true end -- handled separately by JUNGLE.blast
+  if not (d.x and d.y) then return false end
+  return math.abs(d.x-x) > 2*radius or math.abs(d.y-y) > 2*radius
+end
+
 -- a ground decal (deco): drawn centred, at size / 10
 function QM_ReconDecoSeen(img, d)
   if not session or not FAST.CULL or FAST.failed then return true end
@@ -4032,7 +4040,7 @@ function RADIO.spectreResolve(p, b)
     for i = 1, SECTORS do if ROW_NAMES[i] == sp.coords:sub(1, 1) then row = i end end
     local size = R.mapW / SECTORS
     if R.mission then R.mission.supportCalls = num(R.mission.supportCalls, 0) + 1 end   -- (memos: overuse of support)
-    RADIO.strike = { t = delay, dur = 10, acc = 0, x0 = (col - 1) * size, y0 = (row - 1) * (R.mapH / SECTORS),
+    RADIO.strike = { t = delay, rounds = 90, acc = 0, x0 = (col - 1) * size, y0 = (row - 1) * (R.mapH / SECTORS),
       w = size, h = R.mapH / SECTORS, grid = sp.coords }
     local fmt = RADIO.pick(danger and RADIO.SPECTRE_ANSWER_URGENT or RADIO.SPECTRE_ANSWER):gsub(', out%.$','.')..RADIO.turnaround('spectre')
     if fmt:find('%%d seconds to') then
@@ -4052,15 +4060,22 @@ RADIO.STRIKE_TAGS = { 'bombExplosion', 'bombExplosion', 'howitzerExplosion', 'ho
 function RADIO.updateStrike(p, dt)
   local st = RADIO.strike
   if not st then return end
-  if st.t > 0 then st.t = st.t - dt return end
-  st.dur = st.dur - dt
-  if st.dur <= 0 then RADIO.strike = nil return end
+  -- Pace the salvo in simulation time. A stalled frame can earn at
+  -- most one shot. Never drain a backlog or drop the remaining rounds.
+  dt = math.min(dt, 1 / 9)
+  if st.t > 0 then
+    st.t = st.t - dt
+    if st.t > 0 then return end
+    dt, st.t = -st.t, 0
+  end
   st.acc = st.acc + dt * 9
   local boom = rawget(_G, 'createExplosion')
   if type(boom) ~= 'function' then RADIO.strike = nil return end
   local rnd = love.math.random
-  while st.acc >= 1 do
-    st.acc = st.acc - 1
+  if st.acc >= 1 - 1e-9 then
+    st.acc = math.max(0, st.acc - 1)
+    st.rounds = st.rounds - 1
+    if st.rounds == 0 then RADIO.strike = nil end
     local x, y
     for _ = 1, 5 do
       x, y = st.x0 + rnd() * st.w, st.y0 + rnd() * st.h
@@ -18050,7 +18065,7 @@ local HITCH; do  -- src/core/hitch.lua
 --     the call they see only the ground areas whose bounds hold their point,
 --     in list order, which are the only ones that can answer.
 --   * the log also times what runs outside Recon's update and draw: the
---     whole of love.update and love.draw (other mods' wrappers included),
+--     whole of love.update and Recon's draw callback,
 --     the input handlers and the frame being presented, and how much Lua
 --     memory each timed function allocated.
 -- None of this changes what is drawn.
@@ -18086,7 +18101,7 @@ function HITCH.time(name)
 end
 
 -- the time and memory of what runs outside Recon's own update and draw:
--- the outermost love.update / love.draw (with other mods' wrappers), the
+-- the outermost love.update (with other mods' wrappers), the
 -- input handlers (love.handlers) and love.graphics.present
 local function outerAdd(key, t, m)
   local o = HITCH.outer
@@ -18114,11 +18129,9 @@ function HITCH.outerInstall()
     love.update = HITCH.outerUpdate
     HITCH.wraps = HITCH.wraps + 1
   end
-  if love.draw ~= HITCH.outerDraw and type(love.draw) == 'function' then
-    HITCH.outerDraw = outerWrap('love.draw', love.draw)
-    love.draw = HITCH.outerDraw
-    HITCH.wraps = HITCH.wraps + 1
-  end
+  -- Do not replace love.draw mid-mission. The F7 menu puts itself back
+  -- in front of new draw callbacks. Wrapping its front callback creates
+  -- a cycle that bypasses the desk and report even after leaving patrol.
   local gr = love.graphics
   if gr.present ~= HITCH.outerPresent and type(gr.present) == 'function' then
     HITCH.outerPresent = outerWrap('present', gr.present)
@@ -18201,7 +18214,13 @@ function HITCH.frame(dt)
         kb and kb >= 1 and string.format(' %dKB', math.floor(kb)) or '')
     end
     -- outside Recon's update/draw: outer update/draw, input handlers, present
+    -- Distinguish a stall between frames from the work a large dt
+    -- triggers on the next update. Never wrap the renderer to time it.
     local outer = {}
+    if prev.drawEnd then
+      outer[#outer+1] = { 'post-draw gap', { now-prev.drawEnd, 1, 0 } }
+      outer[#outer+1] = { 'pre-draw gap', { math.max(0,prev.drawEnd-prev.draw-prev.updEnd), 1, 0 } }
+    end
     for key, e in pairs(HITCH.outer) do outer[#outer + 1] = { key, e } end
     table.sort(outer, function(a, b) return a[2][1] > b[2][1] end)
     local ot = {}
@@ -18241,7 +18260,10 @@ function HITCH.updateDone()
 end
 
 function HITCH.drawTime(t)
-  if HITCH.prev then HITCH.prev.draw = HITCH.prev.draw + t end
+  if HITCH.prev then
+    HITCH.prev.draw = HITCH.prev.draw + t
+    HITCH.prev.drawEnd = clock()
+  end
 end
 
 -- a slice of garbage collection

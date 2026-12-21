@@ -42,6 +42,36 @@ call(3,2)
 assert(not RADIO.cooldowns.spectre)
 RADIO.sp.coords='A1'
 assert(call(3,2):find('two hours') and RADIO.cooldowns.spectre==120)
+-- A stalled frame must not empty the Spectre salvo or truncate it.
+local fired=0
+function createExplosion(tag,x,y)
+  assert(RADIO.spectreShell and x>=0 and x<=R.mapW/SECTORS and y>=0 and y<=R.mapH/SECTORS)
+  fired=fired+1
+end
+local st=RADIO.strike
+local delay=st.t
+pause=1 RADIO.update(p,6.109) pause=0
+assert(st.t==delay and fired==0)
+for i=1,delay*60 do RADIO.updateStrike(p,1/60) end
+assert(fired==0)
+RADIO.updateStrike(p,6.109) assert(fired==1)
+RADIO.updateStrike(p,6.300) assert(fired==2)
+for i=1,600 do
+  local n=fired
+  RADIO.updateStrike(p,1/60)
+  assert(fired-n<=1)
+end
+assert(fired==90 and not RADIO.strike)
+st.t,st.rounds,st.acc=0,90,0
+RADIO.strike=st
+for i=1,600 do
+  RADIO.updateStrike(p,1/60)
+  assert(fired==90+math.floor(i*9/60))
+end
+assert(not RADIO.strike and not RADIO.spectreShell)
+assert(QM_ReconBlastSkip({x=401,y=50},0,0,200))
+assert(not QM_ReconBlastSkip({x=399,y=0},0,0,200))
+assert(QM_ReconBlastSkip({reconJungle=true},0,0,200))
 assert(call(4,1):find('two hours') and RADIO.cooldowns.bird==120)
 assert(call(5,1):find('two hours') and RADIO.cooldowns.fast==120)
 local b=RADIO.battery

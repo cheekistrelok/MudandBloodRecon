@@ -307,3 +307,18 @@ target = "includes/urb_engine.lua"
 pattern = 'string\.match\(deco\.name, "(?P<pat>liveRound(?:Large|Med|Small))"\)'
 position = "at"
 payload = '(QM_ReconMatch or string.match)(deco.name, "${pat}")'
+
+# Native destruction checks live ammunition up to twice the blast radius.
+# Skip distant decals before the train/tile tests and three string matches.
+[[patches]]
+[patches.regex]
+id = "recon_blast_deco_bounds"
+name = "Recon: restrict blast decal checks to nearby objects"
+target = "includes/particlesSystem.lua"
+pattern = 'if\(player\.deco\[ii\]\.name == "tile1"'
+position = "at"
+payload = '''
+local d = player.deco[ii]
+if QM_ReconBlastSkip and QM_ReconBlastSkip(d, x, y, radius) then
+  -- No native effect reaches this decal.
+elseif(d.name == "tile1"'''

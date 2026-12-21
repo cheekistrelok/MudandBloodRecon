@@ -288,6 +288,14 @@ end
 function QM_ReconDrawParticles(casings) return run(particles, casings) end
 function QM_ReconDrawTopParticles(casings) return run(topParticles, casings) end
 
+-- The largest native destruction check reaches live rounds at 2x radius.
+function QM_ReconBlastSkip(d, x, y, radius)
+  if not session then return false end
+  if d.reconJungle then return true end -- handled separately by JUNGLE.blast
+  if not (d.x and d.y) then return false end
+  return math.abs(d.x-x) > 2*radius or math.abs(d.y-y) > 2*radius
+end
+
 -- a ground decal (deco): drawn centred, at size / 10
 function QM_ReconDecoSeen(img, d)
   if not session or not FAST.CULL or FAST.failed then return true end

@@ -234,7 +234,7 @@ function RADIO.spectreResolve(p, b)
     for i = 1, SECTORS do if ROW_NAMES[i] == sp.coords:sub(1, 1) then row = i end end
     local size = R.mapW / SECTORS
     if R.mission then R.mission.supportCalls = num(R.mission.supportCalls, 0) + 1 end   -- (memos: overuse of support)
-    RADIO.strike = { t = delay, dur = 10, acc = 0, x0 = (col - 1) * size, y0 = (row - 1) * (R.mapH / SECTORS),
+    RADIO.strike = { t = delay, rounds = 90, acc = 0, x0 = (col - 1) * size, y0 = (row - 1) * (R.mapH / SECTORS),
       w = size, h = R.mapH / SECTORS, grid = sp.coords }
     local fmt = RADIO.pick(danger and RADIO.SPECTRE_ANSWER_URGENT or RADIO.SPECTRE_ANSWER):gsub(', out%.$','.')..RADIO.turnaround('spectre')
     if fmt:find('%%d seconds to') then
@@ -254,15 +254,22 @@ RADIO.STRIKE_TAGS = { 'bombExplosion', 'bombExplosion', 'howitzerExplosion', 'ho
 function RADIO.updateStrike(p, dt)
   local st = RADIO.strike
   if not st then return end
-  if st.t > 0 then st.t = st.t - dt return end
-  st.dur = st.dur - dt
-  if st.dur <= 0 then RADIO.strike = nil return end
+  -- Pace the salvo in simulation time. A stalled frame can earn at
+  -- most one shot. Never drain a backlog or drop the remaining rounds.
+  dt = math.min(dt, 1 / 9)
+  if st.t > 0 then
+    st.t = st.t - dt
+    if st.t > 0 then return end
+    dt, st.t = -st.t, 0
+  end
   st.acc = st.acc + dt * 9
   local boom = rawget(_G, 'createExplosion')
   if type(boom) ~= 'function' then RADIO.strike = nil return end
   local rnd = love.math.random
-  while st.acc >= 1 do
-    st.acc = st.acc - 1
+  if st.acc >= 1 - 1e-9 then
+    st.acc = math.max(0, st.acc - 1)
+    st.rounds = st.rounds - 1
+    if st.rounds == 0 then RADIO.strike = nil end
     local x, y
     for _ = 1, 5 do
       x, y = st.x0 + rnd() * st.w, st.y0 + rnd() * st.h
