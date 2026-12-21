@@ -31,6 +31,7 @@ love.run = function(...)
     if not okSv and not squad.SAVE.warned then squad.SAVE.warned = true log('Recon save error: ' .. tostring(errSv)) end
     if session and not session.aborted then
       local p = currentPlayer()
+      PERF.refillSmoke(dt or 0)
       if p then ZOOM.update(p, dt) end
       if originalUpdate then ret = ZOOM.inWorld(originalUpdate, dt, ...) end
     elseif not session and originalUpdate then

@@ -419,6 +419,20 @@ function QM_ReconMoraleLoss(d, amount)
   return amount
 end
 
+-- Debris rolls twice per frame for 15-second smoke puffs. Allow a short
+-- burst for isolated hits, then 240 puffs per second across all fragments.
+function PERF.refillSmoke(dt)
+  session.smokeBudget = math.min(48, (session.smokeBudget or 48) + 240 * dt)
+end
+
+function QM_ReconTrail(kind)
+  if kind ~= 'smokeDrip' or not session then return true end
+  local left = session.smokeBudget or 48
+  if left < 1 then return false end
+  session.smokeBudget = left - 1
+  return true
+end
+
 -- Bound cosmetic loops only. Preserve the original control flow and all damage.
 function QM_ReconFxCount(n,limit)
   if not session then return n end
@@ -18242,6 +18256,16 @@ function HITCH.frame(dt)
     local extra = (#ot > 0 and (' | outside: ' .. table.concat(ot, ', ')) or '')
       .. (#at > 0 and (' | alloc: ' .. table.concat(at, ', ')) or '')
     local p = currentPlayer()
+    -- Sample a bounded number of slots, even during a very large barrage.
+    local parts = p and p.particles
+    if parts and #parts >= 1000 then
+      local smoke = 0
+      for i=0,255 do
+        local part = parts[1 + math.floor(i * #parts / 256)]
+        if part and part.typez == 'smokeDrip' then smoke = smoke + 1 end
+      end
+      extra = extra .. ' | smokeDrip sample ' .. smoke .. '/256'
+    end
     local mem = collectgarbage('count')
     HITCH.write(string.format('%.1fs frame %.0f ms: update %.0f, draw %.0f, other %.0f | mem %d KB (%+d) gc %.1f | parts %d fire %d deco %d | %s%s',
       now - (HITCH.t0 or now), dt * 1000, (prev.updEnd - prev.updStart) * 1000, prev.draw * 1000,
@@ -19056,6 +19080,7 @@ love.run = function(...)
     if not okSv and not squad.SAVE.warned then squad.SAVE.warned = true log('Recon save error: ' .. tostring(errSv)) end
     if session and not session.aborted then
       local p = currentPlayer()
+      PERF.refillSmoke(dt or 0)
       if p then ZOOM.update(p, dt) end
       if originalUpdate then ret = ZOOM.inWorld(originalUpdate, dt, ...) end
     elseif not session and originalUpdate then

@@ -197,6 +197,16 @@ function HITCH.frame(dt)
     local extra = (#ot > 0 and (' | outside: ' .. table.concat(ot, ', ')) or '')
       .. (#at > 0 and (' | alloc: ' .. table.concat(at, ', ')) or '')
     local p = currentPlayer()
+    -- Sample a bounded number of slots, even during a very large barrage.
+    local parts = p and p.particles
+    if parts and #parts >= 1000 then
+      local smoke = 0
+      for i=0,255 do
+        local part = parts[1 + math.floor(i * #parts / 256)]
+        if part and part.typez == 'smokeDrip' then smoke = smoke + 1 end
+      end
+      extra = extra .. ' | smokeDrip sample ' .. smoke .. '/256'
+    end
     local mem = collectgarbage('count')
     HITCH.write(string.format('%.1fs frame %.0f ms: update %.0f, draw %.0f, other %.0f | mem %d KB (%+d) gc %.1f | parts %d fire %d deco %d | %s%s',
       now - (HITCH.t0 or now), dt * 1000, (prev.updEnd - prev.updStart) * 1000, prev.draw * 1000,

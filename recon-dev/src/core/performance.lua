@@ -190,6 +190,20 @@ function QM_ReconMoraleLoss(d, amount)
   return amount
 end
 
+-- Debris rolls twice per frame for 15-second smoke puffs. Allow a short
+-- burst for isolated hits, then 240 puffs per second across all fragments.
+function PERF.refillSmoke(dt)
+  session.smokeBudget = math.min(48, (session.smokeBudget or 48) + 240 * dt)
+end
+
+function QM_ReconTrail(kind)
+  if kind ~= 'smokeDrip' or not session then return true end
+  local left = session.smokeBudget or 48
+  if left < 1 then return false end
+  session.smokeBudget = left - 1
+  return true
+end
+
 -- Bound cosmetic loops only. Preserve the original control flow and all damage.
 function QM_ReconFxCount(n,limit)
   if not session then return n end

@@ -64,6 +64,15 @@ payload = 'if "${fn}" == "table.remove" and QM_ReconPartKill then QM_ReconPartKi
 
 [[patches]]
 [patches.regex]
+id = "recon_smoke_trails"
+name = "Recon: limit lingering debris smoke"
+target = "includes/particlesSystem.lua"
+pattern = '(?P<roll>if\(ticle\.trail ~= ""\) then\s+if\(randNbr\(100\) < 25\)) then'
+position = "at"
+payload = '${roll} and (not QM_ReconTrail or QM_ReconTrail(ticle.trail)) then'
+
+[[patches]]
+[patches.regex]
 id = "recon_particle_pool_ps"
 name = "Recon: particle table reuse (particlesSystem)"
 target = "includes/particlesSystem.lua"
