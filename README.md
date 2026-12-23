@@ -18,6 +18,10 @@ Open **Squad** and **Armory** to pick your team and equipment. Bring a radio if 
 
 On patrol, use **M** for the map and **R** for the radio. Switch the radio on and request a **SITREP** through TOC to check coverage, objective status and the kill card bonus. Follow the briefing for extraction. Some missions use a map edge instead of a helicopter.
 
+Press **5** to select the patrol for a scattered move. Press **6** and left-click to move the formation center while preserving spacing. Each Ranger needs another mobile Ranger within 600 px for formation movement. Isolated Rangers keep their previous orders.
+
+**C4** is available from the start. Each slot adds 4 bulk and two charges. Select a Ranger with more than 25 HP, press **X** or click the C4 icon, then click inside the 80 px ring. Right-click cancels targeting. Stay within 160 px until planting finishes (10 seconds minus one per Demo point). The 30-second fuse starts when armed. Nearby explosions can set charges off early. Each charge uses the game's TNT blast.
+
 **Leave Recon ends the patrol.** Rangers left in the field go missing in action. For a normal pickup, request dust off and get everyone aboard before the Huey leaves.
 
 ![A village in the jungle, seen from above](docs/village.png)

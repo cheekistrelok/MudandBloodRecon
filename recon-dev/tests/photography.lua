@@ -21,7 +21,7 @@ a.selected=true a.maxHealth=100 a.speed=1 a.reconExtracted=true
 local oldRand=love.math.random
 love.mouse={getPosition=function() return 640,360 end}
 p.masterScreenx,p.masterScreeny=1160,1540
-assert(#RB.list==13 and #squad.ITEMS==15)
+assert(#RB.list==13 and #squad.ITEMS==16)
 for _,id in ipairs({8,9,10,12,15}) do assert(not RB.byID[id]) end
 assert(not squad.addItem(ref,'lens'))
 assert(squad.addItem(ref,'camera'))

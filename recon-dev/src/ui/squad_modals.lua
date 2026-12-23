@@ -1,10 +1,10 @@
 --@export modalTarget, modalAction
--- equipment folder layout. Left page: the items as a grid of tiles (5 a
--- row, room for 15; hover for details on the right page, click to add),
+-- equipment folder layout. Left page: the items as a grid of tiles (4 a
+-- row, room for 16; hover for details on the right page, click to add),
 -- then the soldier's carried slots (click to take out).
 SQ.KIT_LABEL_Y = 474
 function SQ.tileRect(i)
-  return 296 + ((i - 1) % 5) * 66, 182 + math.floor((i - 1) / 5) * 96, 62, 90
+  return 296 + ((i - 1) % 4) * 82, 175 + math.floor((i - 1) / 4) * 74, 78, 70
 end
 function SQ.slotRect(i)
   return 305 + (i - 1) * 80, 500, 70, 70

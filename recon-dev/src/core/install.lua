@@ -104,6 +104,7 @@ function install()
         pcall(squad.OPS.draw)
         pcall(squad.VILLAGE.draw)
         pcall(squad.MED.drawWorld, p)
+        if session.charges or session.planting then squad.Orders.drawWorld() end
         pcall(JUNGLE.drawDebris)
         local okd, errd = pcall(JUNGLE.draw, p, HELI.aboard() and HELI.carried or nil)
         if not okd then log('Jungle draw error: ' .. tostring(errd)) JUNGLE.active = false end
@@ -265,7 +266,7 @@ function install()
     local ret = native(tag, x, y, ...)
     local t1 = love.timer.getTime()
     if session and type(x) == 'number' and type(y) == 'number' then pcall(squad.QRF.explosion, x, y) end
-    if session and type(x) == 'number' and type(y) == 'number' and (R.soldierBlast or tag == 'rifleGrenadeExplosion') then
+    if session and type(x) == 'number' and type(y) == 'number' and (R.soldierBlast or tag == 'rifleGrenadeExplosion' or tag == 'tntExplosion') then
       pcall(squad.VC.blastAlert, currentPlayer(), x, y)
     end
     if session and JUNGLE.active then
@@ -273,6 +274,11 @@ function install()
       if not okb then log('Jungle blast error: ' .. tostring(errb)) end
     end
     if session and type(x) == 'number' and type(y) == 'number' then
+      if session.charges then
+        local list=currentPlayer().explosions
+        local e=list and list[#list]
+        if e and e.x==x and e.y==y then squad.Orders.chain(x,y,num(e.blastRadius,0)) end
+      end
       local okst, errst = pcall(squad.STRUCT.blast, currentPlayer(), x, y)
       if not okst then log('Structure blast error: ' .. tostring(errst)) end
     end

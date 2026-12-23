@@ -71,6 +71,7 @@ world/structures.lua
 world/village.lua
 field/medical.lua
 field/photography.lua
+field/orders.lua
 field/hvt.lua
 field/firebase.lua
 field/objectives.lua

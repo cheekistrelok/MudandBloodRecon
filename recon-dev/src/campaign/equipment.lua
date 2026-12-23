@@ -23,6 +23,9 @@ squad.ITEMS = {
     desc = 'Anti-personnel mine. Select the soldier and press B to lay it at his feet. It goes off under '
       .. 'the first enemy to step on it; your own men can walk over it.',
     stats = { { 'Trigger', 'within 25 px' }, { 'Damage', 'up to 50, 0.7 s fuse' } } },
+  { id = 'c4', name = 'C4', sprite = 'reconGear12', crop = {19,11,43,43}, bulk = 4, key = 'X',
+    desc = 'Press X and click near the Ranger. Stay nearby until the charge is armed, then clear the area. A nearby blast can set it off early.',
+    stats = { {'Charges','2'}, {'Planting','10 s minus 1 s per Demo point'}, {'Fuse','30 seconds'}, {'Blast','TNT'} } },
   { id = 'knife', name = 'Combat knife', sprite = 'reconKnife', crop = { 0, 0, 45, 32 }, bulk = 1, max = 1,
     desc = 'A fighting knife. While the squad is covert, get behind an enemy who has not seen you, '
       .. 'select the soldier and right-click to kill him silently. While covert he no longer fights '
@@ -86,6 +89,7 @@ function squad.equip(soldier, d)
   soldier.reconRadio = soldier.radio                 -- kept on death (vanilla clears radio): his body's radio
   soldier.frags = squad.kitCount(d, 'frag') * 4      -- an item is 4 grenades
   soldier.smoke = squad.kitCount(d, 'smoke') * 4
+  soldier.reconC4 = squad.kitCount(d, 'c4') * 2
   soldier.reconMines = squad.kitCount(d, 'mine')
   soldier.reconKnife = squad.kitCount(d, 'knife') > 0 or nil
   soldier.reconKitBulk = squad.kitBulk(d)
@@ -153,11 +157,12 @@ function squad.demoRoll()
   end
 end
 
--- in the field: a selected soldier uses an item (G frag, C smoke, B mine)
-squad.ITEM_KEYS = { g = 'frag', c = 'smoke', b = 'mine' }
+-- in the field: a selected soldier uses an item (G frag, C smoke, B mine, X C4)
+squad.ITEM_KEYS = { g = 'frag', c = 'smoke', b = 'mine', x = 'c4' }
 function squad.useItem(p, key)
   local id = squad.ITEM_KEYS[key]
   if not id or not p then return false end
+  if id=='c4' then squad.Orders.arm(p) return true end
   local mx, my = love.mouse.getPosition()
   local sx, sy = num(p.screenx, 0), num(p.screeny, 0)
   local wx, wy = sx + 640 + (mx - 640) / ZOOM.z, sy + 360 + (my - 360) / ZOOM.z
@@ -216,7 +221,7 @@ local magBounds = {
 -- Live quantities override the deployment snapshot for consumables.
 function squad.barCounts(s, counts)
   local med = s.reconMed or {}
-  local live = { camera=s.reconFilm, radio=s.radio, frag=s.frags, smoke=s.smoke, mine=s.reconMines,
+  local live = { camera=s.reconFilm, c4=s.reconC4, radio=s.radio, frag=s.frags, smoke=s.smoke, mine=s.reconMines,
     knife=s.reconKnife and 1 or 0, dressing=med.dressing, iv=med.iv, morphine=med.morphine, firstaid=med.firstaid }
   for _, it in ipairs(squad.ITEMS) do
     local n = live[it.id]
@@ -226,7 +231,7 @@ function squad.barCounts(s, counts)
 end
 
 function squad.drawKitBar(g, p)
-  if session then session.cameraBox=nil end
+  if session then session.cameraBox,session.c4Box=nil,nil end
   local counts, magName = {}, nil
   local mags, magImg, pistols, armed = 0, nil, 0, 0
   for _, s in ipairs(p.deployedTroops or {}) do
@@ -257,9 +262,9 @@ function squad.drawKitBar(g, p)
   for _, it in ipairs(squad.ITEMS) do
     local n = counts[it.id]
     if n then
-      if session and it.id=='camera' then
+      if session and (it.id=='camera' or it.id=='c4') then
         local k=shrink and (1275-originX)/width or 1
-        session.cameraBox={x=originX+(x-originX-2)*k,y=y+20-22*k,size=44*k}
+        session[it.id..'Box']={x=originX+(x-originX-2)*k,y=y+20-22*k,size=44*k}
       end
       g.setColor(0, 0, 0, 0.55)
       g.rectangle('fill', x - 2, y - 2, 44, 44)
@@ -313,14 +318,15 @@ end
 
 -- HUD line: what the selected soldiers carry
 function squad.kitHud(p)
-  local f, sm, mi, any = 0, 0, 0, false
+  local f, sm, mi, c4, any = 0, 0, 0, 0, false
   for _, s in ipairs(p.deployedTroops or {}) do
     if s.selected and s.faction == 'allied' and num(s.dead, 0) == 0 then
       any = true
+      c4 = c4 + num(s.reconC4, 0)
       f, sm, mi = f + num(s.frags, 0), sm + num(s.smoke, 0), mi + num(s.reconMines, 0)
     end
   end
   if not any then return nil end
-  return string.format('G frag %d   C smoke %d   B mine %d', f, sm, mi)
+  return string.format('G frag %d   C smoke %d   B mine %d   X C4 %d', f, sm, mi, c4)
 end
 

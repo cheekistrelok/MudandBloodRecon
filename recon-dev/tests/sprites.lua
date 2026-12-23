@@ -13,6 +13,7 @@ for _,d in pairs(S.STRUCT.KINDS) do
  check(d.img) check(d.dead) if d.under then check(d.under[1]) end
 end
 for _,item in ipairs(S.ITEMS) do check(item.sprite) end
+check('reconC4Charge')
 for k,w in pairs(W) do
  if w.vanilla then check('top_'..k) check('side_'..k) end
 end

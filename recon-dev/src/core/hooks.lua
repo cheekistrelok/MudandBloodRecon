@@ -119,6 +119,7 @@ love.run = function(...)
         if not okTr then log('Booby trap error: ' .. tostring(errTr)) end
         local okMd, errMd = pcall(squad.MED.update, p, dt)
         if not okMd then log('Medical error: ' .. tostring(errMd)) end
+        squad.Orders.update(dt)
         local okVu, errVu = pcall(squad.VILLAGE.update, p, dt)
         if not okVu then log('Village error: ' .. tostring(errVu)) end
         local okHv, errHv = pcall(squad.HVT.update, p, dt)
@@ -166,6 +167,20 @@ love.run = function(...)
     if session and R.debugOpen() then              -- the debug menu has the keys
       if originalKeys then return originalKeys(key, ...) end
       return
+    end
+    if session and num(changeName,0)==0 then
+      if key=='5' or key=='6' or key=='7' then
+        if key~='7' and pause~=1 and session.started and not RADIO.open and not R.mapOpen and not RADIO.FAST.aiming() then
+          squad.Orders.group(currentPlayer(),key=='6')
+        end
+        return
+      end
+      if session.formation or session.c4Aim then
+        if key=='escape' or key=='backspace' then squad.Orders.cancel() return end
+        if key=='p' or key=='r' or key=='m' or key:match('^[1-4]$') or squad.MED.KEYS[key]
+          or (squad.ITEM_KEYS[key] and key~='x') then squad.Orders.cancel() end
+      end
+      if key=='x' and select(2,...) then return end
     end
     if session and session.camera then
       if key=='escape' or key=='p' then session.camera=nil return end
@@ -263,7 +278,13 @@ love.run = function(...)
       captured[button] = true
       return true
     end
+    if session and not R.mapOpen and not RADIO.open and not RADIO.FAST.aiming()
+      and squad.Orders.click(currentPlayer(),mx,my,button) then
+      captured[button]=true
+      return true
+    end
     if session and button==1 and squad.PHOTO.hit(mx,my) then
+      squad.Orders.cancel()
       captured[button]=true
       squad.PHOTO.arm(currentPlayer())
       return true
@@ -535,7 +556,7 @@ love.run = function(...)
     end
     if not R.debugOpen() then                  -- (not over Cheeki's debug menu)
       local okMh, overMed = pcall(squad.MED.hud, g, p)
-      if okMh and overMed then
+      if squad.Orders.hud(g,p) or (okMh and overMed) then
       elseif not squad.EnemyTracks.hud(g, p) then
         local okHh, overH = pcall(squad.HVT.hud, g, p, love.mouse.getPosition())
         local okSh, overStruct = true, okHh and overH

@@ -9633,7 +9633,7 @@ function drawModal(g)
       g.rectangle('fill', x, y, w, h)
       g.setColor(hot and 0.70 or 0.45, hot and 0.55 or 0.42, hot and 0.20 or 0.35, 1)
       g.rectangle('line', x + 0.5, y + 0.5, w - 1, h - 1)
-      squad.drawItem(g, it, x + w / 2, y + 32, 46)
+      squad.drawItem(g, it, x + w / 2, y + (locked and 26 or 21), 34)
       if full then
         g.setColor(0.93, 0.91, 0.84, 0.55)
         g.rectangle('fill', x + 1, y + 1, w - 2, h - 2)
@@ -9641,7 +9641,7 @@ function drawModal(g)
       g.setColor(INK2[1], INK2[2], INK2[3], 1)
       g.setFont(typeFont(11))
       if locked then g.printf('LOCKED',x,y+1,w,'center') end
-      g.printf(it.id=='sandals' and 'Sandals' or it.name,x+1,y+56,w-2,'center')
+      g.printf(it.id=='sandals' and 'Sandals' or it.name,x+1,y+42,w-2,'center')
     end
     -- carried slots
     g.setColor(INK2[1], INK2[2], INK2[3], 1)
@@ -9739,6 +9739,9 @@ squad.ITEMS = {
     desc = 'Anti-personnel mine. Select the soldier and press B to lay it at his feet. It goes off under '
       .. 'the first enemy to step on it; your own men can walk over it.',
     stats = { { 'Trigger', 'within 25 px' }, { 'Damage', 'up to 50, 0.7 s fuse' } } },
+  { id = 'c4', name = 'C4', sprite = 'reconGear12', crop = {19,11,43,43}, bulk = 4, key = 'X',
+    desc = 'Press X and click near the Ranger. Stay nearby until the charge is armed, then clear the area. A nearby blast can set it off early.',
+    stats = { {'Charges','2'}, {'Planting','10 s minus 1 s per Demo point'}, {'Fuse','30 seconds'}, {'Blast','TNT'} } },
   { id = 'knife', name = 'Combat knife', sprite = 'reconKnife', crop = { 0, 0, 45, 32 }, bulk = 1, max = 1,
     desc = 'A fighting knife. While the squad is covert, get behind an enemy who has not seen you, '
       .. 'select the soldier and right-click to kill him silently. While covert he no longer fights '
@@ -9802,6 +9805,7 @@ function squad.equip(soldier, d)
   soldier.reconRadio = soldier.radio                 -- kept on death (vanilla clears radio): his body's radio
   soldier.frags = squad.kitCount(d, 'frag') * 4      -- an item is 4 grenades
   soldier.smoke = squad.kitCount(d, 'smoke') * 4
+  soldier.reconC4 = squad.kitCount(d, 'c4') * 2
   soldier.reconMines = squad.kitCount(d, 'mine')
   soldier.reconKnife = squad.kitCount(d, 'knife') > 0 or nil
   soldier.reconKitBulk = squad.kitBulk(d)
@@ -9869,11 +9873,12 @@ function squad.demoRoll()
   end
 end
 
--- in the field: a selected soldier uses an item (G frag, C smoke, B mine)
-squad.ITEM_KEYS = { g = 'frag', c = 'smoke', b = 'mine' }
+-- in the field: a selected soldier uses an item (G frag, C smoke, B mine, X C4)
+squad.ITEM_KEYS = { g = 'frag', c = 'smoke', b = 'mine', x = 'c4' }
 function squad.useItem(p, key)
   local id = squad.ITEM_KEYS[key]
   if not id or not p then return false end
+  if id=='c4' then squad.Orders.arm(p) return true end
   local mx, my = love.mouse.getPosition()
   local sx, sy = num(p.screenx, 0), num(p.screeny, 0)
   local wx, wy = sx + 640 + (mx - 640) / ZOOM.z, sy + 360 + (my - 360) / ZOOM.z
@@ -9932,7 +9937,7 @@ local magBounds = {
 -- Live quantities override the deployment snapshot for consumables.
 function squad.barCounts(s, counts)
   local med = s.reconMed or {}
-  local live = { camera=s.reconFilm, radio=s.radio, frag=s.frags, smoke=s.smoke, mine=s.reconMines,
+  local live = { camera=s.reconFilm, c4=s.reconC4, radio=s.radio, frag=s.frags, smoke=s.smoke, mine=s.reconMines,
     knife=s.reconKnife and 1 or 0, dressing=med.dressing, iv=med.iv, morphine=med.morphine, firstaid=med.firstaid }
   for _, it in ipairs(squad.ITEMS) do
     local n = live[it.id]
@@ -9942,7 +9947,7 @@ function squad.barCounts(s, counts)
 end
 
 function squad.drawKitBar(g, p)
-  if session then session.cameraBox=nil end
+  if session then session.cameraBox,session.c4Box=nil,nil end
   local counts, magName = {}, nil
   local mags, magImg, pistols, armed = 0, nil, 0, 0
   for _, s in ipairs(p.deployedTroops or {}) do
@@ -9973,9 +9978,9 @@ function squad.drawKitBar(g, p)
   for _, it in ipairs(squad.ITEMS) do
     local n = counts[it.id]
     if n then
-      if session and it.id=='camera' then
+      if session and (it.id=='camera' or it.id=='c4') then
         local k=shrink and (1275-originX)/width or 1
-        session.cameraBox={x=originX+(x-originX-2)*k,y=y+20-22*k,size=44*k}
+        session[it.id..'Box']={x=originX+(x-originX-2)*k,y=y+20-22*k,size=44*k}
       end
       g.setColor(0, 0, 0, 0.55)
       g.rectangle('fill', x - 2, y - 2, 44, 44)
@@ -10029,25 +10034,26 @@ end
 
 -- HUD line: what the selected soldiers carry
 function squad.kitHud(p)
-  local f, sm, mi, any = 0, 0, 0, false
+  local f, sm, mi, c4, any = 0, 0, 0, 0, false
   for _, s in ipairs(p.deployedTroops or {}) do
     if s.selected and s.faction == 'allied' and num(s.dead, 0) == 0 then
       any = true
+      c4 = c4 + num(s.reconC4, 0)
       f, sm, mi = f + num(s.frags, 0), sm + num(s.smoke, 0), mi + num(s.reconMines, 0)
     end
   end
   if not any then return nil end
-  return string.format('G frag %d   C smoke %d   B mine %d', f, sm, mi)
+  return string.format('G frag %d   C smoke %d   B mine %d   X C4 %d', f, sm, mi, c4)
 end
 
 end
 local modalTarget, modalAction; do  -- src/ui/squad_modals.lua
--- equipment folder layout. Left page: the items as a grid of tiles (5 a
--- row, room for 15; hover for details on the right page, click to add),
+-- equipment folder layout. Left page: the items as a grid of tiles (4 a
+-- row, room for 16; hover for details on the right page, click to add),
 -- then the soldier's carried slots (click to take out).
 SQ.KIT_LABEL_Y = 474
 function SQ.tileRect(i)
-  return 296 + ((i - 1) % 5) * 66, 182 + math.floor((i - 1) / 5) * 96, 62, 90
+  return 296 + ((i - 1) % 4) * 82, 175 + math.floor((i - 1) / 4) * 74, 78, 70
 end
 function SQ.slotRect(i)
   return 305 + (i - 1) * 80, 500, 70, 70
@@ -16829,6 +16835,215 @@ function Photo.draw(g,p)
   g.pop()
 end
 end
+do  -- src/field/orders.lua
+-- One pending map click per patrol. Planted charges survive the planter.
+local O={}
+squad.Orders=O
+local function distance2(a,b)
+  return (a.x-b.x)^2+(a.y-b.y)^2
+end
+local function ready(s)
+  return squad.MED.able(s) and not s.reconExtracted and not s.reconEvacuated
+    and num(s.onFire,0)<1 and num(s.retreating,0)<=0
+    and not (HELI.carried and HELI.carried[s])
+end
+
+-- Test against the other mobile Rangers, never against AI allies or enemies.
+-- Chained neighbours and separate pairs count. Do this again at click time.
+local function members(p,formation)
+  local all,group={},{}
+  for _,s in ipairs(p.deployedTroops) do
+    if ready(s) then all[#all+1]=s end
+  end
+  if not formation then return all end
+  for _,s in ipairs(all) do
+    for _,other in ipairs(all) do
+      if s~=other and distance2(s,other)<=600^2 then
+        group[#group+1]=s
+        break
+      end
+    end
+  end
+  return group
+end
+
+function O.cancel()
+  if session.formation then
+    for _,s in ipairs(session.formation) do s.selected=false end
+  end
+  session.formation,session.c4Aim=nil,nil
+end
+
+function O.group(p,formation)
+  O.cancel()
+  squad.MED.cancel()
+  session.camera=nil
+  local group=members(p,formation)
+  for _,s in ipairs(p.deployedTroops) do s.selected=false end
+  if #group==0 then
+    R.topNote(formation and 'Formation needs two Rangers within 600 px.' or 'No Rangers available.')
+    return
+  end
+  for _,s in ipairs(group) do s.selected=true end
+  -- 5 leaves the ordinary multi-selection to the native scattered move.
+  if formation then session.formation=group end
+  playSound('button7')
+end
+
+local function march(p,x,y)
+  local group=members(p,true)
+  O.cancel()
+  if #group==0 then R.topNote('Formation broken. No Rangers within 600 px of each other.') return end
+  local sx,sy,minX,minY,maxX,maxY=0,0,R.mapW,R.mapH,0,0
+  for _,s in ipairs(group) do
+    sx,sy=sx+s.x,sy+s.y
+    minX,minY=math.min(minX,s.x),math.min(minY,s.y)
+    maxX,maxY=math.max(maxX,s.x),math.max(maxY,s.y)
+  end
+  -- Clamp the translation once so a map edge never stacks the outside men.
+  local dx=clamp(x-sx/#group,-minX,R.mapW-maxX)
+  local dy=clamp(y-sy/#group,-minY,R.mapH-maxY)
+  for _,s in ipairs(group) do
+    if type(enemyCqc)=='function' and enemyCqc(s)>0 then opportunityOfActionOnSoldier(s) end
+    if ready(s) then
+      s.targetx,s.targety=s.x+dx,s.y+dy
+      s.selected,s.targetPointer,s.temporaryStop=false,0,0
+      if num(s.pinned,0)==0 then s.state,s.stateTimer='idle',0.3 end
+      if p.particles and addParticle then
+        for i=#p.particles,1,-1 do
+          local t=p.particles[i]
+          if t.faction==s.id and (t.typez=='moveDot' or t.typez=='moveDot2') then table.remove(p.particles,i) end
+        end
+        local mark={}
+        addParticle(mark,'moveDot',s.targetx,s.targety,s.rotation or 0)
+        mark.faction=s.id
+        p.particles[#p.particles+1]=mark
+      end
+    end
+  end
+  playSound('groupRdy'..love.math.random(1,18))
+end
+
+-- Flash item 12. As with the medical kit, convert Flash distances at 1.6x.
+local function planter(s)
+  return ready(s) and s.health>25 and num(s.reconC4,0)>0
+end
+function O.arm(p)
+  if pause==1 or not session.started or RADIO.open or R.mapOpen or RADIO.FAST.aiming() then return end
+  if session.c4Aim then O.cancel() return end
+  for _,s in ipairs(p.deployedTroops) do
+    if s.selected and planter(s) and num(s.pinned,0)==0 and not (session.planting or {})[s] then
+      O.cancel()
+      squad.MED.cancel()
+      session.camera=nil
+      session.c4Aim=s
+      playSound('button7')
+      return
+    end
+  end
+  R.topNote('Select a ready Ranger carrying C4 with more than 25 HP.')
+end
+
+function O.click(p,mx,my,button)
+  if button~=1 and button~=2 then return false end
+  local b=session.c4Box
+  if button==1 and b and inRect(mx,my,b.x,b.y,b.size,b.size) then O.arm(p) return true end
+  if not session.c4Aim and not session.formation then return false end
+  if button==2 then O.cancel() return true end
+  if ZOOM.overHud(mx,my) then O.cancel() return false end
+  local x,y=squad.VC.mouseWorld(p,mx,my)
+  if session.formation then march(p,x,y) return true end
+  local s=session.c4Aim
+  local a={x=x,y=y,elapsed=0,duration=10-5*squad.demoFactor(s)}
+  if not planter(s) or num(s.pinned,0)>0 then
+    O.cancel()
+    R.topNote('Ranger unavailable.')
+  elseif distance2(s,a)>=80^2 or x<0 or y<0 or x>R.mapW or y>R.mapH then
+    R.topNote('Too far. Plant C4 within 80 px of the Ranger.')
+  else
+    session.c4Aim=nil
+    session.planting=session.planting or {}
+    session.planting[s]=a
+    playSound('mineDrop')
+  end
+  return true
+end
+
+function O.chain(x,y,r)
+  for _,a in ipairs(session.charges) do
+    if (x-a.x)^2+(y-a.y)^2<r*r then a.fuse=math.min(a.fuse,0.3) end
+  end
+end
+
+function O.update(dt)
+  if pause==1 or not session.started then return end
+  if session.c4Aim and not planter(session.c4Aim) then O.cancel() end
+  local charges=session.charges
+  if charges then
+    for i=#charges,1,-1 do
+      local a=charges[i]
+      a.fuse=a.fuse-dt
+      if a.fuse<=0 then
+        table.remove(charges,i)
+        createExplosion('tntExplosion',a.x,a.y)
+        -- Flash explosionz frame 7 sets off other charges within 400 Flash px.
+        O.chain(a.x,a.y,640)
+      end
+    end
+  end
+  if not session.planting then return end
+  for s,a in pairs(session.planting) do
+    a.elapsed=a.elapsed+dt
+    if not planter(s) or distance2(s,a)>=160^2 then
+      session.planting[s]=nil
+      R.topNote('C4 placement interrupted. Charge retained.')
+    elseif a.elapsed>=a.duration then
+      session.planting[s]=nil
+      s.reconC4=s.reconC4-1
+      a.fuse,a.angle=30,love.math.random()*math.pi*2
+      session.charges=session.charges or {}
+      session.charges[#session.charges+1]=a
+      playSound('mineDrop')
+      R.topNote('C4 armed. 30 seconds to clear the area.')
+    end
+  end
+end
+
+function O.drawWorld()
+  local g=love.graphics
+  g.setColor(1,1,1,1)
+  if session.charges and reconC4Charge then
+    for _,a in ipairs(session.charges) do
+      g.draw(reconC4Charge,a.x,a.y,a.angle,1,1,10,8)
+    end
+  end
+  if session.planting then
+    for _,a in pairs(session.planting) do
+      g.setColor(0,0,0,0.8)
+      g.rectangle('fill',a.x-21,a.y-26,42,7)
+      g.setColor(0.85,0.76,0.42,1)
+      g.rectangle('fill',a.x-20,a.y-25,40*a.elapsed/a.duration,5)
+    end
+    g.setColor(1,1,1,1)
+  end
+end
+
+function O.hud(g,p)
+  if pause==1 or not (session.c4Aim or session.formation) then return false end
+  local mx,my=love.mouse.getPosition()
+  local s=session.c4Aim
+  if s then
+    local x,y=squad.VC.mouseWorld(p,mx,my)
+    g.setColor(0.9,0.8,0.4,0.8)
+    g.circle('line',mx+(s.x-x)*ZOOM.z,my+(s.y-y)*ZOOM.z,80*ZOOM.z)
+    squad.drawItem(g,squad.ITEM.c4,mx+18,my-16,28)
+  end
+  g.setFont(font(15))
+  outlinedText(g,s and 'C4   /   Click inside the ring to plant   /   Right-click to cancel'
+    or 'Formation   /   Click to move the center   /   Right-click to cancel',160,82,960,'center',1,0.9,0.6,1)
+  return true
+end
+end
 do  -- src/field/hvt.lua
 -- ---------------------------------------------------------------------------
 -- High value targets, as the old Recon flash game's (its ZSU-23 hunt:
@@ -18660,6 +18875,7 @@ function install()
         pcall(squad.OPS.draw)
         pcall(squad.VILLAGE.draw)
         pcall(squad.MED.drawWorld, p)
+        if session.charges or session.planting then squad.Orders.drawWorld() end
         pcall(JUNGLE.drawDebris)
         local okd, errd = pcall(JUNGLE.draw, p, HELI.aboard() and HELI.carried or nil)
         if not okd then log('Jungle draw error: ' .. tostring(errd)) JUNGLE.active = false end
@@ -18821,7 +19037,7 @@ function install()
     local ret = native(tag, x, y, ...)
     local t1 = love.timer.getTime()
     if session and type(x) == 'number' and type(y) == 'number' then pcall(squad.QRF.explosion, x, y) end
-    if session and type(x) == 'number' and type(y) == 'number' and (R.soldierBlast or tag == 'rifleGrenadeExplosion') then
+    if session and type(x) == 'number' and type(y) == 'number' and (R.soldierBlast or tag == 'rifleGrenadeExplosion' or tag == 'tntExplosion') then
       pcall(squad.VC.blastAlert, currentPlayer(), x, y)
     end
     if session and JUNGLE.active then
@@ -18829,6 +19045,11 @@ function install()
       if not okb then log('Jungle blast error: ' .. tostring(errb)) end
     end
     if session and type(x) == 'number' and type(y) == 'number' then
+      if session.charges then
+        local list=currentPlayer().explosions
+        local e=list and list[#list]
+        if e and e.x==x and e.y==y then squad.Orders.chain(x,y,num(e.blastRadius,0)) end
+      end
       local okst, errst = pcall(squad.STRUCT.blast, currentPlayer(), x, y)
       if not okst then log('Structure blast error: ' .. tostring(errst)) end
     end
@@ -19168,6 +19389,7 @@ love.run = function(...)
         if not okTr then log('Booby trap error: ' .. tostring(errTr)) end
         local okMd, errMd = pcall(squad.MED.update, p, dt)
         if not okMd then log('Medical error: ' .. tostring(errMd)) end
+        squad.Orders.update(dt)
         local okVu, errVu = pcall(squad.VILLAGE.update, p, dt)
         if not okVu then log('Village error: ' .. tostring(errVu)) end
         local okHv, errHv = pcall(squad.HVT.update, p, dt)
@@ -19215,6 +19437,20 @@ love.run = function(...)
     if session and R.debugOpen() then              -- the debug menu has the keys
       if originalKeys then return originalKeys(key, ...) end
       return
+    end
+    if session and num(changeName,0)==0 then
+      if key=='5' or key=='6' or key=='7' then
+        if key~='7' and pause~=1 and session.started and not RADIO.open and not R.mapOpen and not RADIO.FAST.aiming() then
+          squad.Orders.group(currentPlayer(),key=='6')
+        end
+        return
+      end
+      if session.formation or session.c4Aim then
+        if key=='escape' or key=='backspace' then squad.Orders.cancel() return end
+        if key=='p' or key=='r' or key=='m' or key:match('^[1-4]$') or squad.MED.KEYS[key]
+          or (squad.ITEM_KEYS[key] and key~='x') then squad.Orders.cancel() end
+      end
+      if key=='x' and select(2,...) then return end
     end
     if session and session.camera then
       if key=='escape' or key=='p' then session.camera=nil return end
@@ -19312,7 +19548,13 @@ love.run = function(...)
       captured[button] = true
       return true
     end
+    if session and not R.mapOpen and not RADIO.open and not RADIO.FAST.aiming()
+      and squad.Orders.click(currentPlayer(),mx,my,button) then
+      captured[button]=true
+      return true
+    end
     if session and button==1 and squad.PHOTO.hit(mx,my) then
+      squad.Orders.cancel()
       captured[button]=true
       squad.PHOTO.arm(currentPlayer())
       return true
@@ -19584,7 +19826,7 @@ love.run = function(...)
     end
     if not R.debugOpen() then                  -- (not over Cheeki's debug menu)
       local okMh, overMed = pcall(squad.MED.hud, g, p)
-      if okMh and overMed then
+      if squad.Orders.hud(g,p) or (okMh and overMed) then
       elseif not squad.EnemyTracks.hud(g, p) then
         local okHh, overH = pcall(squad.HVT.hud, g, p, love.mouse.getPosition())
         local okSh, overStruct = true, okHh and overH
