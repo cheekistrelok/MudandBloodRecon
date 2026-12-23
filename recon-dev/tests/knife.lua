@@ -88,15 +88,23 @@ end
 local witness={id=3,x=780,y=360,tag=t.tag,health=60,dead=0,flagged=15,
   rotation=math.pi/2,vc={mode='guard',morale=100}}
 player.deployedTroops[3]=witness
-R.mission={vcKills=0}
+a.kills,a.xp=7,23
+session.refs[1].ref={kills=7,xp=23}
+session.profile={}
+REPORT.begin(session.refs)
 squad.SPOT.reset()
 squad.STRUCT.bodies={}
 local before=forwarded
 click()
 assert(forwarded==before and deaths==1 and t.dead==1)
-assert(a.kills==1 and a.hthKills==1 and a.targetx==a.x and a.targety==a.y and R.tension==0)
+assert(a.kills==8 and a.xp==28 and a.hthKills==1 and a.targetx==a.x and a.targety==a.y and R.tension==0)
 click()
-assert(forwarded==before+2 and deaths==1 and a.kills==1)
+assert(forwarded==before+2 and deaths==1 and a.kills==8 and a.xp==28)
+local report=REPORT.build(player,session,0)
+assert(report.soldiers[1].stats.kills==1)
+local roster=session.refs[1].ref
+squad.writeBack(a,roster)
+assert(roster.kills==8 and roster.xp==28)
 squad.VC.died(player,t)
 assert(R.mission.vcKills==1 and #squad.STRUCT.bodies==1)
 assert(witness.vc.mode=='noise' and witness.vc.morale==70 and R.tension==0)

@@ -69,6 +69,7 @@ function K.click(p)
     if not ok then log('Knife death error: '..tostring(err)) end
   end
   a.kills = num(a.kills,0)+1
+  a.xp = num(a.xp,0)+5
   a.hthKills = num(a.hthKills,0)+1
   HELI.soundAt('cqcHit'..love.math.random(1,5),t.x,t.y,0.4)
   return true

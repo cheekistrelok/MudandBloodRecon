@@ -488,6 +488,7 @@ love.run = function(...)
     handlers.wheelmoved = function(dx, dy, ...)
       if session and session.confirmLeave then return end
       if R.debugOpen() then return hw(dx, dy, ...) end     -- Cheeki's debug menu is in front
+      if session and RADIO.open and RADIO.logOpen then RADIO.scrollLog(dy or 0) return end
       if onMainMenu() and desk.screen == 'armory' then armory.wheel(dy or 0) return end
       if session and not R.mapOpen and not R.debugOpen() then
         local mx, my = love.mouse.getPosition()

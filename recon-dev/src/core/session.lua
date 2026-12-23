@@ -115,7 +115,7 @@ function leave()
       kills = obKills, coverage = coverage, lost = kia, support = R.mission and num(R.mission.supportCalls, 0) or 0 })
     if not okMm then log('Memo error: ' .. tostring(errMm)) end
     local okR, r = pcall(REPORT.build, player, saved, gained)
-    if okR then report = r report.newRibbons=awards else log('No mission report: ' .. tostring(r)) end
+    if okR then report = r report.newRibbons=awards report.tracksLeft=saved.tracksLeft else log('No mission report: ' .. tostring(r)) end
   end
   squad.overT = nil
   for _, pair in ipairs(saved.started and saved.refs or {}) do

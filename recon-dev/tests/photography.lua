@@ -60,7 +60,12 @@ assert(not RB.has(prof,18))
 R.mission={}
 RB.finish(session,true,10)
 assert(RB.has(prof,18))
-for i=4,100 do RB.finish(session,true,1) end
+for i=4,100 do
+ RB.finish(session,true,1)
+ for _,r in ipairs(RB.list) do
+  if r.wins then assert((not not RB.has(prof,r.id))==(i>=r.wins),r.name) end
+ end
+end
 for _,r in ipairs(RB.list) do assert(RB.has(prof,r.id),r.name) end
 assert(#RB.finish(session,true,99)==0)
 ref.health,ref.maxHealth,ref.skill=82,100,40

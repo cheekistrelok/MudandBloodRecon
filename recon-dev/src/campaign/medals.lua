@@ -65,7 +65,7 @@ function MedalOps.roll(r,m,saved)
   saves=saves+num(f.reconSaves,0)
  end
  local function offer(id,score,n)
-  if #r.offers<10 and love.math.random(0,n-1)<score and possible(r,id) then table.insert(r.offers,id) end
+  if love.math.random(0,n-1)<score and possible(r,id) then table.insert(r.offers,id) end
  end
  local kills=num(r.objective and r.objective.kills,r.killed)
  offer(1,saves,100)

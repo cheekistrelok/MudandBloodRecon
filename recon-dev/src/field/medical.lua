@@ -118,6 +118,7 @@ function MED.pickUp(p, a, b)
   if a.reconCarry or b.reconCarriedBy then return false end
   if MED.dead(b) then MED.removeCorpse(p, b) end
   a.reconCarry, b.reconCarriedBy = b, a
+  b.reconStepX, b.reconStepY = nil, nil
   a.reconSpeed0 = num(a.speed, 1)
   a.speed = a.reconSpeed0 * MED.SLOW
   b.selected = false

@@ -43,22 +43,24 @@ end
 function RB.finish(saved,success,coverage)
   local p,m=saved.profile,R.mission or {}
   local c=squad.career(p)
+  if saved.aborted then RB.run=0 return {} end
   RB.run=success and RB.run+1 or 0
   c.wins=num(c.wins,0)+(success and 1 or 0)
   c.nightKills=num(c.nightKills,0)+num(m.nightKills,0)
   c.defused=num(c.defused,0)+num(m.defused,0)
   c.bestPhoto=math.max(num(c.bestPhoto,0),num(m.bestPhoto,0))
   local earned={}
-  if saved.aborted then return earned end
   local clean=#saved.refs>0
   for _,pair in ipairs(saved.refs) do
     local f=pair.field
     if num(pair.lost,0)>0 or not f.reconExtracted or num(f.health,0)<num(f.maxHealth,100) or not alive(f) then clean=false end
   end
-  local noTracks=true
-  for _,tr in ipairs(R.tracks or {}) do if not tr.gone then noTracks=false break end end
+  saved.tracksLeft=0
+  for _,tr in ipairs(R.tracks or {}) do
+    if not tr.gone then saved.tracksLeft=saved.tracksLeft+1 end
+  end
   local ready={[1]=clean,[6]=coverage>=50 and not m.squadSpotted,[7]=c.bestPhoto>=5,
-    [11]=coverage>=99,[14]=success and noTracks,[16]=c.nightKills>=25,[17]=c.defused>=10,[18]=RB.run>=3}
+    [11]=coverage>=99,[14]=success and saved.tracksLeft==0,[16]=c.nightKills>=25,[17]=c.defused>=10,[18]=RB.run>=3}
   for _,r in ipairs(RB.list) do
     if not RB.has(p,r.id) and (ready[r.id] or r.wins and c.wins>=r.wins) then
       c.ribbons['r'..r.id]=true

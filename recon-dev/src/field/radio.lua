@@ -50,6 +50,7 @@ function RADIO.reset()
   RADIO.mode = 1
   RADIO.channel = 1
   RADIO.lines = {}
+  RADIO.logCache, RADIO.logFirst = nil, nil
   RADIO.busy, RADIO.popup, RADIO.press = nil, nil, nil
   RADIO.successes = 0
   RADIO.air=nil
@@ -323,6 +324,34 @@ function RADIO.chance(p, op)
   return clamp(c + num(session and session.radioPriority,0), 0, 100)
 end
 
+-- A nil first row follows incoming traffic. Reading back keeps the same
+-- wrapped row on screen even when new transmissions arrive.
+function RADIO.logPage()
+  local face = font(13)
+  local lineH = face:getHeight() + 2
+  local capacity = math.max(1, math.floor((276 * RADIO.S - 80) / lineH))
+  local cache = RADIO.logCache
+  if not cache or cache.source ~= RADIO.lines or cache.scale ~= RADIO.S then
+    cache = {source=RADIO.lines, scale=RADIO.S, count=0, rows={}}
+    RADIO.logCache = cache
+  end
+  for i = cache.count + 1, #RADIO.lines do
+    local _, lines = face:getWrap(RADIO.lines[i], 336 * RADIO.S - 60)
+    for _, row in ipairs(lines) do cache.rows[#cache.rows+1] = row end
+  end
+  cache.count = #RADIO.lines
+  local tail = math.max(1, #cache.rows - capacity + 1)
+  return cache.rows, math.min(RADIO.logFirst or tail, tail), tail, capacity, lineH
+end
+
+function RADIO.scrollLog(dy)
+  if dy == 0 then return end
+  local _, first, tail = RADIO.logPage()
+  local step = math.max(1, math.floor(math.abs(dy)*3 + .5))
+  first = clamp(first + (dy > 0 and -step or step), 1, tail)
+  RADIO.logFirst = first < tail and first or nil
+end
+
 function RADIO.say(text)
   local t = math.floor(love.timer.getTime() - (RADIO.t0 or 0))
   RADIO.lines[#RADIO.lines + 1] = string.format('[%02d:%02d] %s', math.floor(t / 60), t % 60, text)
@@ -583,7 +612,7 @@ end
 
 function RADIO.click(p, what)
   if what == 'logsheet' then RADIO.logOpen = false playSound('paperGrab') return end
-  if what == 'log' then RADIO.logOpen = true playSound('paperSound') return end
+  if what == 'log' then RADIO.logFirst = nil RADIO.logOpen = true playSound('paperSound') return end
   if what == 'power' then
     RADIO.power = RADIO.power == 'normal' and 'high' or 'normal'
     playSound('weaponInspect' .. love.math.random(1, 5))
@@ -740,15 +769,18 @@ function RADIO.draw(g, p)
     g.setColor(0.08, 0.08, 0.08, 1)
     g.setFont(font(13))
     g.print('COMMS LOG', px + 20, py + 16)
-    local lineH = font(13):getHeight() + 2
-    local maxLines = math.floor((h - 80) / lineH)
-    local wrapped = {}
-    for _, l in ipairs(RADIO.lines) do
-      local _, ws = font(13):getWrap(l, w - 60)
-      for _, x in ipairs(ws) do wrapped[#wrapped + 1] = x end
+    local wrapped, first, tail, capacity, lineH = RADIO.logPage()
+    local last = math.min(#wrapped, first + capacity - 1)
+    for i = first, last do g.print(wrapped[i], px + 20, py + 42 + (i - first) * lineH) end
+    if tail > 1 then
+      g.print(string.format('Wheel to scroll     %d-%d / %d', first, last, #wrapped), px+20, py+h-29)
+      local height = capacity * lineH
+      local thumb = math.max(12, height * capacity / #wrapped)
+      g.setColor(.12,.12,.08,.22)
+      g.rectangle('fill', px+w-25, py+42, 5, height)
+      g.setColor(.12,.12,.08,.8)
+      g.rectangle('fill', px+w-25, py+42+(height-thumb)*(first-1)/(tail-1), 5, thumb)
     end
-    local first = math.max(1, #wrapped - maxLines + 1)
-    for i = first, #wrapped do g.print(wrapped[i], px + 20, py + 42 + (i - first) * lineH) end
     if #wrapped == 0 then g.print('(nothing yet)', px + 20, py + 42) end
   end
   g.pop()

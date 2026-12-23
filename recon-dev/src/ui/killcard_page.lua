@@ -320,6 +320,17 @@ function REPORT.draw(g)
       if icon then g.draw(icon,817+(i-1)*math.min(49,200/n),612,0,.72,.72) end
     end
   end
+  if L.done and r.tracksLeft then
+    local label = 'Friendly tracks left: '..r.tracksLeft
+    for _,id in ipairs(r.newRibbons or {}) do
+      if id==14 then label='Ho Chi Minh Sandals unlocked' end
+    end
+    g.push('all')
+    g.setColor(.24,.31,.08,1)
+    g.setFont(typeFont(14))
+    g.print(label,660,640)
+    g.pop()
+  end
   -- intel gained (bottom right)
   g.setColor(0.08, 0.08, 0.07, 1)
   g.printf('INTEL', P.x, 640, P.w - 110, 'right')

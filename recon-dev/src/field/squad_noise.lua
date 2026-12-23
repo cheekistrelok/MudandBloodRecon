@@ -3,23 +3,28 @@
 function squad.VC.allyStep(p, dt, allies)
   local rnd = love.math.random
   for _, a in ipairs(allies) do
-    a.reconNoiseT = num(a.reconNoiseT, rnd() * 3) - dt
-    local lx, ly = a.reconStepX or a.x, a.reconStepY or a.y
-    if a.reconNoiseT <= 0 then
-      a.reconNoiseT = rnd() * 3.3
-      local dx, dy = a.x - lx, a.y - ly
-      a.reconStepX, a.reconStepY = a.x, a.y
-      if dx * dx + dy * dy > 15 * 15 then                    -- he has been moving
-        local bulk = num(type(a.weapon) == 'table' and a.weapon.bulk, 0)   -- weapon, spare rounds and kit
-        local stealth = num(type(a.reconSkills) == 'table' and a.reconSkills.Stealth, 0)
-        local rain = WEATHER.kind and WEATHER.kind ~= 'Clear'
-        if rnd(0, 199) < bulk and rnd(0, 99) > 30 + stealth * 10 and not (rain and rnd() < 0.5) then
-          if squad.PHOTO.wears(a,'beret') and rnd()<.10 then
-            -- Green Beret prevents this movement event.
-          elseif rnd() < 0.75 then
-            squad.VC.noise(a.x, a.y, a)
-          elseif not squad.PHOTO.wears(a,'sandals') then
-            squad.VC.addTrack(a.x, a.y, math.atan2(dy, dx))
+    -- Transport and casualty placement are not footsteps.
+    if a.reconCarriedBy or a.reconExtracted or a.reconEvacuated or a.reconAboard or squad.MED.downed(a) then
+      a.reconStepX, a.reconStepY = nil, nil
+    else
+      a.reconNoiseT = num(a.reconNoiseT, rnd() * 3) - dt
+      local lx, ly = a.reconStepX or a.x, a.reconStepY or a.y
+      if a.reconNoiseT <= 0 then
+        a.reconNoiseT = rnd() * 3.3
+        local dx, dy = a.x - lx, a.y - ly
+        a.reconStepX, a.reconStepY = a.x, a.y
+        if dx * dx + dy * dy > 15 * 15 then                    -- he has been moving
+          local bulk = num(type(a.weapon) == 'table' and a.weapon.bulk, 0)   -- weapon, spare rounds and kit
+          local stealth = num(type(a.reconSkills) == 'table' and a.reconSkills.Stealth, 0)
+          local rain = WEATHER.kind and WEATHER.kind ~= 'Clear'
+          if rnd(0, 199) < bulk and rnd(0, 99) > 30 + stealth * 10 and not (rain and rnd() < 0.5) then
+            if squad.PHOTO.wears(a,'beret') and rnd()<.10 then
+              -- Green Beret prevents this movement event.
+            elseif rnd() < 0.75 then
+              squad.VC.noise(a.x, a.y, a)
+            elseif not squad.PHOTO.wears(a,'sandals') then
+              squad.VC.addTrack(a.x, a.y, math.atan2(dy, dx))
+            end
           end
         end
       end
@@ -170,6 +175,7 @@ function squad.VC.noise(x, y, who, reach)
 end
 
 function squad.VC.addTrack(x, y, rot)
+  if x<0 or y<0 or (R.mapW and x>R.mapW) or (R.mapH and y>R.mapH) then return end
   local t = R.tracks
   t[#t + 1] = { x = x, y = y, rot = rot, born = love.timer.getTime(), inv = 0 }
   while #t > squad.VC.MAX_TRACKS do

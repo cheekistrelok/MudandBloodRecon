@@ -3063,7 +3063,7 @@ function leave()
       kills = obKills, coverage = coverage, lost = kia, support = R.mission and num(R.mission.supportCalls, 0) or 0 })
     if not okMm then log('Memo error: ' .. tostring(errMm)) end
     local okR, r = pcall(REPORT.build, player, saved, gained)
-    if okR then report = r report.newRibbons=awards else log('No mission report: ' .. tostring(r)) end
+    if okR then report = r report.newRibbons=awards report.tracksLeft=saved.tracksLeft else log('No mission report: ' .. tostring(r)) end
   end
   squad.overT = nil
   for _, pair in ipairs(saved.started and saved.refs or {}) do
@@ -3870,6 +3870,7 @@ function RADIO.reset()
   RADIO.mode = 1
   RADIO.channel = 1
   RADIO.lines = {}
+  RADIO.logCache, RADIO.logFirst = nil, nil
   RADIO.busy, RADIO.popup, RADIO.press = nil, nil, nil
   RADIO.successes = 0
   RADIO.air=nil
@@ -4143,6 +4144,34 @@ function RADIO.chance(p, op)
   return clamp(c + num(session and session.radioPriority,0), 0, 100)
 end
 
+-- A nil first row follows incoming traffic. Reading back keeps the same
+-- wrapped row on screen even when new transmissions arrive.
+function RADIO.logPage()
+  local face = font(13)
+  local lineH = face:getHeight() + 2
+  local capacity = math.max(1, math.floor((276 * RADIO.S - 80) / lineH))
+  local cache = RADIO.logCache
+  if not cache or cache.source ~= RADIO.lines or cache.scale ~= RADIO.S then
+    cache = {source=RADIO.lines, scale=RADIO.S, count=0, rows={}}
+    RADIO.logCache = cache
+  end
+  for i = cache.count + 1, #RADIO.lines do
+    local _, lines = face:getWrap(RADIO.lines[i], 336 * RADIO.S - 60)
+    for _, row in ipairs(lines) do cache.rows[#cache.rows+1] = row end
+  end
+  cache.count = #RADIO.lines
+  local tail = math.max(1, #cache.rows - capacity + 1)
+  return cache.rows, math.min(RADIO.logFirst or tail, tail), tail, capacity, lineH
+end
+
+function RADIO.scrollLog(dy)
+  if dy == 0 then return end
+  local _, first, tail = RADIO.logPage()
+  local step = math.max(1, math.floor(math.abs(dy)*3 + .5))
+  first = clamp(first + (dy > 0 and -step or step), 1, tail)
+  RADIO.logFirst = first < tail and first or nil
+end
+
 function RADIO.say(text)
   local t = math.floor(love.timer.getTime() - (RADIO.t0 or 0))
   RADIO.lines[#RADIO.lines + 1] = string.format('[%02d:%02d] %s', math.floor(t / 60), t % 60, text)
@@ -4403,7 +4432,7 @@ end
 
 function RADIO.click(p, what)
   if what == 'logsheet' then RADIO.logOpen = false playSound('paperGrab') return end
-  if what == 'log' then RADIO.logOpen = true playSound('paperSound') return end
+  if what == 'log' then RADIO.logFirst = nil RADIO.logOpen = true playSound('paperSound') return end
   if what == 'power' then
     RADIO.power = RADIO.power == 'normal' and 'high' or 'normal'
     playSound('weaponInspect' .. love.math.random(1, 5))
@@ -4560,15 +4589,18 @@ function RADIO.draw(g, p)
     g.setColor(0.08, 0.08, 0.08, 1)
     g.setFont(font(13))
     g.print('COMMS LOG', px + 20, py + 16)
-    local lineH = font(13):getHeight() + 2
-    local maxLines = math.floor((h - 80) / lineH)
-    local wrapped = {}
-    for _, l in ipairs(RADIO.lines) do
-      local _, ws = font(13):getWrap(l, w - 60)
-      for _, x in ipairs(ws) do wrapped[#wrapped + 1] = x end
+    local wrapped, first, tail, capacity, lineH = RADIO.logPage()
+    local last = math.min(#wrapped, first + capacity - 1)
+    for i = first, last do g.print(wrapped[i], px + 20, py + 42 + (i - first) * lineH) end
+    if tail > 1 then
+      g.print(string.format('Wheel to scroll     %d-%d / %d', first, last, #wrapped), px+20, py+h-29)
+      local height = capacity * lineH
+      local thumb = math.max(12, height * capacity / #wrapped)
+      g.setColor(.12,.12,.08,.22)
+      g.rectangle('fill', px+w-25, py+42, 5, height)
+      g.setColor(.12,.12,.08,.8)
+      g.rectangle('fill', px+w-25, py+42+(height-thumb)*(first-1)/(tail-1), 5, thumb)
     end
-    local first = math.max(1, #wrapped - maxLines + 1)
-    for i = first, #wrapped do g.print(wrapped[i], px + 20, py + 42 + (i - first) * lineH) end
     if #wrapped == 0 then g.print('(nothing yet)', px + 20, py + 42) end
   end
   g.pop()
@@ -9696,7 +9728,7 @@ function drawModal(g)
       g.setFont(typeFont(15))
       g.setColor(0.30, 0.22, 0.05, 1)
       local locked=show.ribbon and not squad.RIB.has(currentPlayer(),show.ribbon)
-      g.print(locked and 'Earn the ribbon to unlock.' or fromSlot and 'Click to take it out.' or 'Click to add it.',668,548)
+      g.print(locked and ('Earn '..squad.RIB.byID[show.ribbon].name..' to unlock.') or fromSlot and 'Click to take it out.' or 'Click to add it.',668,548)
     else
       g.setFont(typeFont(24))
       g.print('Kit', 668, 140)
@@ -10390,22 +10422,24 @@ end
 function RB.finish(saved,success,coverage)
   local p,m=saved.profile,R.mission or {}
   local c=squad.career(p)
+  if saved.aborted then RB.run=0 return {} end
   RB.run=success and RB.run+1 or 0
   c.wins=num(c.wins,0)+(success and 1 or 0)
   c.nightKills=num(c.nightKills,0)+num(m.nightKills,0)
   c.defused=num(c.defused,0)+num(m.defused,0)
   c.bestPhoto=math.max(num(c.bestPhoto,0),num(m.bestPhoto,0))
   local earned={}
-  if saved.aborted then return earned end
   local clean=#saved.refs>0
   for _,pair in ipairs(saved.refs) do
     local f=pair.field
     if num(pair.lost,0)>0 or not f.reconExtracted or num(f.health,0)<num(f.maxHealth,100) or not alive(f) then clean=false end
   end
-  local noTracks=true
-  for _,tr in ipairs(R.tracks or {}) do if not tr.gone then noTracks=false break end end
+  saved.tracksLeft=0
+  for _,tr in ipairs(R.tracks or {}) do
+    if not tr.gone then saved.tracksLeft=saved.tracksLeft+1 end
+  end
   local ready={[1]=clean,[6]=coverage>=50 and not m.squadSpotted,[7]=c.bestPhoto>=5,
-    [11]=coverage>=99,[14]=success and noTracks,[16]=c.nightKills>=25,[17]=c.defused>=10,[18]=RB.run>=3}
+    [11]=coverage>=99,[14]=success and saved.tracksLeft==0,[16]=c.nightKills>=25,[17]=c.defused>=10,[18]=RB.run>=3}
   for _,r in ipairs(RB.list) do
     if not RB.has(p,r.id) and (ready[r.id] or r.wins and c.wins>=r.wins) then
       c.ribbons['r'..r.id]=true
@@ -10648,7 +10682,7 @@ function MedalOps.roll(r,m,saved)
   saves=saves+num(f.reconSaves,0)
  end
  local function offer(id,score,n)
-  if #r.offers<10 and love.math.random(0,n-1)<score and possible(r,id) then table.insert(r.offers,id) end
+  if love.math.random(0,n-1)<score and possible(r,id) then table.insert(r.offers,id) end
  end
  local kills=num(r.objective and r.objective.kills,r.killed)
  offer(1,saves,100)
@@ -11581,6 +11615,17 @@ function REPORT.draw(g)
       local icon=rawget(_G,'reconRibbon'..id)
       if icon then g.draw(icon,817+(i-1)*math.min(49,200/n),612,0,.72,.72) end
     end
+  end
+  if L.done and r.tracksLeft then
+    local label = 'Friendly tracks left: '..r.tracksLeft
+    for _,id in ipairs(r.newRibbons or {}) do
+      if id==14 then label='Ho Chi Minh Sandals unlocked' end
+    end
+    g.push('all')
+    g.setColor(.24,.31,.08,1)
+    g.setFont(typeFont(14))
+    g.print(label,660,640)
+    g.pop()
   end
   -- intel gained (bottom right)
   g.setColor(0.08, 0.08, 0.07, 1)
@@ -13923,6 +13968,7 @@ function K.click(p)
     if not ok then log('Knife death error: '..tostring(err)) end
   end
   a.kills = num(a.kills,0)+1
+  a.xp = num(a.xp,0)+5
   a.hthKills = num(a.hthKills,0)+1
   HELI.soundAt('cqcHit'..love.math.random(1,5),t.x,t.y,0.4)
   return true
@@ -14125,23 +14171,28 @@ do  -- src/field/squad_noise.lua
 function squad.VC.allyStep(p, dt, allies)
   local rnd = love.math.random
   for _, a in ipairs(allies) do
-    a.reconNoiseT = num(a.reconNoiseT, rnd() * 3) - dt
-    local lx, ly = a.reconStepX or a.x, a.reconStepY or a.y
-    if a.reconNoiseT <= 0 then
-      a.reconNoiseT = rnd() * 3.3
-      local dx, dy = a.x - lx, a.y - ly
-      a.reconStepX, a.reconStepY = a.x, a.y
-      if dx * dx + dy * dy > 15 * 15 then                    -- he has been moving
-        local bulk = num(type(a.weapon) == 'table' and a.weapon.bulk, 0)   -- weapon, spare rounds and kit
-        local stealth = num(type(a.reconSkills) == 'table' and a.reconSkills.Stealth, 0)
-        local rain = WEATHER.kind and WEATHER.kind ~= 'Clear'
-        if rnd(0, 199) < bulk and rnd(0, 99) > 30 + stealth * 10 and not (rain and rnd() < 0.5) then
-          if squad.PHOTO.wears(a,'beret') and rnd()<.10 then
-            -- Green Beret prevents this movement event.
-          elseif rnd() < 0.75 then
-            squad.VC.noise(a.x, a.y, a)
-          elseif not squad.PHOTO.wears(a,'sandals') then
-            squad.VC.addTrack(a.x, a.y, math.atan2(dy, dx))
+    -- Transport and casualty placement are not footsteps.
+    if a.reconCarriedBy or a.reconExtracted or a.reconEvacuated or a.reconAboard or squad.MED.downed(a) then
+      a.reconStepX, a.reconStepY = nil, nil
+    else
+      a.reconNoiseT = num(a.reconNoiseT, rnd() * 3) - dt
+      local lx, ly = a.reconStepX or a.x, a.reconStepY or a.y
+      if a.reconNoiseT <= 0 then
+        a.reconNoiseT = rnd() * 3.3
+        local dx, dy = a.x - lx, a.y - ly
+        a.reconStepX, a.reconStepY = a.x, a.y
+        if dx * dx + dy * dy > 15 * 15 then                    -- he has been moving
+          local bulk = num(type(a.weapon) == 'table' and a.weapon.bulk, 0)   -- weapon, spare rounds and kit
+          local stealth = num(type(a.reconSkills) == 'table' and a.reconSkills.Stealth, 0)
+          local rain = WEATHER.kind and WEATHER.kind ~= 'Clear'
+          if rnd(0, 199) < bulk and rnd(0, 99) > 30 + stealth * 10 and not (rain and rnd() < 0.5) then
+            if squad.PHOTO.wears(a,'beret') and rnd()<.10 then
+              -- Green Beret prevents this movement event.
+            elseif rnd() < 0.75 then
+              squad.VC.noise(a.x, a.y, a)
+            elseif not squad.PHOTO.wears(a,'sandals') then
+              squad.VC.addTrack(a.x, a.y, math.atan2(dy, dx))
+            end
           end
         end
       end
@@ -14292,6 +14343,7 @@ function squad.VC.noise(x, y, who, reach)
 end
 
 function squad.VC.addTrack(x, y, rot)
+  if x<0 or y<0 or (R.mapW and x>R.mapW) or (R.mapH and y>R.mapH) then return end
   local t = R.tracks
   t[#t + 1] = { x = x, y = y, rot = rot, born = love.timer.getTime(), inv = 0 }
   while #t > squad.VC.MAX_TRACKS do
@@ -16429,6 +16481,7 @@ function MED.pickUp(p, a, b)
   if a.reconCarry or b.reconCarriedBy then return false end
   if MED.dead(b) then MED.removeCorpse(p, b) end
   a.reconCarry, b.reconCarriedBy = b, a
+  b.reconStepX, b.reconStepY = nil, nil
   a.reconSpeed0 = num(a.speed, 1)
   a.speed = a.reconSpeed0 * MED.SLOW
   b.selected = false
@@ -19788,6 +19841,7 @@ love.run = function(...)
     handlers.wheelmoved = function(dx, dy, ...)
       if session and session.confirmLeave then return end
       if R.debugOpen() then return hw(dx, dy, ...) end     -- Cheeki's debug menu is in front
+      if session and RADIO.open and RADIO.logOpen then RADIO.scrollLog(dy or 0) return end
       if onMainMenu() and desk.screen == 'armory' then armory.wheel(dy or 0) return end
       if session and not R.mapOpen and not R.debugOpen() then
         local mx, my = love.mouse.getPosition()

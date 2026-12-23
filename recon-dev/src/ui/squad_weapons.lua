@@ -467,7 +467,7 @@ function drawModal(g)
       g.setFont(typeFont(15))
       g.setColor(0.30, 0.22, 0.05, 1)
       local locked=show.ribbon and not squad.RIB.has(currentPlayer(),show.ribbon)
-      g.print(locked and 'Earn the ribbon to unlock.' or fromSlot and 'Click to take it out.' or 'Click to add it.',668,548)
+      g.print(locked and ('Earn '..squad.RIB.byID[show.ribbon].name..' to unlock.') or fromSlot and 'Click to take it out.' or 'Click to add it.',668,548)
     else
       g.setFont(typeFont(24))
       g.print('Kit', 668, 140)

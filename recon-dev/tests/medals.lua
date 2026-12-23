@@ -18,6 +18,12 @@ squad.SAVE.save=function() return true end
 R.mission={enemyShots=1,assets=1,time=1,quiet=1,coverN=0}
 local r=REPORT.build({deployedTroops={}},saved,{objective={kills=1,card=true},total=5})
 assert(table.concat(r.offers,',')=='1,16,17,10,8,2,5,4,6,3')
+local full={profile=prof,refs={}}
+for i=1,4 do
+ full.refs[i]={ref=prof.reconRoster[i],field={health=24,dead=0,reconSaves=1,reconExtracted=true}}
+end
+local many=REPORT.build({deployedTroops={}},full,{objective={kills=1},total=5})
+assert(table.concat(many.offers,',')=='1,16,17,10,8,8,8,8,2,5,4,6')
 REPORT.cur=r
 assert(not REPORT.finish() and r.confirmSkip)
 for n=10,1,-1 do
