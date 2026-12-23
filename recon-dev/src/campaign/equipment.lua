@@ -30,7 +30,7 @@ squad.ITEMS = {
     desc = 'A fighting knife. While the squad is covert, get behind an enemy who has not seen you, '
       .. 'select the soldier and right-click to kill him silently. While covert he no longer fights '
       .. 'hand to hand on his own; when overt his close combat damage is doubled.',
-    stats = { { 'Takedown', 'covert, from behind, 40 px' }, { 'Overt', 'x2 close combat damage' } } },
+    stats = { { 'Takedown', 'covert, from behind, 80 px' }, { 'Overt', 'x2 close combat damage' } } },
 }
 squad.ITEM = {}
 for i, it in ipairs(squad.ITEMS) do it.index = i squad.ITEM[it.id] = it end

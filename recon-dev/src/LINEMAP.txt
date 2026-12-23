@@ -59,22 +59,22 @@
  13274-13469  field/vc_force.lua
  13470-13629  field/qrf.lua
  13630-13854  field/traps.lua
- 13855-13900  field/knife.lua
- 13901-14004  field/roe.lua
- 14005-14092  field/stealth.lua
- 14093-14315  field/squad_noise.lua
- 14316-14759  field/vc_ai.lua
- 14760-14970  field/spotting.lua
- 14971-15098  field/enemy_tracks.lua
- 15099-15185  field/defectors.lua
- 15186-15848  world/structures.lua
- 15849-16281  world/village.lua
- 16282-16684  field/medical.lua
- 16685-16837  field/photography.lua
- 16838-17046  field/orders.lua
- 17047-17557  field/hvt.lua
- 17558-17702  field/firebase.lua
- 17703-18274  field/objectives.lua
- 18275-18771  core/hitch.lua
- 18772-19270  core/install.lua
- 19271-19895  core/hooks.lua
+ 13855-13930  field/knife.lua
+ 13931-14034  field/roe.lua
+ 14035-14122  field/stealth.lua
+ 14123-14345  field/squad_noise.lua
+ 14346-14789  field/vc_ai.lua
+ 14790-15000  field/spotting.lua
+ 15001-15128  field/enemy_tracks.lua
+ 15129-15215  field/defectors.lua
+ 15216-15878  world/structures.lua
+ 15879-16311  world/village.lua
+ 16312-16714  field/medical.lua
+ 16715-16867  field/photography.lua
+ 16868-17076  field/orders.lua
+ 17077-17587  field/hvt.lua
+ 17588-17732  field/firebase.lua
+ 17733-18304  field/objectives.lua
+ 18305-18801  core/hitch.lua
+ 18802-19300  core/install.lua
+ 19301-19927  core/hooks.lua

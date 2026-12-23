@@ -1,45 +1,75 @@
 --@export (none)
--- ---------------------------------------------------------------------------
--- The combat knife (the old Recon flash game's takedown): while the squad
--- is covert, a selected soldier with a knife within 40 px behind a VC who
--- has not spotted anyone (more than 100 degrees off where he looks) kills
--- him silently with a right-click anywhere. The kill is his. While covert,
--- soldiers with a knife don't start hand-to-hand fights on their own; while
--- overt, a knife doubles his close combat damage.
--- ---------------------------------------------------------------------------
-squad.KNIFE = { REACH = 40, BEHIND = math.rad(100) }
-function squad.KNIFE.victimFor(p, a)
-  local best, bd = nil, squad.KNIFE.REACH ^ 2
-  for _, t in ipairs(p.deployedTroops or {}) do
-    if t.vc and squad.VC.isUnit(t) and num(t.dead, 0) == 0 and num(t.health, 0) > 0 and type(t.x) == 'number'
-      and t.vc.mode ~= 'fight' then
-      local d = (t.x - a.x) ^ 2 + (t.y - a.y) ^ 2
-      local off = math.abs(HELI.angleDiff(math.atan2(a.y - t.y, a.x - t.x), squad.VC.facing(t)))
-      if d < bd and off > squad.KNIFE.BEHIND then best, bd = t, d end
+-- Flash's 25 px becomes 40 here, inside the VC's 60 px all-around scan.
+-- Leave room for a manual rear attack before that scan can spot the Ranger.
+local K = { REACH = 80, BEHIND = math.rad(100) }
+squad.KNIFE = K
+
+function K.victimFor(p, a)
+  local best, bd = nil, K.REACH ^ 2
+  for _, t in ipairs(p.deployedTroops) do
+    if t.vc and squad.VC.isUnit(t) and num(t.dead,0)==0 and num(t.health,0)>0
+      and t.vc.mode~='fight' and type(t.x)=='number' and type(t.y)=='number' then
+      local dx, dy = a.x-t.x, a.y-t.y
+      local d = dx*dx + dy*dy
+      if d <= bd and (not best or d < bd)
+        and math.abs(HELI.angleDiff(math.atan2(dy,dx),squad.VC.facing(t))) > K.BEHIND
+        and squad.VC.sees(a.x,a.y,t.x,t.y) then
+        best, bd = t, d
+      end
     end
   end
   return best
 end
 
--- right-click: true when a takedown happened (the click is taken)
-function squad.KNIFE.click(p)
-  if not squad.STEALTH.covert() then return false end
-  for _, a in ipairs(squad.VC.alive(p)) do
-    if a.selected and a.reconKnife and num(a.pinned, 0) == 0 and num(a.health, 0) >= squad.MED.DOWN then
-      local t = squad.KNIFE.victimFor(p, a)
-      if t then
-        a.rotation = math.atan2(a.y - t.y, a.x - t.x) + math.pi / 2
-        a.targetx, a.targety = a.x, a.y
-        t.reconSilent = true                         -- no death cry
-        t.health = -1
-        if type(spawnBlood) == 'function' then pcall(spawnBlood, t) end
-        if type(death) == 'function' then pcall(death, t) end
-        a.kills = num(a.kills, 0) + 1
-        a.hthKills = num(a.hthKills, 0) + 1
-        HELI.soundAt('cqcHit' .. love.math.random(1, 5), t.x, t.y, 0.4)
-        return true
+-- Both the prompt and the click use the same world-space check. Recheck at
+-- click time because the enemy can turn, move or spot us between frames.
+local function knifePair(p, hint)
+  if not session or not session.started or pause==1 or session.confirmLeave
+    or R.mapOpen or RADIO.open or session.camera or RADIO.FAST.aiming()
+    or session.formation or session.c4Aim or squad.MED.armed or not squad.STEALTH.covert() then return end
+  local nearby
+  for _,a in ipairs(p.deployedTroops) do
+    if a.reconKnife and squad.MED.able(a) and num(a.pinned,0)==0
+      and not a.reconExtracted and not a.reconEvacuated then
+      if a.selected==true or a.selected==1 then
+        local t=K.victimFor(p,a)
+        if t then return a,t end
+      elseif hint and not nearby then
+        -- The game's move order clears selection on the way to the target.
+        local t=K.victimFor(p,a)
+        if t and num(t.flagged,0)>0 then nearby=a end
       end
     end
   end
-  return false
+  return nearby
+end
+
+function K.hud(g,p)
+  local a,t=knifePair(p,true)
+  if not a or (t and num(t.flagged,0)<=0) then return end
+  local cx,cy=squad.VC.mouseWorld(p,640,360)
+  local at=t or a
+  local x,y=640+(at.x-cx)*ZOOM.z,360+(at.y-cy)*ZOOM.z
+  if x<0 or y<0 or x>1280 or y>720 then return end
+  local text=t and 'Right-click to take down' or 'Select Ranger for takedown'
+  g.setFont(font(13))
+  outlinedText(g,text,clamp(x-110,0,1060),clamp(y-27*ZOOM.z-20,4,640),220,'center',1,0.88,0.5,1)
+end
+
+function K.click(p)
+  local a,t=knifePair(p,false)
+  if not t then return false end
+  a.rotation = math.atan2(a.y-t.y,a.x-t.x) + math.pi/2
+  a.targetx,a.targety = a.x,a.y
+  t.reconSilent = true
+  t.health = -1
+  if type(spawnBlood)=='function' then pcall(spawnBlood,t) end
+  if type(death)=='function' then
+    local ok,err=pcall(death,t)
+    if not ok then log('Knife death error: '..tostring(err)) end
+  end
+  a.kills = num(a.kills,0)+1
+  a.hthKills = num(a.hthKills,0)+1
+  HELI.soundAt('cqcHit'..love.math.random(1,5),t.x,t.y,0.4)
+  return true
 end

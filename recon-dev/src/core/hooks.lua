@@ -315,6 +315,7 @@ love.run = function(...)
     end
     if session and button == 2 and not R.mapOpen then
       local okK, hitK = pcall(squad.KNIFE.click, currentPlayer())
+      if not okK then log('Knife click error: '..tostring(hitK)) end
       if okK and hitK then
         captured[button] = true
         return true
@@ -563,6 +564,7 @@ love.run = function(...)
         if not overStruct then okSh, overStruct = pcall(squad.STRUCT.hud, g, p) end
         if not (okSh and overStruct) then pcall(squad.VC.drawHud, g, p) end
       end
+      squad.KNIFE.hud(g,p)
       local okr, errr = pcall(RADIO.draw, g, p)
       if not okr then log('Radio draw error: ' .. tostring(errr)) RADIO.open = false end
       if R.mapOpen then drawMap(g, p) end

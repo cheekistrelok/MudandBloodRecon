@@ -20,6 +20,8 @@ On patrol, use **M** for the map and **R** for the radio. Switch the radio on an
 
 Press **5** to select the patrol for a scattered move. Press **6** and left-click to move the formation center while preserving spacing. Each Ranger needs another mobile Ranger within 600 px for formation movement. Isolated Rangers keep their previous orders.
 
+**Combat knife.** While covert, approach from behind on Hold Fire. Aim for 60 to 80 px away. Closer than 60 px, the enemy can spot you even from behind. A move order clears selection, so select the Ranger again and right-click when the takedown prompt appears. The hint marks a spotted target. A witness can still investigate the kill.
+
 **C4** is available from the start. Each slot adds 4 bulk and two charges. Select a Ranger with more than 25 HP, press **X** or click the C4 icon, then click inside the 80 px ring. Right-click cancels targeting. Stay within 160 px until planting finishes (10 seconds minus one per Demo point). The 30-second fuse starts when armed. Nearby explosions can set charges off early. Each charge uses the game's TNT blast.
 
 **Leave Recon ends the patrol.** Rangers left in the field go missing in action. For a normal pickup, request dust off and get everyone aboard before the Huey leaves.
