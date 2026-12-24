@@ -9290,7 +9290,6 @@ function squad.AMMO.aliases(sess)
   end
   local shoot = rawget(_G, 'reconPistolShoot')
   if type(shoot) == 'userdata' then
-    pcall(function() shoot:setFilter('nearest', 'nearest') end)
     set.reconP_fire, set.reconP_aim = shoot, shoot
   end
   for k, v in pairs(set) do
@@ -13066,7 +13065,7 @@ function squad.VC.hidePinnedGuns(p)
   if not squad.VC.pinnedImg then return swapped end
   for _, s in ipairs(p and p.deployedTroops or {}) do
     local w = s.weapon
-    if squad.VC.isUnit(s) and squad.VC.byTag[s.tag].pinned and squad.VC.PINNED[s.state] and type(w) == 'table' and type(w.tag) == 'string' then
+    if squad.VC.flat[s.tag] and squad.VC.PINNED[s.state] and type(w) == 'table' and type(w.tag) == 'string' then
       swapped[#swapped + 1] = { w, w.tag }
       w.tag = squad.VC.pinTag(w.tag)
     end
@@ -13082,10 +13081,9 @@ function squad.VC.drawPinned(p)
   local g = love.graphics
   local showAll = num(rawget(_G, 'showEnemy'), 0) == 1
   for _, s in ipairs(p.deployedTroops or {}) do
-    local u = squad.VC.byTag[s.tag]
-    if u and u.pinned and squad.VC.PINNED[s.state] and num(s.dead,0)==0 and type(s.x)=='number'
+    local body = squad.VC.flat[s.tag]
+    if body and squad.VC.PINNED[s.state] and num(s.dead,0)==0 and type(s.x)=='number'
       and (num(s.flagged,0)>0 or showAll) then
-      local body = u.pinned
       local bw,bh = body:getDimensions()
       local a = showAll and 1 or math.min(1,s.flagged*100/255)
       local rot = num(s.rotation,0)
@@ -13216,6 +13214,10 @@ function squad.greenUniforms()
     if okC and green then squad.GREEN[name] = green end
   end
   log(string.format('Vietnam uniforms: %d allied frames recoloured.', #names))
+  -- prisoners, pilots and informants on the ground keep the plain greens
+  rawset(_G, 'reconGreen_idle', squad.GREEN.allied_idle or rawget(_G, 'allied_idle'))
+  rawset(_G, 'reconGreen_dead', squad.GREEN.allied_dead or rawget(_G, 'allied_dead'))
+  squad.MEN.rangers(names)
 end
 
 function squad.VC.install()
@@ -13252,7 +13254,7 @@ end
 
 function squad.VC.make(s,id)
   local u = squad.VC.byId[id] or squad.VC.units[1]
-  s.tag,s.name,s.reconUnit=u.tag,u.name,u.id
+  s.tag,s.name,s.reconUnit=squad.VC.lookTag(u,squad.VC.dealLook(u)),u.name,u.id
   s.trackName=(u.id=='nva' and 'an ' or 'a ')..u.name
   s.reconTrackExperience,s.reconRank=u.xp,u.rank
   s.health=squad.STRAT.count(u.health,'vcSupplyStatus')
@@ -13278,20 +13280,136 @@ function squad.VC.spawn(x, y, id)
 end
 
 end
+do  -- src/field/uniforms.lua
+-- ---------------------------------------------------------------------------
+-- The men's sprites. Every look (six Local Force VC, one Ranger, ...) is one
+-- sheet, assets/sprites/reconMen_<men><look>.png, cut into the game's body
+-- frames when Recon starts. Painted on the Modular Soldiers rig (HappiCroco).
+-- Each box is { x, y, width, height }; the soldier stands at its middle.
+local MEN = {}
+squad.MEN = MEN
+MEN.VC = {
+  flat={0,0,80,160}, proneAim={80,0,74,132}, dead={154,0,94,116}, unjam1={248,0,86,106},
+  unjam2={334,0,88,102}, reload6={422,0,74,100}, reload3={496,0,86,92}, reload9={0,160,74,92},
+  fragThrow3={74,160,74,90}, attack3={148,160,94,82}, call={242,160,100,80}, faustToss={342,160,102,78},
+  fragThrow2={444,160,84,78}, reload5={528,160,74,78}, reload7={0,252,74,78}, observe={74,252,88,76},
+  attack1={162,252,78,74}, reload1={240,252,78,74}, reload2={318,252,78,74}, reload4={396,252,80,74},
+  reload8={476,252,66,74}, idle={542,252,72,70}, fragThrow1={0,330,68,68}, parry={68,330,60,68},
+  aim={128,330,70,66} }
+MEN.RANGER = {
+  proneAim={0,0,74,132}, pinned={74,0,86,122}, dead={160,0,94,116}, faustFired={254,0,70,102},
+  reload6={324,0,74,100}, bazooka={398,0,64,98}, brief={462,0,80,98}, unjam1={542,0,82,98},
+  analyze={0,132,76,96}, flare2={76,132,104,96}, flare3={180,132,76,96}, unjam2={256,132,84,96},
+  bazookaFired={340,132,82,92}, reload3={422,132,86,92}, reload9={508,132,74,92}, flare4={0,228,80,86},
+  fragThrow3={80,228,72,86}, pinCover={152,228,80,84}, attack3={232,228,94,78}, faustToss={326,228,102,78},
+  fragThrow2={428,228,76,78}, call={504,228,100,74}, mortar4={0,314,76,74}, reload7={76,314,74,74},
+  mortar1={150,314,74,72}, observe={224,314,88,70}, reload5={312,314,74,70}, attack1={386,314,74,66},
+  flare1={460,314,62,66}, fragThrow1={522,314,64,66}, reload1={0,388,76,66}, reload2={76,388,76,66},
+  reload4={152,388,76,66}, reload8={228,388,66,66}, idle={294,388,72,64}, parry={366,388,58,64},
+  aim={424,388,62,62}, mortar2={486,388,74,62}, mortar3={560,388,74,62} }
+-- the game's other states, drawn with these frames
+MEN.SAME = { fire = 'aim', proneFire = 'proneAim', reload10 = 'reload8', attack2 = 'attack3', attack4 = 'attack1',
+  flare5 = 'flare3', flare6 = 'flare2', flare7 = 'flare1', bazooka1 = 'faustFired', bazooka2 = 'faustToss',
+  bazooka3 = 'faustToss' }
+-- ... and what the enemy does in states he has no frame of his own for
+MEN.LIKE = { analyze = 'parry', brief = 'parry', point = 'fragThrow3', faustFired = 'aim', bazooka = 'aim',
+  bazookaFired = 'aim', bazooka1 = 'aim', bazooka2 = 'aim', bazookaDitch = 'faustToss', pistolAim = 'aim',
+  flare1 = 'fragThrow1', flare2 = 'fragThrow2', flare3 = 'fragThrow3', flare4 = 'fragThrow3', flare5 = 'fragThrow3',
+  flare6 = 'fragThrow2', flare7 = 'fragThrow1', mortar1 = 'parry', mortar2 = 'parry', mortar3 = 'parry',
+  mortar4 = 'parry', rally1 = 'fragThrow1', rally2 = 'fragThrow2', rally3 = 'fragThrow3' }
+
+-- a sheet cut into images (images, not canvases: those are lost when the
+-- window mode changes), or nil if the sheet did not load
+function MEN.cut(name, boxes)
+  local sheet = rawget(_G, name)
+  if type(sheet) ~= 'userdata' then log('Soldier sheet missing: ' .. tostring(name)) return nil end
+  local g = love.graphics
+  local w, h = sheet:getDimensions()
+  local cv = g.newCanvas(w, h)
+  g.push('all')
+  g.setCanvas(cv)
+  g.clear(0, 0, 0, 0)
+  g.origin()
+  g.setShader()
+  g.setBlendMode('replace', 'premultiplied')      -- the pixels as they are
+  g.setColor(1, 1, 1, 1)
+  g.draw(sheet, 0, 0)
+  g.pop()
+  local all = cv:newImageData()
+  cv:release()
+  local like = rawget(_G, 'axis_idle')            -- filtered like the game's own soldiers
+  local out = {}
+  for state, b in pairs(boxes) do
+    local d = love.image.newImageData(b[3], b[4])
+    d:paste(all, 0, 0, b[1], b[2], b[3], b[4])
+    local img = g.newImage(d)
+    if type(like) == 'userdata' then img:setFilter(like:getFilter()) end
+    out[state] = img
+    d:release()
+  end
+  all:release()
+  return out
+end
+
+-- the frame for one of the game's states; nil for a man on fire and a burnt
+-- corpse, which are the game's own sprites
+function MEN.frame(men, state)
+  if state:match('^buringMan') or state:match('BBQ') then return nil end
+  if state:match('^dead') then return men.dead end
+  return men[state] or men[MEN.SAME[state]] or men[MEN.LIKE[state]] or men.idle
+end
+
+-- the squad: the leaf camouflage Ranger over the recoloured frames (a state he
+-- has no frame for keeps the plain greens). Swapped in for a mission only.
+function MEN.rangers(names)
+  local men = MEN.cut('reconMen_ranger', MEN.RANGER)
+  if not men then return end
+  for _, name in ipairs(names) do
+    local state = name:match('^allied_(.+)$')
+    local img = men[state] or men[MEN.SAME[state]]
+    if img then squad.GREEN[name] = img end
+  end
+end
+end
 do  -- src/field/vc_types.lua
 -- Flash infantry classes. Explicit Recon combat and health values.
 local V = squad.VC
 V.units = {
-  {id='lfvc', tag=V.TAG, name='Local Force VC', art=1, xp=10, combat=5, health=50, rank=1, support=1},
-  {id='rfvc', tag='reconRFVC', name='Regional Force VC', art=2, xp=15, combat=8, health=55, rank=2, support=30},
-  {id='mfvc', tag='reconMFVC', name='Main Force VC', art=3, xp=20, combat=12, health=60, rank=3, support=10},
-  {id='nva', tag='reconNVA', name='NVA Soldier', art=4, xp=25, combat=15, health=60, rank=4, support=50},
-  {id='commander', tag='reconCommander', name='VC Commander', art=5, xp=50, combat=12, health=60, rank=5, support=1},
-  {id='counter', tag='reconCounter', name='Counter-LURP', art=4, xp=60, combat=35, health=100, rank=4, support=50},
-  {id='sniper', tag='reconSniper', name='VC Sniper', art=6, xp=30, combat=25, health=50, rank=3, support=0},
+  {id='lfvc', tag=V.TAG, name='Local Force VC', art=1, men='lf', looks=6, xp=10, combat=5, health=50, rank=1, support=1},
+  {id='rfvc', tag='reconRFVC', name='Regional Force VC', art=2, men='rf', looks=6, xp=15, combat=8, health=55, rank=2, support=30},
+  {id='mfvc', tag='reconMFVC', name='Main Force VC', art=3, men='mf', looks=6, xp=20, combat=12, health=60, rank=3, support=10},
+  {id='nva', tag='reconNVA', name='NVA Soldier', art=4, men='nva', looks=6, xp=25, combat=15, health=60, rank=4, support=50},
+  {id='commander', tag='reconCommander', name='VC Commander', art=5, men='co', looks=3, xp=50, combat=12, health=60, rank=5, support=1},
+  {id='counter', tag='reconCounter', name='Counter-LURP', art=7, men='cl', looks=6, xp=60, combat=35, health=100, rank=4, support=50},
+  {id='sniper', tag='reconSniper', name='VC Sniper', art=6, men='sn', looks=3, xp=30, combat=25, health=50, rank=3, support=0},
 }
 V.byTag, V.byId = {}, {}
-for _,u in ipairs(V.units) do V.byTag[u.tag], V.byId[u.id] = u,u end
+-- Every look of a unit has its own sprite tag, so the game finds his frames,
+-- his corpse, his burns and his gibs by itself. The first look keeps the
+-- unit's tag (reconNVA), the others add a number (reconNVA2 ... reconNVA6).
+function V.lookTag(u,n) return n>1 and u.tag..n or u.tag end
+for _,u in ipairs(V.units) do
+  V.byId[u.id] = u
+  for n=1,u.looks do V.byTag[V.lookTag(u,n)] = u end
+end
+-- Looks are dealt like cards: nobody in a group repeats one until the unit's
+-- looks have all been used (spawnGroup starts a new deal). Own dice, so the
+-- mission's rolls stay as they were.
+V.deals = {}
+function V.dealLook(u)
+  local d = V.deals[u.id]
+  if not d or #d==0 then
+    d = {}
+    for n=1,u.looks do d[n]=n end
+    V.deals[u.id] = d
+  end
+  if not V.dice then
+    local make = love.math.newRandomGenerator
+    local rng = make and make(os.time())
+    V.dice = rng and function(n) return rng:random(1,n) end or math.random
+  end
+  return table.remove(d,V.dice(#d))
+end
 function V.isUnit(s) return s and V.byTag[s.tag] ~= nil end
 -- a Recon unit's corpse (deco '<unit tag>_dead'): the game gibs and burns
 -- it like its own axis_dead bodies (qm.toml patches)
@@ -13302,7 +13420,9 @@ rawset(_G,'QM_ReconIsBody',function(name)
   if type(name)~='string' then return false end
   local r = isBody[name]
   if r == nil then
-    r = V.byTag[name:match('^(.-)_dead$') or '']~=nil
+    local tag = name:match('^(.-)_dead$')
+    -- (reconP: a Ranger who died with his pistol out)
+    r = tag~=nil and (V.byTag[tag]~=nil or tag=='reconP')
     isBody[name] = r
   end
   return r
@@ -13310,20 +13430,16 @@ end)
 
 function V.installFrames(states)
   local dbg = rawget(_G,'CheekisDebugMenu')
+  V.blank = V.blank or love.graphics.newImage(love.image.newImageData(2,2))
+  V.flat = {}
   for _,u in ipairs(V.units) do
-    local function frame(key)
-      local img = rawget(_G,'reconVC'..u.art..key) or rawget(_G,'reconVC1'..key)
-      if img then img:setFilter('nearest','nearest') end
-      return img
-    end
-    local stand, idle, down, dead = frame('Stand'),frame('Idle'),frame('Prone'),frame('Dead')
-    u.pinned = frame('Pinned')
-    if not stand then return false end
-    if u.pinned and not V.blank then V.blank=love.graphics.newImage(love.image.newImageData(2,2)) end
-    for _,st in ipairs(states) do
-      local img = (st:match('^dead') and dead) or (u.pinned and V.PINNED[st] and V.blank)
-        or (V.PRONE[st] and down) or (st=='idle' and idle) or stand
-      rawset(_G,u.tag..'_'..st,img)
+    for n=1,u.looks do
+      local tag, men = V.lookTag(u,n), squad.MEN.cut('reconMen_'..u.men..n,squad.MEN.VC)
+      if not men then return false end
+      V.flat[tag] = men.flat
+      for _,st in ipairs(states) do
+        rawset(_G,tag..'_'..st,V.PINNED[st] and V.blank or squad.MEN.frame(men,st) or rawget(_G,'axis_'..st))
+      end
     end
     if type(dbg)=='table' and type(dbg.register)=='function' then
       local id=u.id
@@ -13332,7 +13448,7 @@ function V.installFrames(states)
       if not ok or res==false then log('Could not register '..u.name) end
     end
   end
-  V.pinnedImg=V.units[1].pinned
+  V.pinnedImg=V.flat[V.TAG]
   return true
 end
 
@@ -13520,6 +13636,7 @@ function squad.VC.spawnGroup(x, y, n, guard, goal, spread, ids, stations)
   local rnd = love.math.random
   local members = ids or squad.VC.composition(n)
   local made = {}
+  squad.VC.deals = {}
   for _, id in ipairs(members) do
     local station=stations and stations[#made+1]
     local sx,sy
@@ -16801,25 +16918,65 @@ function MED.update(p, dt)
 end
 
 -- ---- drawing -------------------------------------------------------------------
--- the man over the shoulder (assets/sprites/reconCarry_idle / _moving / _aim),
--- turned with the carrier, at the soldiers' scale
-MED.CARRY_SCALE, MED.CARRY_OX, MED.CARRY_OY = 0.5, 0, 0
-function MED.drawWorld(p)
-  local g = love.graphics
-  for _, s in ipairs(p.deployedTroops or {}) do
-    if s.reconCarry and type(s.x) == 'number' then
-      local st = tostring(s.state or '')
-      local frame = 'idle'
-      if st == 'aim' or st == 'fire' or st:match('[Ff]ire') or num(s.aim, 0) > 0 then frame = 'aim'
-      elseif type(s.targetx) == 'number' and ((s.targetx - s.x) ^ 2 + (s.targety - s.y) ^ 2) > 16 then frame = 'moving' end
-      local i = rawget(_G, 'reconCarry_' .. frame)
-      if type(i) == 'userdata' then
-        g.setColor(1, 1, 1, 1)
-        g.draw(i, s.x, s.y, num(s.rotation, 0), MED.CARRY_SCALE, MED.CARRY_SCALE,
-          i:getWidth() / 2 + MED.CARRY_OX, i:getHeight() / 2 + MED.CARRY_OY)
+-- The fireman's carry: both men are one sprite (reconCarry_idle, _aim and two
+-- walking steps, _moving and _moving2), which stands in for the carrier's own
+-- body while the world is drawn. The game draws it like any soldier: shadow,
+-- then his weapon, then him.
+MED.CARRY_SCALE, MED.STEP = 0.5, 0.22
+function MED.carryFrame(s)
+  local st = tostring(s.state or '')
+  if st:match('[Aa]im$') or st:match('[Ff]ire$') then return 'aim' end
+  if type(s.targetx) == 'number' and ((s.targetx - s.x) ^ 2 + (s.targety - s.y) ^ 2) > 16 then
+    if rawget(_G, 'pause') == 1 then return 'moving' end
+    return math.floor(love.timer.getTime() / MED.STEP) % 2 == 0 and 'moving' or 'moving2'
+  end
+  return 'idle'
+end
+-- before the world is drawn; the result goes to showCarriers after it
+function MED.hideCarriers(p)
+  local held = {}
+  for _, s in ipairs(p and p.deployedTroops or {}) do
+    local st = s.state
+    if s.reconCarry and type(s.x) == 'number' and type(st) == 'string' and num(s.dead, 0) == 0
+      and num(s.onFire, 0) == 0 then
+      local f = MED.carryFrame(s)
+      local img = rawget(_G, 'reconCarry_' .. f)
+      if type(img) == 'userdata' then
+        held[#held + 1] = { s, s.tag }
+        s.reconCarryDrawn = f
+        s.tag = 'reconC' .. f
+        rawset(_G, s.tag .. '_' .. st, img)
       end
     end
   end
+  return held
+end
+function MED.showCarriers(held)
+  for _, h in ipairs(held) do h[1].tag, h[1].reconCarryDrawn = h[2], nil end
+end
+-- once more over him: the packs the game hangs on his back go under the wounded man
+function MED.drawWorld(p)
+  local g = love.graphics
+  local hidden = rawget(_G, 'hasBuffByTag')
+  for _, s in ipairs(p.deployedTroops or {}) do
+    local i = s.reconCarryDrawn and rawget(_G, 'reconCarry_' .. s.reconCarryDrawn)
+    if type(i) == 'userdata' then
+      local a, rot = 1, num(s.rotation, 0)
+      if type(hidden) == 'function' then
+        local ok, h = pcall(function() return hidden('stealth', s) or hidden('camo', s) end)
+        if ok and h then a = 50 / 255 end
+      end
+      g.setColor(1, 1, 1, a)
+      -- out of rifle ammunition: the pistol in his free hand
+      local pt = s.reconPistolMode and s.reconCarryDrawn == 'aim' and rawget(_G, 'reconPTop_' .. tostring(s.reconPistolTag))
+      if type(pt) == 'userdata' then
+        local c, sn = math.cos(rot), math.sin(rot)
+        g.draw(pt, s.x - 4 * c - 9 * sn, s.y - 4 * sn + 9 * c, rot, 1, 1, 50, 40)
+      end
+      g.draw(i, s.x, s.y, rot, MED.CARRY_SCALE, MED.CARRY_SCALE, i:getWidth() / 2, i:getHeight() / 2)
+    end
+  end
+  g.setColor(1, 1, 1, 1)
 end
 
 -- screen space: the item waiting for a target; what a downed man is doing
@@ -17265,7 +17422,7 @@ H.KINDS = {
       extras = { { 'reconHVT_papers', 34, 10, 18, .6 }, { 'reconHVT_paper', -26, 22, 20, 2.0 } } },
     fix = { img = 'reconHVT_papers', size = 20, name = 'bundle of orders', r = 40,
       extras = { { 'reconHVT_paper', 28, -8, 20, .9 }, { 'reconHVT_paper', -22, 18, 20, 2.6 } } } },
-  counter = { title = 'Counter-LURP team', pic = 'reconVC4Stand', short = 'CL',
+  counter = { title = 'Counter-LURP team', pic = 'reconVC7Stand', short = 'CL',
     clue = { img = 'reconHVT_papers', size = 20, name = 'landing zone sketches', r = 40,
       extras = { { 'reconStruct_camp_dead', 0, 0, 14 }, { 'reconHVT_paper', -30, 14, 20, 1.3 } } },
     fix = { img = 'reconHVT_paper', size = 22, name = 'tracker\'s notes', r = 40,
@@ -17449,6 +17606,7 @@ function H.spawn_commander(field, lzx, lzy, h)
   local _, made = squad.VC.spawnGroup(x, y, #ids, true, nil, 120, ids)
   for _, s in ipairs(made or {}) do
     if s.reconUnit == 'commander' then
+      s.tag = squad.VC.byId.commander.tag     -- the man in the photograph
       s.reconHVT, s.name = true, h.name
       s.trackName = h.name
     end
@@ -17964,8 +18122,8 @@ local function drawSite(o,g)
   if art[k] then image(g,'reconStruct_'..art[k][1],x,y,art[k][2]) end
   if k=='phoenix' or (k=='pow' or k=='pilot') and not o.searched then
     for i=1,(k=='pilot' and 1 or k=='phoenix' and 2 or 3) do
-      local key=k=='phoenix' and i==2 and 'reconVillager_1' or 'allied_idle'
-      if k=='phoenix' and o.task.contacts[i].hp<=0 then key='allied_dead' end
+      local key=k=='phoenix' and i==2 and 'reconVillager_1' or 'reconGreen_idle'
+      if k=='phoenix' and o.task.contacts[i].hp<=0 then key='reconGreen_dead' end
       image(g,key,x-50+26*i,y+36,45,i)
     end
   end
@@ -18203,7 +18361,7 @@ function O.draw()
     end
     for _,b in ipairs(q.escorts or {}) do
       if not b.safe then
-        image(g,b.hp>0 and 'allied_idle' or 'allied_dead',b.x,b.y,42)
+        image(g,b.hp>0 and 'reconGreen_idle' or 'reconGreen_dead',b.x,b.y,42)
         if b.hp>0 then g.setColor(.9,.84,.51,1) g.rectangle('fill',b.x-9,b.y-16,18*b.hp/100,2) end
       end
     end
@@ -19361,6 +19519,7 @@ function install()
     if not session then return native(...) end
     pcall(squad.AMMO.preDraw, currentPlayer())
     local okPin, pinSwap = pcall(squad.VC.hidePinnedGuns, currentPlayer())
+    local okCarry, carriers = pcall(squad.MED.hideCarriers, currentPlayer())
     local ml, gl = missionLine, germanLine
     missionLine, germanLine = blank(), blank()
     hudShifted = false
@@ -19387,6 +19546,7 @@ function install()
     if okPin and type(pinSwap) == 'table' then
       for _, sw in ipairs(pinSwap) do sw[1].tag = sw[2] end
     end
+    if okCarry then squad.MED.showCarriers(carriers) end
     gfx.translate = translate
     if zoomed then selecting = sel end
     missionLine, germanLine = ml, gl

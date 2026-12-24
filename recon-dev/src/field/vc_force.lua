@@ -107,6 +107,7 @@ function squad.VC.spawnGroup(x, y, n, guard, goal, spread, ids, stations)
   local rnd = love.math.random
   local members = ids or squad.VC.composition(n)
   local made = {}
+  squad.VC.deals = {}
   for _, id in ipairs(members) do
     local station=stations and stations[#made+1]
     local sx,sy

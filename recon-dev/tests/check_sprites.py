@@ -43,8 +43,10 @@ for k,v in paths.items():
 for prefix,count in [('reconHuey_dust',30),('reconHuey_rotor',12),('reconRank',6),('rain',16),('muzzleFlash',5),('trenchProp',27),('spark',3),('blackSmokeBall',3),('flame',7)]:
  for i in range(1,count+1):assert prefix+str(i) in keys,prefix+str(i)
 for key in 'sandBagWall sandbags generator chair1 chair2 barrel1 barrel2 crateAmmo stretcher tentage commandTable garbonzomc2 sandbags_dead sandBagWall_dead'.split():assert 'reconFB_'+key in keys
-for i in range(1,7):
- for pose in ['Idle','Stand','Pinned','Prone','Dead']:assert 'reconVC'+str(i)+pose in keys
+for i in range(1,8):assert 'reconVC'+str(i)+'Stand' in keys
+for men,looks in [('lf',6),('rf',6),('mf',6),('nva',6),('cl',6),('co',3),('sn',3)]:
+ for i in range(1,looks+1):assert 'reconMen_'+men+str(i) in keys
+for key in 'reconMen_ranger reconPistolShoot reconCarry_idle reconCarry_aim reconCarry_moving reconCarry_moving2'.split():assert key in keys
 print 'decoding',len(keys),len(sprites)
 os.chdir('..')
 run("""assert(package.loadlib('./love.dll','luaopen_love'))()

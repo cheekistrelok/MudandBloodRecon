@@ -167,7 +167,6 @@ function squad.AMMO.aliases(sess)
   end
   local shoot = rawget(_G, 'reconPistolShoot')
   if type(shoot) == 'userdata' then
-    pcall(function() shoot:setFilter('nearest', 'nearest') end)
     set.reconP_fire, set.reconP_aim = shoot, shoot
   end
   for k, v in pairs(set) do

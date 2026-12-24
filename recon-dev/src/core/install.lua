@@ -412,6 +412,7 @@ function install()
     if not session then return native(...) end
     pcall(squad.AMMO.preDraw, currentPlayer())
     local okPin, pinSwap = pcall(squad.VC.hidePinnedGuns, currentPlayer())
+    local okCarry, carriers = pcall(squad.MED.hideCarriers, currentPlayer())
     local ml, gl = missionLine, germanLine
     missionLine, germanLine = blank(), blank()
     hudShifted = false
@@ -438,6 +439,7 @@ function install()
     if okPin and type(pinSwap) == 'table' then
       for _, sw in ipairs(pinSwap) do sw[1].tag = sw[2] end
     end
+    if okCarry then squad.MED.showCarriers(carriers) end
     gfx.translate = translate
     if zoomed then selecting = sel end
     missionLine, germanLine = ml, gl

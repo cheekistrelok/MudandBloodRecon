@@ -7,6 +7,6 @@ local function contents(path)
   return s
 end
 local result = assert(loadstring(contents('../Recon/recon.lua') .. string.char(10)
-  .. contents('tests/infantry.lua') .. string.char(10) .. contents('tests/enemy_tracks.lua') .. string.char(10) .. contents('tests/hud.lua') .. string.char(10) .. contents('tests/intel.lua') .. string.char(10) .. contents('tests/situation.lua') .. string.char(10) .. contents('tests/fast_air.lua') .. string.char(10) .. contents('tests/spot.lua'), '@Recon'))()
+  .. contents('tests/infantry.lua') .. string.char(10) .. contents('tests/uniforms.lua') .. string.char(10) .. contents('tests/enemy_tracks.lua') .. string.char(10) .. contents('tests/hud.lua') .. string.char(10) .. contents('tests/intel.lua') .. string.char(10) .. contents('tests/situation.lua') .. string.char(10) .. contents('tests/fast_air.lua') .. string.char(10) .. contents('tests/spot.lua'), '@Recon'))()
 print(result)
 return result

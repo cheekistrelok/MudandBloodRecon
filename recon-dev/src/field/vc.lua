@@ -28,7 +28,7 @@ function squad.VC.hidePinnedGuns(p)
   if not squad.VC.pinnedImg then return swapped end
   for _, s in ipairs(p and p.deployedTroops or {}) do
     local w = s.weapon
-    if squad.VC.isUnit(s) and squad.VC.byTag[s.tag].pinned and squad.VC.PINNED[s.state] and type(w) == 'table' and type(w.tag) == 'string' then
+    if squad.VC.flat[s.tag] and squad.VC.PINNED[s.state] and type(w) == 'table' and type(w.tag) == 'string' then
       swapped[#swapped + 1] = { w, w.tag }
       w.tag = squad.VC.pinTag(w.tag)
     end
@@ -44,10 +44,9 @@ function squad.VC.drawPinned(p)
   local g = love.graphics
   local showAll = num(rawget(_G, 'showEnemy'), 0) == 1
   for _, s in ipairs(p.deployedTroops or {}) do
-    local u = squad.VC.byTag[s.tag]
-    if u and u.pinned and squad.VC.PINNED[s.state] and num(s.dead,0)==0 and type(s.x)=='number'
+    local body = squad.VC.flat[s.tag]
+    if body and squad.VC.PINNED[s.state] and num(s.dead,0)==0 and type(s.x)=='number'
       and (num(s.flagged,0)>0 or showAll) then
-      local body = u.pinned
       local bw,bh = body:getDimensions()
       local a = showAll and 1 or math.min(1,s.flagged*100/255)
       local rot = num(s.rotation,0)
@@ -178,6 +177,10 @@ function squad.greenUniforms()
     if okC and green then squad.GREEN[name] = green end
   end
   log(string.format('Vietnam uniforms: %d allied frames recoloured.', #names))
+  -- prisoners, pilots and informants on the ground keep the plain greens
+  rawset(_G, 'reconGreen_idle', squad.GREEN.allied_idle or rawget(_G, 'allied_idle'))
+  rawset(_G, 'reconGreen_dead', squad.GREEN.allied_dead or rawget(_G, 'allied_dead'))
+  squad.MEN.rangers(names)
 end
 
 function squad.VC.install()
@@ -214,7 +217,7 @@ end
 
 function squad.VC.make(s,id)
   local u = squad.VC.byId[id] or squad.VC.units[1]
-  s.tag,s.name,s.reconUnit=u.tag,u.name,u.id
+  s.tag,s.name,s.reconUnit=squad.VC.lookTag(u,squad.VC.dealLook(u)),u.name,u.id
   s.trackName=(u.id=='nva' and 'an ' or 'a ')..u.name
   s.reconTrackExperience,s.reconRank=u.xp,u.rank
   s.health=squad.STRAT.count(u.health,'vcSupplyStatus')

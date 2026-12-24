@@ -343,25 +343,65 @@ function MED.update(p, dt)
 end
 
 -- ---- drawing -------------------------------------------------------------------
--- the man over the shoulder (assets/sprites/reconCarry_idle / _moving / _aim),
--- turned with the carrier, at the soldiers' scale
-MED.CARRY_SCALE, MED.CARRY_OX, MED.CARRY_OY = 0.5, 0, 0
-function MED.drawWorld(p)
-  local g = love.graphics
-  for _, s in ipairs(p.deployedTroops or {}) do
-    if s.reconCarry and type(s.x) == 'number' then
-      local st = tostring(s.state or '')
-      local frame = 'idle'
-      if st == 'aim' or st == 'fire' or st:match('[Ff]ire') or num(s.aim, 0) > 0 then frame = 'aim'
-      elseif type(s.targetx) == 'number' and ((s.targetx - s.x) ^ 2 + (s.targety - s.y) ^ 2) > 16 then frame = 'moving' end
-      local i = rawget(_G, 'reconCarry_' .. frame)
-      if type(i) == 'userdata' then
-        g.setColor(1, 1, 1, 1)
-        g.draw(i, s.x, s.y, num(s.rotation, 0), MED.CARRY_SCALE, MED.CARRY_SCALE,
-          i:getWidth() / 2 + MED.CARRY_OX, i:getHeight() / 2 + MED.CARRY_OY)
+-- The fireman's carry: both men are one sprite (reconCarry_idle, _aim and two
+-- walking steps, _moving and _moving2), which stands in for the carrier's own
+-- body while the world is drawn. The game draws it like any soldier: shadow,
+-- then his weapon, then him.
+MED.CARRY_SCALE, MED.STEP = 0.5, 0.22
+function MED.carryFrame(s)
+  local st = tostring(s.state or '')
+  if st:match('[Aa]im$') or st:match('[Ff]ire$') then return 'aim' end
+  if type(s.targetx) == 'number' and ((s.targetx - s.x) ^ 2 + (s.targety - s.y) ^ 2) > 16 then
+    if rawget(_G, 'pause') == 1 then return 'moving' end
+    return math.floor(love.timer.getTime() / MED.STEP) % 2 == 0 and 'moving' or 'moving2'
+  end
+  return 'idle'
+end
+-- before the world is drawn; the result goes to showCarriers after it
+function MED.hideCarriers(p)
+  local held = {}
+  for _, s in ipairs(p and p.deployedTroops or {}) do
+    local st = s.state
+    if s.reconCarry and type(s.x) == 'number' and type(st) == 'string' and num(s.dead, 0) == 0
+      and num(s.onFire, 0) == 0 then
+      local f = MED.carryFrame(s)
+      local img = rawget(_G, 'reconCarry_' .. f)
+      if type(img) == 'userdata' then
+        held[#held + 1] = { s, s.tag }
+        s.reconCarryDrawn = f
+        s.tag = 'reconC' .. f
+        rawset(_G, s.tag .. '_' .. st, img)
       end
     end
   end
+  return held
+end
+function MED.showCarriers(held)
+  for _, h in ipairs(held) do h[1].tag, h[1].reconCarryDrawn = h[2], nil end
+end
+-- once more over him: the packs the game hangs on his back go under the wounded man
+function MED.drawWorld(p)
+  local g = love.graphics
+  local hidden = rawget(_G, 'hasBuffByTag')
+  for _, s in ipairs(p.deployedTroops or {}) do
+    local i = s.reconCarryDrawn and rawget(_G, 'reconCarry_' .. s.reconCarryDrawn)
+    if type(i) == 'userdata' then
+      local a, rot = 1, num(s.rotation, 0)
+      if type(hidden) == 'function' then
+        local ok, h = pcall(function() return hidden('stealth', s) or hidden('camo', s) end)
+        if ok and h then a = 50 / 255 end
+      end
+      g.setColor(1, 1, 1, a)
+      -- out of rifle ammunition: the pistol in his free hand
+      local pt = s.reconPistolMode and s.reconCarryDrawn == 'aim' and rawget(_G, 'reconPTop_' .. tostring(s.reconPistolTag))
+      if type(pt) == 'userdata' then
+        local c, sn = math.cos(rot), math.sin(rot)
+        g.draw(pt, s.x - 4 * c - 9 * sn, s.y - 4 * sn + 9 * c, rot, 1, 1, 50, 40)
+      end
+      g.draw(i, s.x, s.y, rot, MED.CARRY_SCALE, MED.CARRY_SCALE, i:getWidth() / 2, i:getHeight() / 2)
+    end
+  end
+  g.setColor(1, 1, 1, 1)
 end
 
 -- screen space: the item waiting for a target; what a downed man is doing

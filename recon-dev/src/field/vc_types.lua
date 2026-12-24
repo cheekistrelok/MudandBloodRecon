@@ -2,16 +2,41 @@
 -- Flash infantry classes. Explicit Recon combat and health values.
 local V = squad.VC
 V.units = {
-  {id='lfvc', tag=V.TAG, name='Local Force VC', art=1, xp=10, combat=5, health=50, rank=1, support=1},
-  {id='rfvc', tag='reconRFVC', name='Regional Force VC', art=2, xp=15, combat=8, health=55, rank=2, support=30},
-  {id='mfvc', tag='reconMFVC', name='Main Force VC', art=3, xp=20, combat=12, health=60, rank=3, support=10},
-  {id='nva', tag='reconNVA', name='NVA Soldier', art=4, xp=25, combat=15, health=60, rank=4, support=50},
-  {id='commander', tag='reconCommander', name='VC Commander', art=5, xp=50, combat=12, health=60, rank=5, support=1},
-  {id='counter', tag='reconCounter', name='Counter-LURP', art=4, xp=60, combat=35, health=100, rank=4, support=50},
-  {id='sniper', tag='reconSniper', name='VC Sniper', art=6, xp=30, combat=25, health=50, rank=3, support=0},
+  {id='lfvc', tag=V.TAG, name='Local Force VC', art=1, men='lf', looks=6, xp=10, combat=5, health=50, rank=1, support=1},
+  {id='rfvc', tag='reconRFVC', name='Regional Force VC', art=2, men='rf', looks=6, xp=15, combat=8, health=55, rank=2, support=30},
+  {id='mfvc', tag='reconMFVC', name='Main Force VC', art=3, men='mf', looks=6, xp=20, combat=12, health=60, rank=3, support=10},
+  {id='nva', tag='reconNVA', name='NVA Soldier', art=4, men='nva', looks=6, xp=25, combat=15, health=60, rank=4, support=50},
+  {id='commander', tag='reconCommander', name='VC Commander', art=5, men='co', looks=3, xp=50, combat=12, health=60, rank=5, support=1},
+  {id='counter', tag='reconCounter', name='Counter-LURP', art=7, men='cl', looks=6, xp=60, combat=35, health=100, rank=4, support=50},
+  {id='sniper', tag='reconSniper', name='VC Sniper', art=6, men='sn', looks=3, xp=30, combat=25, health=50, rank=3, support=0},
 }
 V.byTag, V.byId = {}, {}
-for _,u in ipairs(V.units) do V.byTag[u.tag], V.byId[u.id] = u,u end
+-- Every look of a unit has its own sprite tag, so the game finds his frames,
+-- his corpse, his burns and his gibs by itself. The first look keeps the
+-- unit's tag (reconNVA), the others add a number (reconNVA2 ... reconNVA6).
+function V.lookTag(u,n) return n>1 and u.tag..n or u.tag end
+for _,u in ipairs(V.units) do
+  V.byId[u.id] = u
+  for n=1,u.looks do V.byTag[V.lookTag(u,n)] = u end
+end
+-- Looks are dealt like cards: nobody in a group repeats one until the unit's
+-- looks have all been used (spawnGroup starts a new deal). Own dice, so the
+-- mission's rolls stay as they were.
+V.deals = {}
+function V.dealLook(u)
+  local d = V.deals[u.id]
+  if not d or #d==0 then
+    d = {}
+    for n=1,u.looks do d[n]=n end
+    V.deals[u.id] = d
+  end
+  if not V.dice then
+    local make = love.math.newRandomGenerator
+    local rng = make and make(os.time())
+    V.dice = rng and function(n) return rng:random(1,n) end or math.random
+  end
+  return table.remove(d,V.dice(#d))
+end
 function V.isUnit(s) return s and V.byTag[s.tag] ~= nil end
 -- a Recon unit's corpse (deco '<unit tag>_dead'): the game gibs and burns
 -- it like its own axis_dead bodies (qm.toml patches)
@@ -22,7 +47,9 @@ rawset(_G,'QM_ReconIsBody',function(name)
   if type(name)~='string' then return false end
   local r = isBody[name]
   if r == nil then
-    r = V.byTag[name:match('^(.-)_dead$') or '']~=nil
+    local tag = name:match('^(.-)_dead$')
+    -- (reconP: a Ranger who died with his pistol out)
+    r = tag~=nil and (V.byTag[tag]~=nil or tag=='reconP')
     isBody[name] = r
   end
   return r
@@ -30,20 +57,16 @@ end)
 
 function V.installFrames(states)
   local dbg = rawget(_G,'CheekisDebugMenu')
+  V.blank = V.blank or love.graphics.newImage(love.image.newImageData(2,2))
+  V.flat = {}
   for _,u in ipairs(V.units) do
-    local function frame(key)
-      local img = rawget(_G,'reconVC'..u.art..key) or rawget(_G,'reconVC1'..key)
-      if img then img:setFilter('nearest','nearest') end
-      return img
-    end
-    local stand, idle, down, dead = frame('Stand'),frame('Idle'),frame('Prone'),frame('Dead')
-    u.pinned = frame('Pinned')
-    if not stand then return false end
-    if u.pinned and not V.blank then V.blank=love.graphics.newImage(love.image.newImageData(2,2)) end
-    for _,st in ipairs(states) do
-      local img = (st:match('^dead') and dead) or (u.pinned and V.PINNED[st] and V.blank)
-        or (V.PRONE[st] and down) or (st=='idle' and idle) or stand
-      rawset(_G,u.tag..'_'..st,img)
+    for n=1,u.looks do
+      local tag, men = V.lookTag(u,n), squad.MEN.cut('reconMen_'..u.men..n,squad.MEN.VC)
+      if not men then return false end
+      V.flat[tag] = men.flat
+      for _,st in ipairs(states) do
+        rawset(_G,tag..'_'..st,V.PINNED[st] and V.blank or squad.MEN.frame(men,st) or rawget(_G,'axis_'..st))
+      end
     end
     if type(dbg)=='table' and type(dbg.register)=='function' then
       local id=u.id
@@ -52,7 +75,7 @@ function V.installFrames(states)
       if not ok or res==false then log('Could not register '..u.name) end
     end
   end
-  V.pinnedImg=V.units[1].pinned
+  V.pinnedImg=V.flat[V.TAG]
   return true
 end
 

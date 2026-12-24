@@ -84,8 +84,8 @@ local function drawSite(o,g)
   if art[k] then image(g,'reconStruct_'..art[k][1],x,y,art[k][2]) end
   if k=='phoenix' or (k=='pow' or k=='pilot') and not o.searched then
     for i=1,(k=='pilot' and 1 or k=='phoenix' and 2 or 3) do
-      local key=k=='phoenix' and i==2 and 'reconVillager_1' or 'allied_idle'
-      if k=='phoenix' and o.task.contacts[i].hp<=0 then key='allied_dead' end
+      local key=k=='phoenix' and i==2 and 'reconVillager_1' or 'reconGreen_idle'
+      if k=='phoenix' and o.task.contacts[i].hp<=0 then key='reconGreen_dead' end
       image(g,key,x-50+26*i,y+36,45,i)
     end
   end
@@ -323,7 +323,7 @@ function O.draw()
     end
     for _,b in ipairs(q.escorts or {}) do
       if not b.safe then
-        image(g,b.hp>0 and 'allied_idle' or 'allied_dead',b.x,b.y,42)
+        image(g,b.hp>0 and 'reconGreen_idle' or 'reconGreen_dead',b.x,b.y,42)
         if b.hp>0 then g.setColor(.9,.84,.51,1) g.rectangle('fill',b.x-9,b.y-16,18*b.hp/100,2) end
       end
     end

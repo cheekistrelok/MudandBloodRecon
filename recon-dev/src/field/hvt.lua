@@ -41,7 +41,7 @@ H.KINDS = {
       extras = { { 'reconHVT_papers', 34, 10, 18, .6 }, { 'reconHVT_paper', -26, 22, 20, 2.0 } } },
     fix = { img = 'reconHVT_papers', size = 20, name = 'bundle of orders', r = 40,
       extras = { { 'reconHVT_paper', 28, -8, 20, .9 }, { 'reconHVT_paper', -22, 18, 20, 2.6 } } } },
-  counter = { title = 'Counter-LURP team', pic = 'reconVC4Stand', short = 'CL',
+  counter = { title = 'Counter-LURP team', pic = 'reconVC7Stand', short = 'CL',
     clue = { img = 'reconHVT_papers', size = 20, name = 'landing zone sketches', r = 40,
       extras = { { 'reconStruct_camp_dead', 0, 0, 14 }, { 'reconHVT_paper', -30, 14, 20, 1.3 } } },
     fix = { img = 'reconHVT_paper', size = 22, name = 'tracker\'s notes', r = 40,
@@ -225,6 +225,7 @@ function H.spawn_commander(field, lzx, lzy, h)
   local _, made = squad.VC.spawnGroup(x, y, #ids, true, nil, 120, ids)
   for _, s in ipairs(made or {}) do
     if s.reconUnit == 'commander' then
+      s.tag = squad.VC.byId.commander.tag     -- the man in the photograph
       s.reconHVT, s.name = true, h.name
       s.trackName = h.name
     end

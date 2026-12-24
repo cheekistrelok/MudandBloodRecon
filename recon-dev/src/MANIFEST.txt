@@ -55,6 +55,7 @@ campaign/save.lua
 campaign/debug_api.lua
 core/guards.lua
 field/vc.lua
+field/uniforms.lua
 field/vc_types.lua
 field/vc_force.lua
 field/qrf.lua
