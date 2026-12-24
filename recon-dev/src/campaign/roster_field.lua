@@ -2,7 +2,7 @@
 -- a calendar day passes: everyone heals 5, +1 a level of his own Medic skill
 function squad.passDay(p)
   p = p or currentPlayer()
-  if not p then return end
+  if not p or num(p.reconDays,365)<=0 then return end
   p.reconDays = math.max(0, num(p.reconDays, 365) - 1)
   p.reconHeat = math.max(0, num(p.reconHeat, 0) - 2)       -- heat cools 2 a day
   for _, d in ipairs(squad.roster(p)) do
@@ -13,6 +13,7 @@ function squad.passDay(p)
   end
   local okM, errM = pcall(squad.MEMO.passDay, p)
   if not okM then log('Memo day error: ' .. tostring(errM)) end
+  if p.reconDays==0 then squad.MEMO.reviewTour(p) end
 end
 
 -- after a Recon test: what the field soldier did goes back to his roster

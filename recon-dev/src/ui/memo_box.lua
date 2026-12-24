@@ -139,10 +139,10 @@ function M.drawSeal(g, cx, cy, R)
   end
 end
 
-function M.drawStamp(g, cx, cy, text, rot)
+function M.drawStamp(g, cx, cy, text, rot, color)
   local f = M.font('M')
   local w, h = f:getWidth(text) + 20, f:getHeight() + 6
-  local ink = M.STAMP_INK
+  local ink = color or M.STAMP_INK
   g.push()
   g.translate(cx, cy)
   g.rotate(rot)
@@ -162,9 +162,69 @@ function M.typed(g, size, text, x, y, ink)
   g.print(text, x, y)
 end
 
-function M.draw(g, p)
+local approval = {
+  'Congratulations on a fine tour of duty. I have',
+  'approved your request to remain in command for',
+  'another year.', '',
+  'Your record of successful missions speaks well of',
+  'the men you lead. The discipline and sound judgment',
+  'they have shown under pressure speak well of you.', '',
+  'You have earned my confidence. Please convey my',
+  'personal thanks to every Ranger in your command.'
+}
+local denial = {
+  'After reviewing your record, I have denied your',
+  'request for another tour in Vietnam.', '',
+  'Your Rangers have served with courage. Too many',
+  'missions, however, have ended short of their',
+  'objectives. As their commander, you bear',
+  'responsibility for that record.', '',
+  'I expect stronger leadership from an officer in',
+  'this command. Report to Saigon for reassignment.'
+}
+
+function M.tourHit(x,y) return inRect(x,y,336,624,608,43) end
+
+local function tourBody(g,c,approved,mx,my)
+  M.typed(g,'M',M.rankName(c.rank)..',',340,280)
+  local y=312
+  for _,line in ipairs(approved and approval or denial) do
+    if line=='' then y=y+9 else M.typed(g,'M',line,340,y) y=y+23 end
+  end
+  M.drawStamp(g,420,560,approved and 'APPROVED' or 'DENIED',-.105,approved and {.13,.34,.23} or nil)
+  -- Handwritten R. E. Hart in the same blue ink as the memo signature.
+  g.setColor(.12,.18,.52,1)
+  g.setLineWidth(2)
+  g.line(688,529,695,524,701,523,704,525,703,529,693,534,704,542)
+  g.line(697,524,688,542)
+  g.line(711,541,713,539)
+  g.line(746,523,732,524,722,542,738,540)
+  g.line(726,534,738,532)
+  g.line(746,541,748,539)
+  g.line(772,522,760,543)
+  g.line(790,520,777,542,782,540)
+  g.line(759,535,786,531)
+  g.line(798,534,795,531,790,533,786,539,788,542,799,532,795,541,802,538,808,531,803,541,812,532,817,533)
+  g.line(829,522,817,540,819,542,834,536)
+  g.line(814,531,839,529)
+  g.setLineWidth(1)
+  M.typed(g,'S','ROBERT E. HART',685,560)
+  M.typed(g,'S','Lieutenant General, U.S. Army',685,578)
+  g.setColor(.12,.12,.13,.8)
+  g.line(340,611,940,611)
+  if M.tourHit(mx,my) then
+    g.setColor(.86,.82,.68,.65)
+    g.rectangle('fill',336,624,608,43)
+  end
+  M.typed(g,'M','[ ] ACKNOWLEDGE',340,633)
+  local note=approved and string.format('Begin Tour %02d with 365 days and 0 Merit.',c.tours+1)
+    or 'End this career and reset the Recon profile.'
+  M.typed(g,'S',note,552,638,not approved and M.STAMP_INK or nil)
+end
+
+function M.draw(g, p, tour)
   drawWood(g, 720)
-  local m = M.list(p)[1]
+  local m = tour and p.reconTourDecision or M.list(p)[1]
   if not m then return end
   local U = M.ui
   if U.memo ~= m then U.memo, U.choice, U.strokes, U.drawing = m, nil, {}, false end
@@ -200,15 +260,15 @@ function M.draw(g, p)
   g.setColor(ink[1], ink[2], ink[3], 0.8)
   g.line(S.x + 40, S.y + 126, S.x + S.w - 40, S.y + 126)
   M.typed(g, 'S', 'MACSOG-OPS', L.x0, S.y + 132)
-  local day = 'DAY ' .. (dayIndex() + 1)
+  local c = squad.career(p)
+  local day = tour and string.format('TOUR %02d  /  DAY 365',c.tours) or 'DAY '..(366-squad.days())
   M.typed(g, 'S', day, S.x + S.w - 40 - M.font('S'):getWidth(day), S.y + 132)
   -- to / from / subject
-  local c = squad.career(p)
   local y = S.y + 160
   local rows = {
     { 'TO:', string.format('%s %s, RECON TEAM', M.rankName(c.rank), tostring(c.name)) },
-    { 'FROM:', string.format('%s %s, %s', M.rankName(m.from.rank), tostring(m.from.name), tostring(m.from.unit)) },
-    { 'SUBJECT:', tostring(m.subject or '') },
+    { 'FROM:', tour and 'LTG R. E. HART, DEPUTY COMMANDER, MACV' or string.format('%s %s, %s', M.rankName(m.from.rank), tostring(m.from.name), tostring(m.from.unit)) },
+    { 'SUBJECT:', tour and ('EXTENSION OF TOUR '..(m.approved and 'APPROVED' or 'DENIED')) or tostring(m.subject or '') },
   }
   for _, r in ipairs(rows) do
     M.typed(g, 'M', r[1], L.x0, y)
@@ -222,6 +282,7 @@ function M.draw(g, p)
     g.print(text, L.x0 + 110, y + (size == 'S' and 4 or 0), 0, sx, 1)
     y = y + 26
   end
+  if tour then return tourBody(g,c,m.approved,mx,my) end
   y = y + 10
   -- the memo (smaller type if it would run into the replies)
   local body = tostring(m.text)

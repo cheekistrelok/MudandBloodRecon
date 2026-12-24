@@ -35,8 +35,10 @@ function squad.days()
   return p.reconDays
 end
 
-function dayIndex()
-  return 365 - squad.days()
+function dayIndex(p)
+  p = p or currentPlayer()
+  if not p then return 0 end
+  return squad.career(p).tours * 365 - num(p.reconDays, 365)
 end
 
 function skillTable(dude)
@@ -93,7 +95,7 @@ function squad.newSoldier(p)
   local ok, err = pcall(createAlliedSoldier, d)
   if not ok then log('Could not create a roster soldier: ' .. tostring(err)) return nil end
   d.faction, d.playerControlled, d.dead = 'allied', 1, 0
-  d.reconJoinDay = 365 - num(p.reconDays, 365)
+  d.reconJoinDay = dayIndex(p)
   statTable(d)
   skillTable(d)
   squad.RIB.apply(p,d)
@@ -152,6 +154,7 @@ end
 
 -- why the squad can't go yet (nil when it can)
 function squad.notReady(p)
+  if p and num(p.reconDays,365)<=0 then return 'Acknowledge your tour orders first.' end
   if not p then return nil end
   local n = squad.readyCount(p)
   if n < DEPLOY then

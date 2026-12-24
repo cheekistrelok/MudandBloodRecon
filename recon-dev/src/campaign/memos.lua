@@ -40,8 +40,35 @@ function M.playerRank(p) return squad.career(p).rank end
 function M.diff(p, m) return num(m.from.rank, 1) - M.playerRank(p) end
 function M.gain(p, m) return math.max(1, M.diff(p, m)) end
 function M.loss(p, m) return math.max(0, M.diff(p, m)) end
-function M.merit(p) return math.floor(num(p.reconMerit, 0)) end
-function M.addMerit(p, v) p.reconMerit = math.max(0, num(p.reconMerit, 0) + v) end   -- never below 0
+function M.merit(p) return clamp(math.floor(num(p.reconMerit, 0)), 0, 100) end
+function M.addMerit(p, v) p.reconMerit = clamp(M.merit(p) + v, 0, 100) end
+
+-- Save one decision per tour, including a career already at day zero
+-- when upgrading. Leave the final report and its rewards available first.
+function M.reviewTour(p)
+  if not p or num(p.reconDays,365)>0 then return end
+  if not p.reconTourDecision then
+    local chance=M.merit(p)
+    p.reconTourDecision={approved=love.math.random(0,99)<chance, merit=chance}
+    squad.SAVE.save('tour decision')
+  end
+  return p.reconTourDecision
+end
+
+function M.acknowledgeTour(p)
+  local decision=p.reconTourDecision
+  if not decision then return end
+  if decision.approved then
+    local career=squad.career(p)
+    career.tours=career.tours+1
+    p.reconDays,p.reconMerit,p.reconTourDecision=365,0,nil
+  else
+    squad.resetProfile(p)
+  end
+  desk.screen,desk.notice,desk.tourPress=nil,nil,nil
+  squad.SAVE.save('tour orders acknowledged')
+  playSound('paperGrab')
+end
 function M.list(p)
   if type(p.reconMemos) ~= 'table' then p.reconMemos = {} end
   return p.reconMemos

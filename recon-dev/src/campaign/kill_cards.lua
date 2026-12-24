@@ -491,6 +491,9 @@ function drawDesk(g)
     drawTitle(g, 'Kill Cards')
     g.setFont(inkFont(18))
     outlinedText(g,'Click to open the deck',0,70,1280,'center',0.98,0.88,0.57,1)
+  elseif hover and hover.id == 'calendar' then
+    local p=currentPlayer()
+    drawTitle(g, string.format('Tour %d  -  %d%% chance of another tour',squad.career(p).tours,squad.MEMO.merit(p)))
   elseif hover and hover.id == 'map' then
     -- over the map: only a mission's red X has a title
     local m = BOARD.missionAt(currentPlayer(), mx, my)

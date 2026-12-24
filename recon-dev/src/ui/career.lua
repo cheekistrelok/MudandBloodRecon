@@ -6,7 +6,7 @@
 function squad.career(p)
   if type(p.reconCareer) ~= 'table' then p.reconCareer = {} end
   local c = p.reconCareer
-  c.tours = 1
+  c.tours = math.max(1, num(c.tours, 1))
   c.wins=num(c.wins,num(p.reconStreak,0))
   for _, k in ipairs({ 'patrols', 'radio', 'kills', 'xp', 'spots', 'positions', 'tracks', 'searches', 'intelRecovered' }) do c[k] = num(c[k], 0) end
   c.rank = math.max(1, num(c.rank, 1))

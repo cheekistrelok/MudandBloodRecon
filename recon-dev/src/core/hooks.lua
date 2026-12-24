@@ -74,7 +74,15 @@ love.run = function(...)
       playSound('paperGrab')
     end
     if open and desk.screen == 'report' then REPORT.update(dt or 0) end
-    if open and not desk.screen and deskReady() then squad.INTEL.resume(currentPlayer()) end
+    if open and not desk.screen and deskReady() then
+      local p=currentPlayer()
+      if squad.MEMO.reviewTour(p) then
+        desk.screen,desk.notice,desk.tourPress='tour',nil,nil
+        playSound('paperGrab')
+      else
+        squad.INTEL.resume(p)
+      end
+    end
     if open and desk.screen == 'killcard' then REPORT.kcUpdate(dt or 0) end
     if open and not desk.wasOpen then rollDesk() end
     if not open then desk.screen, desk.notice = nil, nil SQ.nameEdit = nil end
@@ -147,6 +155,7 @@ love.run = function(...)
       if key == 'escape' or key == 'return' or key == 'space' then desk.notice = nil end
       return
     end
+    if desk.screen=='tour' and onMainMenu() then return end
     if desk.screen and onMainMenu() then
       if key == 'escape' then
         local close = true
@@ -261,7 +270,9 @@ love.run = function(...)
         captured[button] = true
         if button==1 then
           desk.deckPress=nil
-          if desk.screen=='deck' then
+          if desk.screen=='tour' then
+            desk.tourPress=squad.MEMO.tourHit(mx,my)
+          elseif desk.screen=='deck' then
             desk.deckPress=squad.DECK.at(currentPlayer(),mx,my)
           elseif not desk.screen and squad.DECK.hit(mx,my) then
             desk.deckPress='open'
@@ -389,7 +400,10 @@ love.run = function(...)
     if captured[button] then
       captured[button] = nil
       if onMainMenu() and deskReady() then
-        if button==1 and desk.screen=='deck' then
+        if button==1 and desk.screen=='tour' then
+          if desk.tourPress and squad.MEMO.tourHit(mx,my) then squad.MEMO.acknowledgeTour(currentPlayer()) end
+          desk.tourPress=nil
+        elseif button==1 and desk.screen=='deck' then
           local hit=squad.DECK.at(currentPlayer(),mx,my)
           if hit and hit==desk.deckPress then squad.DECK.click(currentPlayer(),hit) end
           desk.deckPress=nil
@@ -597,6 +611,7 @@ love.run = function(...)
           local okD, errD = pcall(REPORT.draw, g)
           if not okD then log('Report draw error: ' .. tostring(errD)) desk.screen = nil end
         elseif desk.screen == 'armory' then armory.draw(g)
+        elseif desk.screen == 'tour' then squad.MEMO.draw(g,currentPlayer(),true)
         elseif desk.screen == 'memo' then
           local okM, errM = pcall(squad.MEMO.draw, g, currentPlayer())
           if not okM then log('Memo draw error: ' .. tostring(errM)) desk.screen = nil end

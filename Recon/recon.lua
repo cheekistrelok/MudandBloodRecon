@@ -7341,6 +7341,9 @@ function drawDesk(g)
     drawTitle(g, 'Kill Cards')
     g.setFont(inkFont(18))
     outlinedText(g,'Click to open the deck',0,70,1280,'center',0.98,0.88,0.57,1)
+  elseif hover and hover.id == 'calendar' then
+    local p=currentPlayer()
+    drawTitle(g, string.format('Tour %d  -  %d%% chance of another tour',squad.career(p).tours,squad.MEMO.merit(p)))
   elseif hover and hover.id == 'map' then
     -- over the map: only a mission's red X has a title
     local m = BOARD.missionAt(currentPlayer(), mx, my)
@@ -7927,8 +7930,10 @@ function squad.days()
   return p.reconDays
 end
 
-function dayIndex()
-  return 365 - squad.days()
+function dayIndex(p)
+  p = p or currentPlayer()
+  if not p then return 0 end
+  return squad.career(p).tours * 365 - num(p.reconDays, 365)
 end
 
 function skillTable(dude)
@@ -7985,7 +7990,7 @@ function squad.newSoldier(p)
   local ok, err = pcall(createAlliedSoldier, d)
   if not ok then log('Could not create a roster soldier: ' .. tostring(err)) return nil end
   d.faction, d.playerControlled, d.dead = 'allied', 1, 0
-  d.reconJoinDay = 365 - num(p.reconDays, 365)
+  d.reconJoinDay = dayIndex(p)
   statTable(d)
   skillTable(d)
   squad.RIB.apply(p,d)
@@ -8044,6 +8049,7 @@ end
 
 -- why the squad can't go yet (nil when it can)
 function squad.notReady(p)
+  if p and num(p.reconDays,365)<=0 then return 'Acknowledge your tour orders first.' end
   if not p then return nil end
   local n = squad.readyCount(p)
   if n < DEPLOY then
@@ -8098,8 +8104,35 @@ function M.playerRank(p) return squad.career(p).rank end
 function M.diff(p, m) return num(m.from.rank, 1) - M.playerRank(p) end
 function M.gain(p, m) return math.max(1, M.diff(p, m)) end
 function M.loss(p, m) return math.max(0, M.diff(p, m)) end
-function M.merit(p) return math.floor(num(p.reconMerit, 0)) end
-function M.addMerit(p, v) p.reconMerit = math.max(0, num(p.reconMerit, 0) + v) end   -- never below 0
+function M.merit(p) return clamp(math.floor(num(p.reconMerit, 0)), 0, 100) end
+function M.addMerit(p, v) p.reconMerit = clamp(M.merit(p) + v, 0, 100) end
+
+-- Save one decision per tour, including a career already at day zero
+-- when upgrading. Leave the final report and its rewards available first.
+function M.reviewTour(p)
+  if not p or num(p.reconDays,365)>0 then return end
+  if not p.reconTourDecision then
+    local chance=M.merit(p)
+    p.reconTourDecision={approved=love.math.random(0,99)<chance, merit=chance}
+    squad.SAVE.save('tour decision')
+  end
+  return p.reconTourDecision
+end
+
+function M.acknowledgeTour(p)
+  local decision=p.reconTourDecision
+  if not decision then return end
+  if decision.approved then
+    local career=squad.career(p)
+    career.tours=career.tours+1
+    p.reconDays,p.reconMerit,p.reconTourDecision=365,0,nil
+  else
+    squad.resetProfile(p)
+  end
+  desk.screen,desk.notice,desk.tourPress=nil,nil,nil
+  squad.SAVE.save('tour orders acknowledged')
+  playSound('paperGrab')
+end
 function M.list(p)
   if type(p.reconMemos) ~= 'table' then p.reconMemos = {} end
   return p.reconMemos
@@ -8611,10 +8644,10 @@ function M.drawSeal(g, cx, cy, R)
   end
 end
 
-function M.drawStamp(g, cx, cy, text, rot)
+function M.drawStamp(g, cx, cy, text, rot, color)
   local f = M.font('M')
   local w, h = f:getWidth(text) + 20, f:getHeight() + 6
-  local ink = M.STAMP_INK
+  local ink = color or M.STAMP_INK
   g.push()
   g.translate(cx, cy)
   g.rotate(rot)
@@ -8634,9 +8667,69 @@ function M.typed(g, size, text, x, y, ink)
   g.print(text, x, y)
 end
 
-function M.draw(g, p)
+local approval = {
+  'Congratulations on a fine tour of duty. I have',
+  'approved your request to remain in command for',
+  'another year.', '',
+  'Your record of successful missions speaks well of',
+  'the men you lead. The discipline and sound judgment',
+  'they have shown under pressure speak well of you.', '',
+  'You have earned my confidence. Please convey my',
+  'personal thanks to every Ranger in your command.'
+}
+local denial = {
+  'After reviewing your record, I have denied your',
+  'request for another tour in Vietnam.', '',
+  'Your Rangers have served with courage. Too many',
+  'missions, however, have ended short of their',
+  'objectives. As their commander, you bear',
+  'responsibility for that record.', '',
+  'I expect stronger leadership from an officer in',
+  'this command. Report to Saigon for reassignment.'
+}
+
+function M.tourHit(x,y) return inRect(x,y,336,624,608,43) end
+
+local function tourBody(g,c,approved,mx,my)
+  M.typed(g,'M',M.rankName(c.rank)..',',340,280)
+  local y=312
+  for _,line in ipairs(approved and approval or denial) do
+    if line=='' then y=y+9 else M.typed(g,'M',line,340,y) y=y+23 end
+  end
+  M.drawStamp(g,420,560,approved and 'APPROVED' or 'DENIED',-.105,approved and {.13,.34,.23} or nil)
+  -- Handwritten R. E. Hart in the same blue ink as the memo signature.
+  g.setColor(.12,.18,.52,1)
+  g.setLineWidth(2)
+  g.line(688,529,695,524,701,523,704,525,703,529,693,534,704,542)
+  g.line(697,524,688,542)
+  g.line(711,541,713,539)
+  g.line(746,523,732,524,722,542,738,540)
+  g.line(726,534,738,532)
+  g.line(746,541,748,539)
+  g.line(772,522,760,543)
+  g.line(790,520,777,542,782,540)
+  g.line(759,535,786,531)
+  g.line(798,534,795,531,790,533,786,539,788,542,799,532,795,541,802,538,808,531,803,541,812,532,817,533)
+  g.line(829,522,817,540,819,542,834,536)
+  g.line(814,531,839,529)
+  g.setLineWidth(1)
+  M.typed(g,'S','ROBERT E. HART',685,560)
+  M.typed(g,'S','Lieutenant General, U.S. Army',685,578)
+  g.setColor(.12,.12,.13,.8)
+  g.line(340,611,940,611)
+  if M.tourHit(mx,my) then
+    g.setColor(.86,.82,.68,.65)
+    g.rectangle('fill',336,624,608,43)
+  end
+  M.typed(g,'M','[ ] ACKNOWLEDGE',340,633)
+  local note=approved and string.format('Begin Tour %02d with 365 days and 0 Merit.',c.tours+1)
+    or 'End this career and reset the Recon profile.'
+  M.typed(g,'S',note,552,638,not approved and M.STAMP_INK or nil)
+end
+
+function M.draw(g, p, tour)
   drawWood(g, 720)
-  local m = M.list(p)[1]
+  local m = tour and p.reconTourDecision or M.list(p)[1]
   if not m then return end
   local U = M.ui
   if U.memo ~= m then U.memo, U.choice, U.strokes, U.drawing = m, nil, {}, false end
@@ -8672,15 +8765,15 @@ function M.draw(g, p)
   g.setColor(ink[1], ink[2], ink[3], 0.8)
   g.line(S.x + 40, S.y + 126, S.x + S.w - 40, S.y + 126)
   M.typed(g, 'S', 'MACSOG-OPS', L.x0, S.y + 132)
-  local day = 'DAY ' .. (dayIndex() + 1)
+  local c = squad.career(p)
+  local day = tour and string.format('TOUR %02d  /  DAY 365',c.tours) or 'DAY '..(366-squad.days())
   M.typed(g, 'S', day, S.x + S.w - 40 - M.font('S'):getWidth(day), S.y + 132)
   -- to / from / subject
-  local c = squad.career(p)
   local y = S.y + 160
   local rows = {
     { 'TO:', string.format('%s %s, RECON TEAM', M.rankName(c.rank), tostring(c.name)) },
-    { 'FROM:', string.format('%s %s, %s', M.rankName(m.from.rank), tostring(m.from.name), tostring(m.from.unit)) },
-    { 'SUBJECT:', tostring(m.subject or '') },
+    { 'FROM:', tour and 'LTG R. E. HART, DEPUTY COMMANDER, MACV' or string.format('%s %s, %s', M.rankName(m.from.rank), tostring(m.from.name), tostring(m.from.unit)) },
+    { 'SUBJECT:', tour and ('EXTENSION OF TOUR '..(m.approved and 'APPROVED' or 'DENIED')) or tostring(m.subject or '') },
   }
   for _, r in ipairs(rows) do
     M.typed(g, 'M', r[1], L.x0, y)
@@ -8694,6 +8787,7 @@ function M.draw(g, p)
     g.print(text, L.x0 + 110, y + (size == 'S' and 4 or 0), 0, sx, 1)
     y = y + 26
   end
+  if tour then return tourBody(g,c,m.approved,mx,my) end
   y = y + 10
   -- the memo (smaller type if it would run into the replies)
   local body = tostring(m.text)
@@ -8824,7 +8918,7 @@ do  -- src/campaign/roster_field.lua
 -- a calendar day passes: everyone heals 5, +1 a level of his own Medic skill
 function squad.passDay(p)
   p = p or currentPlayer()
-  if not p then return end
+  if not p or num(p.reconDays,365)<=0 then return end
   p.reconDays = math.max(0, num(p.reconDays, 365) - 1)
   p.reconHeat = math.max(0, num(p.reconHeat, 0) - 2)       -- heat cools 2 a day
   for _, d in ipairs(squad.roster(p)) do
@@ -8835,6 +8929,7 @@ function squad.passDay(p)
   end
   local okM, errM = pcall(squad.MEMO.passDay, p)
   if not okM then log('Memo day error: ' .. tostring(errM)) end
+  if p.reconDays==0 then squad.MEMO.reviewTour(p) end
 end
 
 -- after a Recon test: what the field soldier did goes back to his roster
@@ -10214,7 +10309,7 @@ do  -- src/ui/career.lua
 function squad.career(p)
   if type(p.reconCareer) ~= 'table' then p.reconCareer = {} end
   local c = p.reconCareer
-  c.tours = 1
+  c.tours = math.max(1, num(c.tours, 1))
   c.wins=num(c.wins,num(p.reconStreak,0))
   for _, k in ipairs({ 'patrols', 'radio', 'kills', 'xp', 'spots', 'positions', 'tracks', 'searches', 'intelRecovered' }) do c[k] = num(c[k], 0) end
   c.rank = math.max(1, num(c.rank, 1))
@@ -19427,7 +19522,15 @@ love.run = function(...)
       playSound('paperGrab')
     end
     if open and desk.screen == 'report' then REPORT.update(dt or 0) end
-    if open and not desk.screen and deskReady() then squad.INTEL.resume(currentPlayer()) end
+    if open and not desk.screen and deskReady() then
+      local p=currentPlayer()
+      if squad.MEMO.reviewTour(p) then
+        desk.screen,desk.notice,desk.tourPress='tour',nil,nil
+        playSound('paperGrab')
+      else
+        squad.INTEL.resume(p)
+      end
+    end
     if open and desk.screen == 'killcard' then REPORT.kcUpdate(dt or 0) end
     if open and not desk.wasOpen then rollDesk() end
     if not open then desk.screen, desk.notice = nil, nil SQ.nameEdit = nil end
@@ -19500,6 +19603,7 @@ love.run = function(...)
       if key == 'escape' or key == 'return' or key == 'space' then desk.notice = nil end
       return
     end
+    if desk.screen=='tour' and onMainMenu() then return end
     if desk.screen and onMainMenu() then
       if key == 'escape' then
         local close = true
@@ -19614,7 +19718,9 @@ love.run = function(...)
         captured[button] = true
         if button==1 then
           desk.deckPress=nil
-          if desk.screen=='deck' then
+          if desk.screen=='tour' then
+            desk.tourPress=squad.MEMO.tourHit(mx,my)
+          elseif desk.screen=='deck' then
             desk.deckPress=squad.DECK.at(currentPlayer(),mx,my)
           elseif not desk.screen and squad.DECK.hit(mx,my) then
             desk.deckPress='open'
@@ -19742,7 +19848,10 @@ love.run = function(...)
     if captured[button] then
       captured[button] = nil
       if onMainMenu() and deskReady() then
-        if button==1 and desk.screen=='deck' then
+        if button==1 and desk.screen=='tour' then
+          if desk.tourPress and squad.MEMO.tourHit(mx,my) then squad.MEMO.acknowledgeTour(currentPlayer()) end
+          desk.tourPress=nil
+        elseif button==1 and desk.screen=='deck' then
           local hit=squad.DECK.at(currentPlayer(),mx,my)
           if hit and hit==desk.deckPress then squad.DECK.click(currentPlayer(),hit) end
           desk.deckPress=nil
@@ -19950,6 +20059,7 @@ love.run = function(...)
           local okD, errD = pcall(REPORT.draw, g)
           if not okD then log('Report draw error: ' .. tostring(errD)) desk.screen = nil end
         elseif desk.screen == 'armory' then armory.draw(g)
+        elseif desk.screen == 'tour' then squad.MEMO.draw(g,currentPlayer(),true)
         elseif desk.screen == 'memo' then
           local okM, errM = pcall(squad.MEMO.draw, g, currentPlayer())
           if not okM then log('Memo draw error: ' .. tostring(errM)) desk.screen = nil end

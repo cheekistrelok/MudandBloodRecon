@@ -12,6 +12,12 @@ Lead a four-ranger patrol in Vietnam. Pick an operation from the commander's tab
 
 **Saves are shared across vanilla profiles.** Recon stores its campaign in `reconSave.lua` in the game save directory. The first save of a session backs up the existing file to `reconSave_backup.lua`. Keep a separate copy before updating or resetting a campaign.
 
+## End of tour (development build)
+
+A tour lasts 365 days. Hover over the calendar to see your chance of another tour. Each point of Merit gives you one percentage point, up to 100%. The final patrol counts. Recon saves the decision when the calendar reaches zero, including when you load an older career that already has zero days left.
+
+Read the general's orders after the patrol report and any card draw. Approval keeps your Rangers and campaign progress, advances the tour count, and starts another 365 days with zero Merit. **Acknowledging a denial resets the shared Recon career.** Your vanilla saves remain intact.
+
 ## Your first patrol
 
 Open **Squad** and **Armory** to pick your team and equipment. Bring a radio if you plan to call for support, and pack smoke to mark friendly positions. Click a mission on the map, read the objective and bonus conditions, and choose your insertion point where available.
