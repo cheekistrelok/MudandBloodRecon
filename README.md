@@ -112,6 +112,7 @@ Air Superiority stacks up to 100% cooldown reduction. It does not shorten pickup
 | M / R | Toggle map / radio |
 | P | Ready the camera when equipped |
 | G / C / B | Frag grenade / smoke grenade / mine |
+| V | Fire an M203 round at the cursor. Requires an M16 with the M203 attachment and a 40mm HE pack (8 rounds, 5 bulk). Range is 960 px. |
 | F / I / N / T | Dressing / IV / morphine / first aid |
 | Double-tap a ranger's number | Center the camera on that ranger |
 

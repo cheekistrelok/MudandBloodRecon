@@ -63,7 +63,9 @@ local function advance(n)
  for i=1,n do now=now+0.01 C.update(p,0.01) end
 end
 assert(RADIO.channels[6].cobra)
+RADIO.open=true
 local msg=call(6,1)
+assert(RADIO.open and RADIO.channel==6)
 local b=assert(RADIO.cobra,msg)
 assert(msg:find('smoke') and msg:find('two hours') and RADIO.cooldowns.cobra==120)
 assert(b.eta>=20 and b.eta<=45)

@@ -229,6 +229,15 @@ local function unitStats(id, p)
   return u, squad.STRAT.count(u.health, 'vcSupplyStatus'), math.max(1, u.combat + math.floor(ready)), ready
 end
 
+-- The dossier photo advances through the painted patrol uniforms with
+-- each search, independently of the random look sequence used by spawns.
+function I.portrait(u,n)
+  if n<1 then return nil end
+  local img=rawget(_G,squad.VC.lookTag(u,1+n%u.looks)..'_idle')
+  if type(img)=='userdata' then return img end
+  return image('reconVC'..u.art..'Stand')
+end
+
 local function polaroid(g, p, i, hot)
   local u = squad.VC.units[i]
   local sl = I.SLOTS[i]
@@ -242,11 +251,12 @@ local function polaroid(g, p, i, hot)
   if hot then rect(g, red, -66, -58, 132, 118, .12) end
   rect(g, { 40, 44, 36 }, -58, -50, 116, 84)
   if n > 0 then
-    local img = image('reconVC' .. u.art .. 'Stand')
+    local img=I.portrait(u,n)
     if img then
-      local s = 78 / math.max(img:getWidth(), img:getHeight())
-      g.setColor(0.93, 0.92, 0.86, 1)
-      g.draw(img, 0, -8, 0, s, s, img:getWidth() / 2, img:getHeight() / 2)
+      local w,h=img:getDimensions()
+      local scale=math.min(110/w,80/h)
+      g.setColor(1,1,1,1)
+      g.draw(img,0,-8,0,scale,scale,w/2,h/2)
     end
   else
     intelLabel(g, '?', -58, -32, 116, 44, { 210, 200, 170 }, 'center')

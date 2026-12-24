@@ -23,6 +23,9 @@ squad.ITEMS = {
     desc = 'Anti-personnel mine. Select the soldier and press B to lay it at his feet. It goes off under '
       .. 'the first enemy to step on it; your own men can walk over it.',
     stats = { { 'Trigger', 'within 25 px' }, { 'Damage', 'up to 50, 0.7 s fuse' } } },
+  { id = 'he40', name = '40mm HE', sprite = 'reconGear24', crop = {14,21,42,22}, bulk = 5, key = 'V',
+    desc = 'Eight HE rounds for the M203. Fit the launcher to an M16, select the Ranger and press V to fire at the cursor. Demo improves accuracy.',
+    stats = { {'Rounds','8'}, {'Range','960 px'}, {'Impact','Rifle grenade blast'} } },
   { id = 'c4', name = 'C4', sprite = 'reconGear12', crop = {19,11,43,43}, bulk = 4, key = 'X',
     desc = 'Press X and click near the Ranger. Stay nearby until the charge is armed, then clear the area. A nearby blast can set it off early.',
     stats = { {'Charges','2'}, {'Planting','10 s minus 1 s per Demo point'}, {'Fuse','30 seconds'}, {'Blast','TNT'} } },
@@ -89,6 +92,7 @@ function squad.equip(soldier, d)
   soldier.reconRadio = soldier.radio                 -- kept on death (vanilla clears radio): his body's radio
   soldier.frags = squad.kitCount(d, 'frag') * 4      -- an item is 4 grenades
   soldier.smoke = squad.kitCount(d, 'smoke') * 4
+  soldier.reconHE40 = squad.kitCount(d, 'he40') * 8
   soldier.reconC4 = squad.kitCount(d, 'c4') * 2
   soldier.reconMines = squad.kitCount(d, 'mine')
   soldier.reconKnife = squad.kitCount(d, 'knife') > 0 or nil
@@ -158,10 +162,11 @@ function squad.demoRoll()
 end
 
 -- in the field: a selected soldier uses an item (G frag, C smoke, B mine, X C4)
-squad.ITEM_KEYS = { g = 'frag', c = 'smoke', b = 'mine', x = 'c4' }
+squad.ITEM_KEYS = { g = 'frag', c = 'smoke', b = 'mine', x = 'c4', v = 'he40' }
 function squad.useItem(p, key)
   local id = squad.ITEM_KEYS[key]
   if not id or not p then return false end
+  if id=='he40' then squad.Orders.launch(p) return true end
   if id=='c4' then squad.Orders.arm(p) return true end
   local mx, my = love.mouse.getPosition()
   local sx, sy = num(p.screenx, 0), num(p.screeny, 0)
@@ -221,7 +226,7 @@ local magBounds = {
 -- Live quantities override the deployment snapshot for consumables.
 function squad.barCounts(s, counts)
   local med = s.reconMed or {}
-  local live = { camera=s.reconFilm, c4=s.reconC4, radio=s.radio, frag=s.frags, smoke=s.smoke, mine=s.reconMines,
+  local live = { he40=s.reconHE40, camera=s.reconFilm, c4=s.reconC4, radio=s.radio, frag=s.frags, smoke=s.smoke, mine=s.reconMines,
     knife=s.reconKnife and 1 or 0, dressing=med.dressing, iv=med.iv, morphine=med.morphine, firstaid=med.firstaid }
   for _, it in ipairs(squad.ITEMS) do
     local n = live[it.id]
@@ -318,15 +323,16 @@ end
 
 -- HUD line: what the selected soldiers carry
 function squad.kitHud(p)
-  local f, sm, mi, c4, any = 0, 0, 0, 0, false
+  local f, sm, mi, c4, he, any = 0, 0, 0, 0, 0, false
   for _, s in ipairs(p.deployedTroops or {}) do
     if s.selected and s.faction == 'allied' and num(s.dead, 0) == 0 then
       any = true
+      he = he + num(s.reconHE40,0)
       c4 = c4 + num(s.reconC4, 0)
       f, sm, mi = f + num(s.frags, 0), sm + num(s.smoke, 0), mi + num(s.reconMines, 0)
     end
   end
   if not any then return nil end
-  return string.format('G frag %d   C smoke %d   B mine %d   X C4 %d', f, sm, mi, c4)
+  return string.format('G frag %d   C smoke %d   B mine %d   X C4 %d', f, sm, mi, c4)..(he>0 and '   V 40mm '..he or '')
 end
 

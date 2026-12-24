@@ -197,7 +197,7 @@ love.run = function(...)
         if key=='p' or key:match('^[1-4]$') or squad.MED.KEYS[key]
           or (squad.ITEM_KEYS[key] and key~='x') then squad.Orders.cancel() end
       end
-      if key=='x' and select(2,...) then return end
+      if (key=='x' or key=='v') and select(2,...) then return end
     end
     if session and session.camera then
       if key=='escape' or key=='p' then session.camera=nil return end

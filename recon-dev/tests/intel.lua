@@ -1,5 +1,16 @@
 do
   local I=squad.INTEL
+  for _,u in ipairs(squad.VC.units) do
+    assert(not I.portrait(u,0))
+    for i=1,u.looks do
+      local tag=squad.VC.lookTag(u,i)..'_idle'
+      local previous=_G[tag]
+      local frame=newproxy(true)
+      _G[tag]=frame
+      assert(I.portrait(u,i+u.looks-1)==frame)
+      _G[tag]=previous
+    end
+  end
   local save,gen,screen,kc=squad.SAVE.save,love.math.newRandomGenerator,desk.screen,REPORT.kc
   local saves=0
   squad.SAVE.save=function() saves=saves+1 return true end

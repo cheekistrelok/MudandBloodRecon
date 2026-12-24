@@ -4638,7 +4638,6 @@ function C.accept()
     'Birch, Snake Six. ETA %d seconds, two minutes of cover. Mark friendlies with smoke to avoid friendly fire.'
   }):format(eta)..RADIO.turnaround('cobra'))
   playSound('reconRadioCall')
-  RADIO.open,RADIO.logOpen,RADIO.press=false,false,nil
 end
 function C.reset()
   if RADIO.cobra then HELI.stopSound(RADIO.cobra) end
@@ -9759,7 +9758,7 @@ function drawModal(g)
       g.rectangle('fill', x, y, w, h)
       g.setColor(hot and 0.70 or 0.45, hot and 0.55 or 0.42, hot and 0.20 or 0.35, 1)
       g.rectangle('line', x + 0.5, y + 0.5, w - 1, h - 1)
-      squad.drawItem(g, it, x + w / 2, y + (locked and 26 or 21), 34)
+      squad.drawItem(g, it, x + w / 2, y + (locked and 24 or 17), locked and 24 or 30)
       if full then
         g.setColor(0.93, 0.91, 0.84, 0.55)
         g.rectangle('fill', x + 1, y + 1, w - 2, h - 2)
@@ -9767,7 +9766,7 @@ function drawModal(g)
       g.setColor(INK2[1], INK2[2], INK2[3], 1)
       g.setFont(typeFont(11))
       if locked then g.printf('LOCKED',x,y+1,w,'center') end
-      g.printf(it.id=='sandals' and 'Sandals' or it.name,x+1,y+42,w-2,'center')
+      g.printf(it.id=='sandals' and 'Sandals' or it.name,x+1,y+35,w-2,'center')
     end
     -- carried slots
     g.setColor(INK2[1], INK2[2], INK2[3], 1)
@@ -9865,6 +9864,9 @@ squad.ITEMS = {
     desc = 'Anti-personnel mine. Select the soldier and press B to lay it at his feet. It goes off under '
       .. 'the first enemy to step on it; your own men can walk over it.',
     stats = { { 'Trigger', 'within 25 px' }, { 'Damage', 'up to 50, 0.7 s fuse' } } },
+  { id = 'he40', name = '40mm HE', sprite = 'reconGear24', crop = {14,21,42,22}, bulk = 5, key = 'V',
+    desc = 'Eight HE rounds for the M203. Fit the launcher to an M16, select the Ranger and press V to fire at the cursor. Demo improves accuracy.',
+    stats = { {'Rounds','8'}, {'Range','960 px'}, {'Impact','Rifle grenade blast'} } },
   { id = 'c4', name = 'C4', sprite = 'reconGear12', crop = {19,11,43,43}, bulk = 4, key = 'X',
     desc = 'Press X and click near the Ranger. Stay nearby until the charge is armed, then clear the area. A nearby blast can set it off early.',
     stats = { {'Charges','2'}, {'Planting','10 s minus 1 s per Demo point'}, {'Fuse','30 seconds'}, {'Blast','TNT'} } },
@@ -9931,6 +9933,7 @@ function squad.equip(soldier, d)
   soldier.reconRadio = soldier.radio                 -- kept on death (vanilla clears radio): his body's radio
   soldier.frags = squad.kitCount(d, 'frag') * 4      -- an item is 4 grenades
   soldier.smoke = squad.kitCount(d, 'smoke') * 4
+  soldier.reconHE40 = squad.kitCount(d, 'he40') * 8
   soldier.reconC4 = squad.kitCount(d, 'c4') * 2
   soldier.reconMines = squad.kitCount(d, 'mine')
   soldier.reconKnife = squad.kitCount(d, 'knife') > 0 or nil
@@ -10000,10 +10003,11 @@ function squad.demoRoll()
 end
 
 -- in the field: a selected soldier uses an item (G frag, C smoke, B mine, X C4)
-squad.ITEM_KEYS = { g = 'frag', c = 'smoke', b = 'mine', x = 'c4' }
+squad.ITEM_KEYS = { g = 'frag', c = 'smoke', b = 'mine', x = 'c4', v = 'he40' }
 function squad.useItem(p, key)
   local id = squad.ITEM_KEYS[key]
   if not id or not p then return false end
+  if id=='he40' then squad.Orders.launch(p) return true end
   if id=='c4' then squad.Orders.arm(p) return true end
   local mx, my = love.mouse.getPosition()
   local sx, sy = num(p.screenx, 0), num(p.screeny, 0)
@@ -10063,7 +10067,7 @@ local magBounds = {
 -- Live quantities override the deployment snapshot for consumables.
 function squad.barCounts(s, counts)
   local med = s.reconMed or {}
-  local live = { camera=s.reconFilm, c4=s.reconC4, radio=s.radio, frag=s.frags, smoke=s.smoke, mine=s.reconMines,
+  local live = { he40=s.reconHE40, camera=s.reconFilm, c4=s.reconC4, radio=s.radio, frag=s.frags, smoke=s.smoke, mine=s.reconMines,
     knife=s.reconKnife and 1 or 0, dressing=med.dressing, iv=med.iv, morphine=med.morphine, firstaid=med.firstaid }
   for _, it in ipairs(squad.ITEMS) do
     local n = live[it.id]
@@ -10160,26 +10164,27 @@ end
 
 -- HUD line: what the selected soldiers carry
 function squad.kitHud(p)
-  local f, sm, mi, c4, any = 0, 0, 0, 0, false
+  local f, sm, mi, c4, he, any = 0, 0, 0, 0, 0, false
   for _, s in ipairs(p.deployedTroops or {}) do
     if s.selected and s.faction == 'allied' and num(s.dead, 0) == 0 then
       any = true
+      he = he + num(s.reconHE40,0)
       c4 = c4 + num(s.reconC4, 0)
       f, sm, mi = f + num(s.frags, 0), sm + num(s.smoke, 0), mi + num(s.reconMines, 0)
     end
   end
   if not any then return nil end
-  return string.format('G frag %d   C smoke %d   B mine %d   X C4 %d', f, sm, mi, c4)
+  return string.format('G frag %d   C smoke %d   B mine %d   X C4 %d', f, sm, mi, c4)..(he>0 and '   V 40mm '..he or '')
 end
 
 end
 local modalTarget, modalAction; do  -- src/ui/squad_modals.lua
 -- equipment folder layout. Left page: the items as a grid of tiles (4 a
--- row, room for 16; hover for details on the right page, click to add),
+-- row, room for 20; hover for details on the right page, click to add),
 -- then the soldier's carried slots (click to take out).
 SQ.KIT_LABEL_Y = 474
 function SQ.tileRect(i)
-  return 296 + ((i - 1) % 4) * 82, 175 + math.floor((i - 1) / 4) * 74, 78, 70
+  return 296 + ((i - 1) % 4) * 82, 175 + math.floor((i - 1) / 4) * 59, 78, 56
 end
 function SQ.slotRect(i)
   return 305 + (i - 1) * 80, 500, 70, 70
@@ -12463,6 +12468,15 @@ local function unitStats(id, p)
   return u, squad.STRAT.count(u.health, 'vcSupplyStatus'), math.max(1, u.combat + math.floor(ready)), ready
 end
 
+-- The dossier photo advances through the painted patrol uniforms with
+-- each search, independently of the random look sequence used by spawns.
+function I.portrait(u,n)
+  if n<1 then return nil end
+  local img=rawget(_G,squad.VC.lookTag(u,1+n%u.looks)..'_idle')
+  if type(img)=='userdata' then return img end
+  return image('reconVC'..u.art..'Stand')
+end
+
 local function polaroid(g, p, i, hot)
   local u = squad.VC.units[i]
   local sl = I.SLOTS[i]
@@ -12476,11 +12490,12 @@ local function polaroid(g, p, i, hot)
   if hot then rect(g, red, -66, -58, 132, 118, .12) end
   rect(g, { 40, 44, 36 }, -58, -50, 116, 84)
   if n > 0 then
-    local img = image('reconVC' .. u.art .. 'Stand')
+    local img=I.portrait(u,n)
     if img then
-      local s = 78 / math.max(img:getWidth(), img:getHeight())
-      g.setColor(0.93, 0.92, 0.86, 1)
-      g.draw(img, 0, -8, 0, s, s, img:getWidth() / 2, img:getHeight() / 2)
+      local w,h=img:getDimensions()
+      local scale=math.min(110/w,80/h)
+      g.setColor(1,1,1,1)
+      g.draw(img,0,-8,0,scale,scale,w/2,h/2)
     end
   else
     intelLabel(g, '?', -58, -32, 116, 44, { 210, 200, 170 }, 'center')
@@ -17265,6 +17280,51 @@ local function march(p,x,y)
   playSound('groupRdy'..love.math.random(1,18))
 end
 
+-- Flash equipment 24. Read the current weapon, not the armory unlock
+-- or a stowed rifle while the Ranger is using his pistol.
+local function launcher(s)
+  local v=s.weapon and reconVariants[s.weapon.tag]
+  if not v or v.base.tag~='m16' or s.reconPistolMode then return false end
+  for _,o in ipairs(v.opts) do if o.id=='m203' then return true end end
+  return false
+end
+
+function O.launch(p)
+  if pause==1 or not session.started or RADIO.FAST.aiming() then return end
+  local x,y=squad.VC.mouseWorld(p,love.mouse.getPosition())
+  local reason='Select a Ranger with an M16 fitted with an M203.'
+  for _,s in ipairs(p.deployedTroops) do
+    if s.selected and ready(s) and launcher(s) then
+      local dx,dy=x-s.x,y-s.y
+      local dist=math.sqrt(dx*dx+dy*dy)
+      if num(s.reconHE40,0)<=0 then reason='No 40mm HE rounds.'
+      elseif num(s.pinned,0)>0 or s.reconCarry then reason='Ranger unavailable.'
+      elseif dist>=960 or x<0 or y<0 or x>R.mapW or y>R.mapH then reason='M203 target out of range.'
+      else
+        -- 600 Flash pixels, with the original distance/4 minus 10 per
+        -- Demo point spread converted to Recon map coordinates.
+        local spread=math.max(0,dist/4-16*num(s.reconSkills.Demo,0))
+        local tx=clamp(x+(love.math.random()*2-1)*spread,0,R.mapW)
+        local ty=clamp(y+(love.math.random()*2-1)*spread,0,R.mapH)
+        local angle=math.atan2(ty-s.y,tx-s.x)
+        local muzzle=math.min(dist*.5,32)
+        local ox,oy=s.x+math.cos(angle)*muzzle,s.y+math.sin(angle)*muzzle
+        local duration=math.max(.04,math.sqrt((tx-ox)^2+(ty-oy)^2)/1600)
+        session.heRounds=session.heRounds or {}
+        table.insert(session.heRounds,{x=ox,y=oy,tx=tx,ty=ty,t=0,duration=duration})
+        s.reconHE40=s.reconHE40-1
+        s.rotation=angle-math.pi/2
+        s.actionTimer=math.max(num(s.actionTimer,0),.3)
+        R.tension=squad.QRF.TENSION
+        if R.mission then R.mission.engaged=true end
+        HELI.soundAt('reconM16m203Shot',s.x,s.y,.7)
+        return
+      end
+    end
+  end
+  R.topNote(reason)
+end
+
 -- Flash item 12. As with the medical kit, convert Flash distances at 1.6x.
 local function planter(s)
   return ready(s) and s.health>25 and num(s.reconC4,0)>0
@@ -17319,6 +17379,18 @@ end
 function O.update(dt)
   if pause==1 or not session.started then return end
   if session.c4Aim and not planter(session.c4Aim) then O.cancel() end
+  local rounds=session.heRounds
+  if rounds then
+    for i=#rounds,1,-1 do
+      local r=rounds[i]
+      r.t=r.t+dt
+      if r.t>=r.duration then
+        table.remove(rounds,i)
+        createExplosion('rifleGrenadeExplosion',r.tx,r.ty)
+      end
+    end
+    if #rounds==0 then session.heRounds=nil end
+  end
   local charges=session.charges
   if charges then
     for i=#charges,1,-1 do
@@ -17353,6 +17425,26 @@ end
 function O.drawWorld()
   local g=love.graphics
   g.setColor(1,1,1,1)
+  if session.heRounds then
+    g.push('all')
+    g.setLineWidth(2)
+    for _,r in ipairs(session.heRounds) do
+      local t=r.t/r.duration
+      local dx,dy=r.tx-r.x,r.ty-r.y
+      local x,y=r.x+dx*t,r.y+dy*t
+      local z=math.min(26,r.duration*65)*4*t*(1-t)
+      local tail=math.min(t,.016/r.duration)
+      g.setColor(0,0,0,.45)
+      g.circle('fill',x,y,3)
+      g.setColor(.96,.81,.42,.7)
+      g.line(x-dx*tail,y-z-dy*tail,x,y-z)
+      g.setColor(.19,.2,.09,1)
+      g.circle('fill',x,y-z,4)
+      g.setColor(.95,.77,.32,1)
+      g.circle('fill',x,y-z,2)
+    end
+    g.pop()
+  end
   if session.charges and reconC4Charge then
     for _,a in ipairs(session.charges) do
       g.draw(reconC4Charge,a.x,a.y,a.angle,1,1,10,8)
@@ -19218,7 +19310,7 @@ function install()
         pcall(squad.OPS.draw)
         pcall(squad.VILLAGE.draw)
         pcall(squad.MED.drawWorld, p)
-        if session.charges or session.planting then squad.Orders.drawWorld() end
+        if session.charges or session.planting or session.heRounds then squad.Orders.drawWorld() end
         pcall(JUNGLE.drawDebris)
         local okd, errd = pcall(JUNGLE.draw, p, HELI.aboard() and HELI.carried or nil)
         if not okd then log('Jungle draw error: ' .. tostring(errd)) JUNGLE.active = false end
@@ -19812,7 +19904,7 @@ love.run = function(...)
         if key=='p' or key:match('^[1-4]$') or squad.MED.KEYS[key]
           or (squad.ITEM_KEYS[key] and key~='x') then squad.Orders.cancel() end
       end
-      if key=='x' and select(2,...) then return end
+      if (key=='x' or key=='v') and select(2,...) then return end
     end
     if session and session.camera then
       if key=='escape' or key=='p' then session.camera=nil return end

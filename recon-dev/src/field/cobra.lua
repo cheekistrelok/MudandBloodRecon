@@ -29,7 +29,6 @@ function C.accept()
     'Birch, Snake Six. ETA %d seconds, two minutes of cover. Mark friendlies with smoke to avoid friendly fire.'
   }):format(eta)..RADIO.turnaround('cobra'))
   playSound('reconRadioCall')
-  RADIO.open,RADIO.logOpen,RADIO.press=false,false,nil
 end
 function C.reset()
   if RADIO.cobra then HELI.stopSound(RADIO.cobra) end

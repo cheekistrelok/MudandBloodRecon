@@ -93,6 +93,51 @@ local function march(p,x,y)
   playSound('groupRdy'..love.math.random(1,18))
 end
 
+-- Flash equipment 24. Read the current weapon, not the armory unlock
+-- or a stowed rifle while the Ranger is using his pistol.
+local function launcher(s)
+  local v=s.weapon and reconVariants[s.weapon.tag]
+  if not v or v.base.tag~='m16' or s.reconPistolMode then return false end
+  for _,o in ipairs(v.opts) do if o.id=='m203' then return true end end
+  return false
+end
+
+function O.launch(p)
+  if pause==1 or not session.started or RADIO.FAST.aiming() then return end
+  local x,y=squad.VC.mouseWorld(p,love.mouse.getPosition())
+  local reason='Select a Ranger with an M16 fitted with an M203.'
+  for _,s in ipairs(p.deployedTroops) do
+    if s.selected and ready(s) and launcher(s) then
+      local dx,dy=x-s.x,y-s.y
+      local dist=math.sqrt(dx*dx+dy*dy)
+      if num(s.reconHE40,0)<=0 then reason='No 40mm HE rounds.'
+      elseif num(s.pinned,0)>0 or s.reconCarry then reason='Ranger unavailable.'
+      elseif dist>=960 or x<0 or y<0 or x>R.mapW or y>R.mapH then reason='M203 target out of range.'
+      else
+        -- 600 Flash pixels, with the original distance/4 minus 10 per
+        -- Demo point spread converted to Recon map coordinates.
+        local spread=math.max(0,dist/4-16*num(s.reconSkills.Demo,0))
+        local tx=clamp(x+(love.math.random()*2-1)*spread,0,R.mapW)
+        local ty=clamp(y+(love.math.random()*2-1)*spread,0,R.mapH)
+        local angle=math.atan2(ty-s.y,tx-s.x)
+        local muzzle=math.min(dist*.5,32)
+        local ox,oy=s.x+math.cos(angle)*muzzle,s.y+math.sin(angle)*muzzle
+        local duration=math.max(.04,math.sqrt((tx-ox)^2+(ty-oy)^2)/1600)
+        session.heRounds=session.heRounds or {}
+        table.insert(session.heRounds,{x=ox,y=oy,tx=tx,ty=ty,t=0,duration=duration})
+        s.reconHE40=s.reconHE40-1
+        s.rotation=angle-math.pi/2
+        s.actionTimer=math.max(num(s.actionTimer,0),.3)
+        R.tension=squad.QRF.TENSION
+        if R.mission then R.mission.engaged=true end
+        HELI.soundAt('reconM16m203Shot',s.x,s.y,.7)
+        return
+      end
+    end
+  end
+  R.topNote(reason)
+end
+
 -- Flash item 12. As with the medical kit, convert Flash distances at 1.6x.
 local function planter(s)
   return ready(s) and s.health>25 and num(s.reconC4,0)>0
@@ -147,6 +192,18 @@ end
 function O.update(dt)
   if pause==1 or not session.started then return end
   if session.c4Aim and not planter(session.c4Aim) then O.cancel() end
+  local rounds=session.heRounds
+  if rounds then
+    for i=#rounds,1,-1 do
+      local r=rounds[i]
+      r.t=r.t+dt
+      if r.t>=r.duration then
+        table.remove(rounds,i)
+        createExplosion('rifleGrenadeExplosion',r.tx,r.ty)
+      end
+    end
+    if #rounds==0 then session.heRounds=nil end
+  end
   local charges=session.charges
   if charges then
     for i=#charges,1,-1 do
@@ -181,6 +238,26 @@ end
 function O.drawWorld()
   local g=love.graphics
   g.setColor(1,1,1,1)
+  if session.heRounds then
+    g.push('all')
+    g.setLineWidth(2)
+    for _,r in ipairs(session.heRounds) do
+      local t=r.t/r.duration
+      local dx,dy=r.tx-r.x,r.ty-r.y
+      local x,y=r.x+dx*t,r.y+dy*t
+      local z=math.min(26,r.duration*65)*4*t*(1-t)
+      local tail=math.min(t,.016/r.duration)
+      g.setColor(0,0,0,.45)
+      g.circle('fill',x,y,3)
+      g.setColor(.96,.81,.42,.7)
+      g.line(x-dx*tail,y-z-dy*tail,x,y-z)
+      g.setColor(.19,.2,.09,1)
+      g.circle('fill',x,y-z,4)
+      g.setColor(.95,.77,.32,1)
+      g.circle('fill',x,y-z,2)
+    end
+    g.pop()
+  end
   if session.charges and reconC4Charge then
     for _,a in ipairs(session.charges) do
       g.draw(reconC4Charge,a.x,a.y,a.angle,1,1,10,8)

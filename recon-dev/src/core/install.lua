@@ -104,7 +104,7 @@ function install()
         pcall(squad.OPS.draw)
         pcall(squad.VILLAGE.draw)
         pcall(squad.MED.drawWorld, p)
-        if session.charges or session.planting then squad.Orders.drawWorld() end
+        if session.charges or session.planting or session.heRounds then squad.Orders.drawWorld() end
         pcall(JUNGLE.drawDebris)
         local okd, errd = pcall(JUNGLE.draw, p, HELI.aboard() and HELI.carried or nil)
         if not okd then log('Jungle draw error: ' .. tostring(errd)) JUNGLE.active = false end
