@@ -13847,6 +13847,11 @@ end
 -- shots, counted from the magazines: the squad's (QRF, alert, noise) and
 -- the enemy's (remembered for Return fire)
 squad.QRF.SUPP_NOISE = 200            -- a suppressed shot is heard this far (x squad.VC.K)
+-- The MAT-49S has an integral suppressor, so its tag has no attachment suffix.
+local function suppressed(w)
+  return w.tag=='vcMat49s' or (type(w.tag)=='string' and w.tag:find('_supp',1,true)~=nil)
+end
+
 function squad.QRF.watchShots(p)
   local q = R.qrf
   local now = love.timer.getTime()
@@ -13857,14 +13862,14 @@ function squad.QRF.watchShots(p)
       a.reconLastAmmo = w.ammo
       if last and w.ammo < last then
         a.reconFiredAt = now
-        if a.vc then R.tension = squad.QRF.TENSION end   -- a VC firing: overt
+        if a.vc and not suppressed(w) then R.tension = squad.QRF.TENSION end
       end
     elseif a.faction == 'allied' and num(a.playerControlled, 0) == 1 and type(w) == 'table' and type(w.ammo) == 'number' then
       local last = a.reconLastAmmo
       a.reconLastAmmo = w.ammo
       if last and w.ammo < last and last - w.ammo <= 10 then
         if R.mission then R.mission.engaged=true end
-        local supp = type(w.tag) == 'string' and w.tag:find('_supp') ~= nil
+        local supp = suppressed(w)
         if not supp then
           R.tension = squad.QRF.TENSION
           pcall(squad.VC.underFire, p, a)
