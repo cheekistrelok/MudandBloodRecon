@@ -72,10 +72,10 @@
  16143-16575  world/village.lua
  16576-17019  field/medical.lua
  17020-17172  field/photography.lua
- 17173-17381  field/orders.lua
- 17382-17893  field/hvt.lua
- 17894-18038  field/firebase.lua
- 18039-18610  field/objectives.lua
- 18611-19107  core/hitch.lua
- 19108-19608  core/install.lua
- 19609-20251  core/hooks.lua
+ 17173-17388  field/orders.lua
+ 17389-17900  field/hvt.lua
+ 17901-18045  field/firebase.lua
+ 18046-18617  field/objectives.lua
+ 18618-19114  core/hitch.lua
+ 19115-19615  core/install.lua
+ 19616-20272  core/hooks.lua

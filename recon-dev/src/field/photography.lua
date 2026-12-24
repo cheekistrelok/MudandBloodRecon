@@ -38,7 +38,7 @@ local function usable(s)
 end
 function Photo.hit(mx,my)
   local b=session.cameraBox
-  return b and session.started and not RADIO.open and not R.mapOpen and not RADIO.FAST.aiming()
+  return b and session.started and not RADIO.FAST.aiming()
     and inRect(mx,my,b.x,b.y,b.size,b.size)
 end
 function Photo.arm(p)
@@ -89,7 +89,7 @@ end
 function Photo.update(p,dt)
   local c=session.camera
   if not c or pause==1 then return end
-  if not usable(c.user) or RADIO.open or R.mapOpen or RADIO.FAST.aiming() then session.camera=nil return end
+  if not usable(c.user) or RADIO.FAST.aiming() then session.camera=nil return end
   c.time=math.max(0,c.time-dt)
   c.focus=c.time<=0
 end

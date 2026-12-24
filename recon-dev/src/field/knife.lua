@@ -26,7 +26,7 @@ end
 local function knifePair(p, hint)
   if not session or not session.started or pause==1 or session.confirmLeave
     or R.mapOpen or RADIO.open or session.camera or RADIO.FAST.aiming()
-    or session.formation or session.c4Aim or squad.MED.armed or not squad.STEALTH.covert() then return end
+    or session.formation or session.scatter or session.c4Aim or squad.MED.armed or not squad.STEALTH.covert() then return end
   local nearby
   for _,a in ipairs(p.deployedTroops) do
     if a.reconKnife and squad.MED.able(a) and num(a.pinned,0)==0

@@ -24,7 +24,11 @@ Open **Squad** and **Armory** to pick your team and equipment. Bring a radio if 
 
 On patrol, use **M** for the map and **R** for the radio. Switch the radio on and request a **SITREP** through TOC to check coverage, objective status and the kill card bonus. Follow the briefing for extraction. Some missions use a map edge instead of a helicopter.
 
-Press **5** to select the patrol for a scattered move. Press **6** and left-click to move the formation center while preserving spacing. Each Ranger needs another mobile Ranger within 600 px for formation movement. Isolated Rangers keep their previous orders.
+One real second advances the mission clock by one minute. Two in-game hours of support cooldown take two minutes of unpaused play.
+
+Press **5** and left-click to scatter the patrol within 100 px on each axis around the destination. Press **6** and left-click to move the formation center while preserving spacing. Each Ranger needs another mobile Ranger within 600 px for formation movement. Isolated Rangers keep their previous orders. Right-click to cancel either move.
+
+You can use patrol hotkeys and wheel zoom while the map and radio are open. Click exposed terrain to give orders. The wheel scrolls the comm log while the pointer is over its paper.
 
 **Combat knife.** While covert, approach from behind on Hold Fire. Aim for 60 to 80 px away. Closer than 60 px, the enemy can spot you even from behind. A move order clears selection, so select the Ranger again and right-click when the takedown prompt appears. The hint marks a spotted target. A witness can still investigate the kill.
 

@@ -31,10 +31,8 @@ local function members(p,formation)
 end
 
 function O.cancel()
-  if session.formation then
-    for _,s in ipairs(session.formation) do s.selected=false end
-  end
-  session.formation,session.c4Aim=nil,nil
+  for _,s in ipairs(session.formation or session.scatter or {}) do s.selected=false end
+  session.formation,session.scatter,session.c4Aim=nil,nil,nil
 end
 
 function O.group(p,formation)
@@ -48,15 +46,16 @@ function O.group(p,formation)
     return
   end
   for _,s in ipairs(group) do s.selected=true end
-  -- 5 leaves the ordinary multi-selection to the native scattered move.
-  if formation then session.formation=group end
+  -- Keep the order independent of native selection and shortcut groups.
+  if formation then session.formation=group else session.scatter=group end
   playSound('button7')
 end
 
 local function march(p,x,y)
-  local group=members(p,true)
+  local formation=session.formation~=nil
+  local group=members(p,formation)
   O.cancel()
-  if #group==0 then R.topNote('Formation broken. No Rangers within 600 px of each other.') return end
+  if #group==0 then R.topNote(formation and 'Formation broken. No Rangers within 600 px of each other.' or 'No Rangers available.') return end
   local sx,sy,minX,minY,maxX,maxY=0,0,R.mapW,R.mapH,0,0
   for _,s in ipairs(group) do
     sx,sy=sx+s.x,sy+s.y
@@ -69,7 +68,14 @@ local function march(p,x,y)
   for _,s in ipairs(group) do
     if type(enemyCqc)=='function' and enemyCqc(s)>0 then opportunityOfActionOnSoldier(s) end
     if ready(s) then
-      s.targetx,s.targety=s.x+dx,s.y+dy
+      if formation then
+        s.targetx,s.targety=s.x+dx,s.y+dy
+      else
+        -- The native group move scatters up to 100 px along each axis.
+        local spread=#group>1 and 100 or 0
+        s.targetx=clamp(x+love.math.random(-spread,spread),0,R.mapW)
+        s.targety=clamp(y+love.math.random(-spread,spread),0,R.mapH)
+      end
       s.selected,s.targetPointer,s.temporaryStop=false,0,0
       if num(s.pinned,0)==0 then s.state,s.stateTimer='idle',0.3 end
       if p.particles and addParticle then
@@ -92,7 +98,7 @@ local function planter(s)
   return ready(s) and s.health>25 and num(s.reconC4,0)>0
 end
 function O.arm(p)
-  if pause==1 or not session.started or RADIO.open or R.mapOpen or RADIO.FAST.aiming() then return end
+  if pause==1 or not session.started or RADIO.FAST.aiming() then return end
   if session.c4Aim then O.cancel() return end
   for _,s in ipairs(p.deployedTroops) do
     if s.selected and planter(s) and num(s.pinned,0)==0 and not (session.planting or {})[s] then
@@ -111,11 +117,11 @@ function O.click(p,mx,my,button)
   if button~=1 and button~=2 then return false end
   local b=session.c4Box
   if button==1 and b and inRect(mx,my,b.x,b.y,b.size,b.size) then O.arm(p) return true end
-  if not session.c4Aim and not session.formation then return false end
+  if not session.c4Aim and not session.formation and not session.scatter then return false end
   if button==2 then O.cancel() return true end
   if ZOOM.overHud(mx,my) then O.cancel() return false end
   local x,y=squad.VC.mouseWorld(p,mx,my)
-  if session.formation then march(p,x,y) return true end
+  if session.formation or session.scatter then march(p,x,y) return true end
   local s=session.c4Aim
   local a={x=x,y=y,elapsed=0,duration=10-5*squad.demoFactor(s)}
   if not planter(s) or num(s.pinned,0)>0 then
@@ -192,7 +198,7 @@ function O.drawWorld()
 end
 
 function O.hud(g,p)
-  if pause==1 or not (session.c4Aim or session.formation) then return false end
+  if pause==1 or not (session.c4Aim or session.formation or session.scatter) then return false end
   local mx,my=love.mouse.getPosition()
   local s=session.c4Aim
   if s then
@@ -203,6 +209,7 @@ function O.hud(g,p)
   end
   g.setFont(font(15))
   outlinedText(g,s and 'C4   /   Click inside the ring to plant   /   Right-click to cancel'
-    or 'Formation   /   Click to move the center   /   Right-click to cancel',160,82,960,'center',1,0.9,0.6,1)
+    or session.scatter and 'Scatter   /   Click to move the patrol   /   Right-click to cancel'
+    or 'Formation   /   Click to move the center   /   Right-click to cancel',160,(R.mapOpen or RADIO.open) and 16 or 82,960,'center',1,0.9,0.6,1)
   return true
 end

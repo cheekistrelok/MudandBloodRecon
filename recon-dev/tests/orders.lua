@@ -13,25 +13,44 @@ player=p
 local prof={}
 session={started=true,profile=prof}
 R.mapW,R.mapH=4000,4000
+local function unexpected() error('order leaked into native input') end
+love.handlers={wheelmoved=unexpected,keypressed=unexpected,mousepressed=unexpected,mousereleased=unexpected}
 love.run()
 local function click(x,y,button)
-  love.mousepressed(x,y,button or 1)
-  love.mousereleased(x,y,button or 1)
+  love.handlers.mousepressed(x,y,button or 1)
+  love.handlers.mousereleased(x,y,button or 1)
 end
 local O=squad.Orders
 local ref={}
 assert(squad.addItem(ref,'c4') and squad.kitBulk(ref)==4)
 squad.equip(a,ref)
 assert(a.reconC4==2)
-love.keypressed('5')
+local key=love.handlers.keypressed
+key('5','5',false)
+assert(session.scatter)
+key('6','6',true)
+assert(session.scatter and not session.formation)
+click(640,360,2)
+assert(not session.scatter and not a.selected)
+ZOOM.z=.5
+key('kp5','kp5',false)
+for _,s in ipairs(p.deployedTroops) do s.selected=false end
+click(940,410)
+for _,s in ipairs({a,b,c,d}) do
+  assert(math.abs(s.targetx-2100)<=100 and math.abs(s.targety-1600)<=100)
+  assert(not s.selected and s.targetPointer==0 and s.temporaryStop==0)
+end
+assert(not ai.targetx and not session.scatter)
+local dx,dy=d.targetx,d.targety
+key('percent','5',false)
 assert(a.selected and b.selected and c.selected and d.selected and not ai.selected and not session.formation)
-love.keypressed('6')
-assert(session.formation and not d.selected and not ai.selected)
+key('6','6',false)
+assert(not session.scatter and session.formation and not d.selected and not ai.selected)
 ZOOM.z=0.5
 click(940,410)
 assert(a.targetx==1700 and a.targety==1500 and b.targetx==2300 and c.targety==1800)
-assert(not session.formation and not d.targetx and not ai.targetx)
-love.keypressed('6')
+assert(not session.formation and d.targetx==dx and d.targety==dy and not ai.targetx)
+key('kp6','kp6',false)
 b.reconAboard=true
 click(640,360)
 assert(not session.formation and a.targetx==1700 and not a.selected)
@@ -80,6 +99,54 @@ love.keypressed('x')
 click(650,360)
 O.update(5)
 assert(a.reconC4==0 and #session.charges==2)
+-- Both panels can stay open while targeting exposed terrain.
+RADIO.reset()
+a.reconRadio=1
+key('m','m',false)
+key('r','r',false)
+assert(R.mapOpen and RADIO.open)
+local z=ZOOM.target
+love.handlers.wheelmoved(0,1)
+assert(ZOOM.target>z)
+key('6','6',false)
+local previous=a.targetx
+click(MAP.gx+240,MAP.gy+240)
+assert(session.formation and a.targetx==previous)
+click(RADIO.X+1,RADIO.Y+1)
+assert(session.formation and a.targetx==previous)
+click(640,360)
+assert(not session.formation and a.targetx~=previous and b.targetx-a.targetx==600)
+key('5','5',false)
+click(640,360)
+assert(not session.scatter and math.abs(a.targetx-(p.masterScreenx+640))<=100)
+a.selected=true
+a.reconFilm=2
+key('p','p',false)
+squad.PHOTO.update(p,.1)
+assert(session.camera)
+key('p','p',false)
+a.reconMed={dressing=1,iv=1,morphine=1,firstaid=1}
+for k,id in pairs(squad.MED.KEYS) do
+  key(k,k,false)
+  assert(squad.MED.armed.item==id)
+  squad.MED.cancel()
+end
+a.frags,a.smoke,a.reconMines=1,1,1
+p.screenx,p.screeny=a.x-640,a.y-360
+key('g','g',false)
+assert(a.grenadeType==1 and a.fragx==a.x and a.fragy==a.y)
+key('c','c',false)
+assert(a.grenadeType==2)
+key('b','b',false)
+assert(#p.mineField==1 and a.reconMines==0)
+a.reconC4=1
+key('x','x',false)
+assert(session.c4Aim==a)
+click(640,360,2)
+assert(not session.c4Aim and R.mapOpen and RADIO.open)
+key('m','m',false)
+key('r','r',false)
+assert(not R.mapOpen and not RADIO.open)
 local hits={}
 createExplosion=function(tag,x,y)
   assert(tag=='tntExplosion' and y==1500)

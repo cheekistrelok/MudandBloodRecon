@@ -23,12 +23,12 @@ end
 -- ---------------------------------------------------------------------------
 -- Mission clock and day / night. The insertion hour is picked in the
 -- insertion folder (default 0700). In the field a minute of mission time
--- passes every 4 seconds (15x). Day is 0630-2000; 2000-2100 it darkens to
+-- passes every real second (60x). Day is 0630-2000; 2000-2100 it darkens to
 -- night (as the night-op battle condition: the game's nightSky over the
 -- view, lit up by fires and muzzle flashes) and 0530-0630 it gets light.
 -- From half dark on, the game's night rules (bcModNight) are on.
 -- ---------------------------------------------------------------------------
-CLOCK.RATE = 15
+CLOCK.RATE = 60
 
 function CLOCK.start(hour)
   R.clockMin = (num(hour, 7) % 24) * 60

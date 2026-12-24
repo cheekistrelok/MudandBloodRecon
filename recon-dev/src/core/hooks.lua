@@ -145,6 +145,13 @@ love.run = function(...)
     return ret
   end
 
+  -- Handle number-row scancodes on alternate layouts and keypad digits.
+  local function groupKey(key,scan)
+    if key=='5' or key=='6' then return key end
+    if key=='kp5' or scan=='5' then return '5' end
+    if key=='kp6' or scan=='6' then return '6' end
+  end
+
   love.keypressed = function(key, ...)
     if session and session.confirmLeave then
       if key=='escape' then R.leaveDecision('stay') end
@@ -178,25 +185,26 @@ love.run = function(...)
       return
     end
     if session and num(changeName,0)==0 then
+      key=groupKey(key,...) or key
       if key=='5' or key=='6' or key=='7' then
-        if key~='7' and pause~=1 and session.started and not RADIO.open and not R.mapOpen and not RADIO.FAST.aiming() then
+        if key~='7' and not select(2,...) and pause~=1 and session.started and not RADIO.FAST.aiming() then
           squad.Orders.group(currentPlayer(),key=='6')
         end
         return
       end
-      if session.formation or session.c4Aim then
+      if session.formation or session.scatter or session.c4Aim then
         if key=='escape' or key=='backspace' then squad.Orders.cancel() return end
-        if key=='p' or key=='r' or key=='m' or key:match('^[1-4]$') or squad.MED.KEYS[key]
+        if key=='p' or key:match('^[1-4]$') or squad.MED.KEYS[key]
           or (squad.ITEM_KEYS[key] and key~='x') then squad.Orders.cancel() end
       end
       if key=='x' and select(2,...) then return end
     end
     if session and session.camera then
       if key=='escape' or key=='p' then session.camera=nil return end
-      if key=='m' or key=='r' or squad.ITEM_KEYS[key] or squad.MED.KEYS[key] then session.camera=nil end
+      if squad.ITEM_KEYS[key] or squad.MED.KEYS[key] then session.camera=nil end
     end
     if session and key=='p' and num(changeName,0)==0 then
-      if pause~=1 and session.started and not RADIO.open and not R.mapOpen and not RADIO.FAST.aiming() then
+      if pause~=1 and session.started and not RADIO.FAST.aiming() then
         squad.PHOTO.arm(currentPlayer())
       end
       return
@@ -206,7 +214,7 @@ love.run = function(...)
       if key=='m' or key=='r' or squad.ITEM_KEYS[key] then return end
     end
     if session and key == 'escape' and squad.MED.cancel() then return end
-    if session and squad.MED.KEYS[key] and num(changeName, 0) == 0 and not R.mapOpen and not RADIO.open then
+    if session and squad.MED.KEYS[key] and num(changeName, 0) == 0 then
       if squad.MED.arm(currentPlayer(), key) then return end
     end
     if session and RADIO.open and key == 'escape' then
@@ -218,7 +226,7 @@ love.run = function(...)
       if p then RADIO.toggle(p) end
       return
     end
-    if session and squad.ITEM_KEYS[key] and num(changeName, 0) == 0 and not R.mapOpen then
+    if session and squad.ITEM_KEYS[key] and num(changeName, 0) == 0 then
       if squad.useItem(currentPlayer(), key) then return end
     end
     -- debug: the Huey on the map goes down (field/heli_crash)
@@ -289,7 +297,30 @@ love.run = function(...)
       captured[button] = true
       return true
     end
-    if session and not R.mapOpen and not RADIO.open and not RADIO.FAST.aiming()
+    -- Panels own their rectangles. All exposed terrain still accepts orders.
+    if session and RADIO.open then
+      local hit = RADIO.hitAt(mx, my)
+      if hit then
+        captured[button] = true
+        RADIO.press = hit
+        return true
+      end
+    end
+    if session and R.mapOpen and inRect(mx, my, MAP.px, MAP.py, MAP.pw, MAP.ph) then
+      captured[button] = true
+      -- a click on the map moves the camera there
+      if button == 1 and inRect(mx, my, MAP.gx, MAP.gy, MAP.size, MAP.size) then
+        local p = currentPlayer()
+        local wx = (mx - MAP.gx) / MAP.size * R.mapW
+        local wy = (my - MAP.gy) / MAP.size * R.mapH
+        p.masterScreenx, p.masterScreeny = ZOOM.clampCam(wx - 640, wy - 360)
+        p.screenx, p.screeny = p.masterScreenx, p.masterScreeny
+        xmomentum, ymomentum = 0, 0
+        playSound('mapClick')
+      end
+      return true
+    end
+    if session and not RADIO.FAST.aiming()
       and squad.Orders.click(currentPlayer(),mx,my,button) then
       captured[button]=true
       return true
@@ -310,14 +341,6 @@ love.run = function(...)
       RADIO.FAST.click(currentPlayer(),mx,my,button)
       return true
     end
-    if session and RADIO.open then
-      local hit = RADIO.hitAt(mx, my)
-      if hit then
-        captured[button] = true
-        RADIO.press = hit
-        return true
-      end
-    end
     -- a knife takedown (right-click, anywhere)
     -- right click: an armed medical item is put away
     if session and button == 2 and squad.MED.cancel() then
@@ -333,7 +356,7 @@ love.run = function(...)
       end
     end
     -- the ROE selector
-    if session and button == 1 and not (R.mapOpen and inRect(mx, my, MAP.px, MAP.py, MAP.pw, MAP.ph)) then
+    if session and button == 1 then
       local okR, hitR = pcall(squad.ROE.click, currentPlayer(), mx, my)
       if okR and hitR then
         captured[button] = true
@@ -348,29 +371,13 @@ love.run = function(...)
         captured[button] = true
         return true
       end
-    end
-    -- a footprint: conceal it
-    if session and button == 1 and not (R.mapOpen and inRect(mx, my, MAP.px, MAP.py, MAP.pw, MAP.ph)) then
+      -- a footprint: conceal it
       local p = currentPlayer()
       local okT, hit = pcall(squad.VC.clickTrack, p, mx, my)
       if okT and hit then
         captured[button] = true
         return true
       end
-    end
-    if session and R.mapOpen and inRect(mx, my, MAP.px, MAP.py, MAP.pw, MAP.ph) then
-      captured[button] = true
-      -- a click on the map moves the camera there
-      if button == 1 and inRect(mx, my, MAP.gx, MAP.gy, MAP.size, MAP.size) then
-        local p = currentPlayer()
-        local wx = (mx - MAP.gx) / MAP.size * R.mapW
-        local wy = (my - MAP.gy) / MAP.size * R.mapH
-        p.masterScreenx, p.masterScreeny = ZOOM.clampCam(wx - 640, wy - 360)
-        p.screenx, p.screeny = p.masterScreenx, p.masterScreeny
-        xmomentum, ymomentum = 0, 0
-        playSound('mapClick')
-      end
-      return true
     end
     return false
   end
@@ -490,7 +497,8 @@ love.run = function(...)
   if handlers and handlers.keypressed then
     local dispatch = handlers.keypressed
     handlers.keypressed = function(key, scancode, repeated, ...)
-      if session and not R.debugOpen() and (key == 'm' or key == 'r' or session.confirmLeave) then
+      if session and not R.debugOpen() and (key == 'm' or key == 'r' or groupKey(key,scancode)
+        or key=='p' or key=='k' or squad.ITEM_KEYS[key] or squad.MED.KEYS[key] or session.confirmLeave) then
         if not repeated then return patrolKey(key, scancode, repeated, ...) end
         return
       end
@@ -502,9 +510,15 @@ love.run = function(...)
     handlers.wheelmoved = function(dx, dy, ...)
       if session and session.confirmLeave then return end
       if R.debugOpen() then return hw(dx, dy, ...) end     -- Cheeki's debug menu is in front
-      if session and RADIO.open and RADIO.logOpen then RADIO.scrollLog(dy or 0) return end
+      if session and RADIO.open and RADIO.logOpen then
+        local x,y=love.mouse.getPosition()
+        if math.abs(x-640)<=168*RADIO.S and math.abs(y-360)<=138*RADIO.S then
+          RADIO.scrollLog(dy or 0)
+          return
+        end
+      end
       if onMainMenu() and desk.screen == 'armory' then armory.wheel(dy or 0) return end
-      if session and not R.mapOpen and not R.debugOpen() then
+      if session then
         local mx, my = love.mouse.getPosition()
         ZOOM.wheel(dy or 0, mx, my)
         return
@@ -580,11 +594,11 @@ love.run = function(...)
         if not (okSh and overStruct) then pcall(squad.VC.drawHud, g, p) end
       end
       squad.KNIFE.hud(g,p)
+      if session.camera and pause~=1 then squad.PHOTO.draw(g,p) end
+      if R.mapOpen then drawMap(g, p) end
       local okr, errr = pcall(RADIO.draw, g, p)
       if not okr then log('Radio draw error: ' .. tostring(errr)) RADIO.open = false end
-      if R.mapOpen then drawMap(g, p) end
       if RADIO.air then RADIO.FAST.draw(g,p) end
-      if session.camera and pause~=1 then squad.PHOTO.draw(g,p) end
     end
     if session.confirmLeave then R.leaveWarning(g) end
     g.pop()
