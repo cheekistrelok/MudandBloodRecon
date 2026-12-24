@@ -11,6 +11,22 @@ do
       _G[tag]=previous
     end
   end
+  do
+    local oldSession,oldBodies,oldGun=session,squad.STRUCT.bodies,top_m16
+    local profile={}
+    session={profile=profile}
+    squad.STRUCT.bodies={}
+    top_m16=newproxy(true)
+    for _,u in ipairs(squad.VC.units) do
+      squad.STRUCT.addBody({}, {tag=u.tag,x=100,y=100,weapon={tag='m16'}})
+      local b=squad.STRUCT.bodies[#squad.STRUCT.bodies]
+      assert(not profile.reconIntelWeapons or not profile.reconIntelWeapons[u.id])
+      squad.SPOT.entries[b].opts.onSearch(b,{name='Allen'})
+      assert(profile.reconEnemyIntel[u.id]==1 and I.portraitWeapon(profile,u)==top_m16)
+      squad.SPOT.remove(b)
+    end
+    session,squad.STRUCT.bodies,top_m16=oldSession,oldBodies,oldGun
+  end
   local save,gen,screen,kc=squad.SAVE.save,love.math.newRandomGenerator,desk.screen,REPORT.kc
   local saves=0
   squad.SAVE.save=function() saves=saves+1 return true end

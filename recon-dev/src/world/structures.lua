@@ -625,6 +625,8 @@ local function bodySearched(b, a)
   if prof and b.unit then
     prof.reconEnemyIntel = prof.reconEnemyIntel or {}
     prof.reconEnemyIntel[b.unit] = num(prof.reconEnemyIntel[b.unit], 0) + 1
+    prof.reconIntelWeapons = prof.reconIntelWeapons or {}
+    prof.reconIntelWeapons[b.unit] = b.weaponTag
   end
   local who = tostring(a and a.name or 'A Ranger')
   if num(b.intel, 0) > 0 then
@@ -643,6 +645,7 @@ function ST.addBody(p, s)
   local intel = 0
   if rnd(1, 100) <= chance then intel = commander and 5 or clamp(num(u.rank, 1), 1, 4) end
   local b = { x = s.x, y = s.y, body = true, commander = commander, intel = intel, unit = u.id,
+    weaponTag = type(s.weapon)=='table' and s.weapon.tag or nil,
     def = { name = 'dead ' .. u.name } }
   squad.SPOT.register(b, { kind = 'body', stat = 'positions', noStats = false, searchable = true, intel = intel,
     radius = 70, clickR = 24, onSearch = bodySearched, startSound = 'reconTrackingAction' })

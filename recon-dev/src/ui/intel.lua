@@ -238,6 +238,17 @@ function I.portrait(u,n)
   return image('reconVC'..u.art..'Stand')
 end
 
+-- Older files have search counts only. Give them a representative
+-- weapon from the unit's pool until a new search records the actual one.
+local issue={lfvc='vcMosin',rfvc='vcSks',mfvc='ak47',nva='vcRpd',
+  commander='vcMat49',counter='vcMat49s',sniper='vcSvd'}
+function I.portraitWeapon(p,u)
+  local tag=p.reconIntelWeapons and p.reconIntelWeapons[u.id]
+  local gun=tag and rawget(_G,'top_'..tag)
+  if type(gun)=='userdata' then return gun end
+  return rawget(_G,'top_'..issue[u.id])
+end
+
 local function polaroid(g, p, i, hot)
   local u = squad.VC.units[i]
   local sl = I.SLOTS[i]
@@ -254,9 +265,14 @@ local function polaroid(g, p, i, hot)
     local img=I.portrait(u,n)
     if img then
       local w,h=img:getDimensions()
-      local scale=math.min(110/w,80/h)
+      local scale=math.min(100/w,74/h)
       g.setColor(1,1,1,1)
-      g.draw(img,0,-8,0,scale,scale,w/2,h/2)
+      local gun=I.portraitWeapon(p,u)
+      if gun then
+        -- Same idle grip and 2:1 weapon/body scale as the Steam renderer.
+        g.draw(gun,-6,-12,-1.1,scale*2,scale*2,gun:getWidth()/2+2,gun:getHeight()/2)
+      end
+      g.draw(img,-6,-12,0,scale,scale,w/2,h/2)
     end
   else
     intelLabel(g, '?', -58, -32, 116, 44, { 210, 200, 170 }, 'center')
@@ -545,7 +561,11 @@ function I.draw(g,p)
   intelDesk(g)
   intelFile(g,hot,index)
   intelLabel(g,'INTELLIGENCE',147,178,303,30,ink)
-  stamp(g,'CLASSIFIED',668,184,148,22,-.074)
+  if I.tab==2 then
+    stamp(g,'CLASSIFIED',704,178,116,17,-.055)
+  else
+    stamp(g,'CLASSIFIED',668,184,148,22,-.074)
+  end
   intelLabel(g,'MACV   /   S-2   /   VIETNAM',148,216,305,15,faint)
   rect(g,faint,147,241,303,2)
   if I.tab==1 then
@@ -593,7 +613,7 @@ function I.draw(g,p)
     I.drawHVT(g,p)
   elseif I.tab==2 then
     for i=1,#squad.VC.units do polaroid(g,p,i,hot=='enemy' and index==i) end
-    intelLabel(g,'S-2 / ORDER OF BATTLE',514,189,240,15,red)
+    intelLabel(g,'S-2 / ORDER OF BATTLE',510,182,182,15,red)
     intelLabel(g,'Search enemy dead to build the file. Click a photo to read it.',514,500,335,14,ink,'left',true)
   else
     intelLabel(g,tabs[I.tab][1],147,258,300,26,ink)
