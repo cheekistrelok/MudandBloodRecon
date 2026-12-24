@@ -55,14 +55,67 @@ do
   drawn={} V.drawPinned(p)
   assert(drawn[1][1]==V.flat.reconNVA4 and drawn[#drawn][1]==V.flat.reconNVA4)
   -- the carry stands in for the carrier and gives him back
-  local time=0
-  love.timer={getTime=function() return time end}
   for _,f in ipairs({'idle','aim','moving','moving2'}) do _G['reconCarry_'..f]=img(f,128,128) end
   local c={tag='allied',state='idle',dead=0,onFire=0,x=0,y=0,targetx=0,targety=0,reconCarry={},rotation=1}
   p={deployedTroops={c,{tag='allied',state='idle',x=5,y=5}}}
-  local function look() local h=MED.hideCarriers(p) local i=_G[c.tag..'_'..c.state] drawn={} MED.drawWorld(p) assert(#drawn>=1 and drawn[#drawn][1]==i) MED.showCarriers(h)
+  local function look() local h=MED.hideCarriers(p) local i=_G[c.tag..'_'..c.state] drawn={} MED.drawWorld(p) assert(#drawn==0) MED.showCarriers(h)
     assert(c.tag=='allied' and not c.reconCarryDrawn and #h==1) return i.name end
-  assert(look()=='idle') c.targetx=100 assert(look()=='moving') time=.23 assert(look()=='moving2')
+  c.faction,c.playerControlled,c.reconSkills,c.health='allied',1,{},100
+  c.radio,c.spec=1,'comms'
+  c.targetx=100
+  for _=1,60 do MED.update(p,1/60) end
+  assert(look()=='idle' and c.radio==1 and c.spec=='comms')
+  for _,rate in ipairs({30,60,144}) do
+    c.x,c.reconGait=0,nil
+    MED.update(p,0)
+    for step,pose in ipairs({'moving','idle','moving2','idle'}) do
+      local start=c.x
+      for tick=1,rate/6 do
+        c.x=start+48*tick/rate
+        MED.update(p,1/rate)
+        if tick==math.ceil(rate/12) then assert(look()==pose,pose) end
+      end
+    end
+  end
+  c.x=36 MED.update(p,.03)
+  assert(look()=='moving')
+  local oldPause=pause
+  pause=1 MED.update(p,.5) assert(look()=='moving') pause=oldPause
+  c.rotation=2
+  for i=1,10 do MED.update(p,.02) end
+  assert(look()=='idle')
+  local oldBody=allied_dead
+  allied_dead=squad.GREEN.allied_dead
+  local casualty={tag='reconP',state='pinned',dead=0,pinned=1,health=10,x=5,y=5,
+    faction='allied',playerControlled=1,reconSkills={},rotation=1,radio=1,spec='comms'}
+  p.deployedTroops[2]=casualty
+  local swap=MED.hideCarriers(p)
+  assert(#swap==2 and casualty.dead==0 and casualty.health==10 and casualty.radio==0)
+  assert(_G[casualty.tag..'_'..casualty.state]==allied_dead)
+  MED.showCarriers(swap)
+  assert(casualty.tag=='reconP' and casualty.state=='pinned' and casualty.radio==1 and casualty.spec=='comms')
+  casualty.health=15
+  swap=MED.hideCarriers(p)
+  assert(#swap==1 and casualty.state=='pinned')
+  MED.showCarriers(swap)
+  casualty.health,casualty.reconCarriedBy=10,c
+  swap=MED.hideCarriers(p)
+  assert(#swap==1)
+  MED.showCarriers(swap)
+  -- Physical pickup and drop: one sprite, no individual body at the pickup spot.
+  c.reconCarry,c.reconGait,c.speed=nil,nil,60
+  casualty.reconCarriedBy=nil
+  assert(MED.pickUp(p,c,casualty))
+  assert(casualty.x==-9000 and c.speed==60*MED.SLOW and look()=='idle')
+  assert(MED.release(p,c,true)==casualty and not c.reconGait and c.speed==60)
+  assert(not casualty.reconCarriedBy and casualty.state=='pinned' and casualty.health==10)
+  swap=MED.hideCarriers(p)
+  assert(#swap==1 and casualty.state=='dead' and casualty.dead==0)
+  MED.showCarriers(swap)
+  assert(casualty.state=='pinned')
+  casualty.health=50
+  c.reconCarry={}
+  allied_dead=oldBody
   c.state='fire' assert(look()=='aim')
   c.tag,c.reconPistolMode,c.reconPistolTag='reconP',true,'x' _G.reconPTop_x=img('pistol')
   local h=MED.hideCarriers(p) drawn={} MED.drawWorld(p) assert(#drawn==2 and drawn[1][1].name=='pistol') MED.showCarriers(h) assert(c.tag=='reconP')

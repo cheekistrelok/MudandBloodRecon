@@ -16692,6 +16692,7 @@ end
 -- put a man (dead or downed) on the ground at (x, y)
 function MED.placeBody(p, s, x, y)
   s.x, s.y, s.targetx, s.targety = x, y, x, y
+  s.reconDownAngle = s.rotation
   if MED.dead(s) then
     s.state = 'dead'
     if type(p) == 'table' and type(p.deco) == 'table' then
@@ -16708,6 +16709,7 @@ function MED.pickUp(p, a, b)
   if a.reconCarry or b.reconCarriedBy then return false end
   if MED.dead(b) then MED.removeCorpse(p, b) end
   a.reconCarry, b.reconCarriedBy = b, a
+  a.reconGait = {x=a.x,y=a.y,angle=a.rotation,distance=0}
   b.reconStepX, b.reconStepY = nil, nil
   a.reconSpeed0 = num(a.speed, 1)
   a.speed = a.reconSpeed0 * MED.SLOW
@@ -16723,7 +16725,7 @@ end
 function MED.release(p, a, onGround)
   local b = a.reconCarry
   if not b then return nil end
-  a.reconCarry, b.reconCarriedBy = nil, nil
+  a.reconCarry, b.reconCarriedBy, a.reconGait = nil, nil, nil
   if a.reconSpeed0 then a.speed, a.reconSpeed0 = a.reconSpeed0, nil end
   if onGround then
     local ang = love.math.random() * math.pi * 2
@@ -16877,6 +16879,7 @@ function MED.update(p, dt)
         if MED.dead(s) or MED.downed(s) or num(s.pinned, 0) ~= 0 or s.state == 'pinned' or s.state == 'pinCover' then
           MED.release(p, s, true)
         else
+          MED.advanceCarry(s,dt)
           b.x, b.y, b.targetx, b.targety = -9000, -9000, -9000, -9000
         end
       end
@@ -16891,6 +16894,7 @@ function MED.update(p, dt)
         if s.reconCarry then MED.release(p, s, true) end
         if MED.armed and MED.armed.user == s then MED.armed = nil end
         -- he lies where he is
+        if not s.reconCarriedBy and not s.reconDownAngle then s.reconDownAngle=s.rotation end
         if not s.reconCarriedBy then
           s.pinned, s.aim = 1, 0
           if s.state ~= 'pinned' and s.state ~= 'dead' then s.state = 'pinned' end
@@ -16924,7 +16928,7 @@ function MED.update(p, dt)
           end
         end
       elseif s.reconDowned and not MED.dead(s) then
-        s.reconDowned, s.reconStab = nil, nil
+        s.reconDowned, s.reconStab, s.reconDownAngle = nil, nil, nil
         s.pinned = 0
       end
     end
@@ -16937,14 +16941,40 @@ end
 -- walking steps, _moving and _moving2), which stands in for the carrier's own
 -- body while the world is drawn. The game draws it like any soldier: shadow,
 -- then his weapon, then him.
-MED.CARRY_SCALE, MED.STEP = 0.5, 0.22
-function MED.carryFrame(s)
+MED.CARRY_SCALE = 0.5
+local stride = {'moving','idle','moving2','idle'}
+local function aiming(s)
   local st = tostring(s.state or '')
-  if st:match('[Aa]im$') or st:match('[Ff]ire$') then return 'aim' end
-  if type(s.targetx) == 'number' and ((s.targetx - s.x) ^ 2 + (s.targety - s.y) ^ 2) > 16 then
-    if rawget(_G, 'pause') == 1 then return 'moving' end
-    return math.floor(love.timer.getTime() / MED.STEP) % 2 == 0 and 'moving' or 'moving2'
+  return st:match('[Aa]im$') or st:match('[Ff]ire$')
+end
+
+-- The carrier and casualty share a single pose. Advance it by ground
+-- covered, never by wall time or by the distance to an unfulfilled order.
+function MED.advanceCarry(s,dt)
+  local gait=s.reconGait
+  if not gait then
+    s.reconGait={x=s.x,y=s.y,angle=s.rotation,distance=0}
+    return
   end
+  local dx,dy=s.x-gait.x,s.y-gait.y
+  local step=math.sqrt(dx*dx+dy*dy)
+  if step>32 then
+    gait.x,gait.y,gait.distance,gait.moving=s.x,s.y,0,false
+  elseif step>=.25 then
+    gait.x,gait.y=s.x,s.y
+    gait.distance=(gait.distance+step)%32
+    gait.moving,gait.rest=true,0
+  else
+    gait.rest=(gait.rest or 0)+dt
+    if gait.rest>=.08 then gait.distance,gait.moving=0,false end
+  end
+  if gait.moving or aiming(s) then gait.angle=s.rotation end
+end
+
+function MED.carryFrame(s)
+  if aiming(s) then return 'aim' end
+  local gait=s.reconGait
+  if gait and gait.moving then return stride[1+math.floor(gait.distance/8)] end
   return 'idle'
 end
 -- before the world is drawn; the result goes to showCarriers after it
@@ -16952,12 +16982,21 @@ function MED.hideCarriers(p)
   local held = {}
   for _, s in ipairs(p and p.deployedTroops or {}) do
     local st = s.state
-    if s.reconCarry and type(s.x) == 'number' and type(st) == 'string' and num(s.dead, 0) == 0
+    -- Borrow only the face-up art during rendering. Keep the patient alive,
+    -- selectable for medical care, and separate from ordinary suppression.
+    if isRanger(s) and MED.downed(s) and not s.reconAboard and not s.reconCarriedBy
+      and num(s.onFire,0)==0 and type(allied_dead)=='userdata' then
+      held[#held+1]={s,s.tag,st,s.rotation,s.radio,s.spec}
+      s.tag,s.state,s.rotation='allied','dead',s.reconDownAngle or s.rotation
+      s.radio,s.spec=0,''
+    elseif s.reconCarry and type(s.x) == 'number' and type(st) == 'string' and num(s.dead, 0) == 0
       and num(s.onFire, 0) == 0 then
       local f = MED.carryFrame(s)
       local img = rawget(_G, 'reconCarry_' .. f)
       if type(img) == 'userdata' then
-        held[#held + 1] = { s, s.tag }
+        held[#held + 1] = {s,s.tag,st,s.rotation,s.radio,s.spec}
+        if s.reconGait then s.rotation=s.reconGait.angle or s.rotation end
+        s.radio,s.spec=0,''
         s.reconCarryDrawn = f
         s.tag = 'reconC' .. f
         rawset(_G, s.tag .. '_' .. st, img)
@@ -16967,15 +17006,19 @@ function MED.hideCarriers(p)
   return held
 end
 function MED.showCarriers(held)
-  for _, h in ipairs(held) do h[1].tag, h[1].reconCarryDrawn = h[2], nil end
+  for _,h in ipairs(held) do
+    local s=h[1]
+    s.tag,s.state,s.rotation,s.radio,s.spec=h[2],h[3],h[4],h[5],h[6]
+    s.reconCarryDrawn=nil
+  end
 end
--- once more over him: the packs the game hangs on his back go under the wounded man
+-- The native pass already draws the pair. Only pistol aiming needs a weapon overlay.
 function MED.drawWorld(p)
   local g = love.graphics
   local hidden = rawget(_G, 'hasBuffByTag')
   for _, s in ipairs(p.deployedTroops or {}) do
     local i = s.reconCarryDrawn and rawget(_G, 'reconCarry_' .. s.reconCarryDrawn)
-    if type(i) == 'userdata' then
+    if type(i) == 'userdata' and s.reconPistolMode and s.reconCarryDrawn=='aim' then
       local a, rot = 1, num(s.rotation, 0)
       if type(hidden) == 'function' then
         local ok, h = pcall(function() return hidden('stealth', s) or hidden('camo', s) end)
@@ -19310,6 +19353,11 @@ function install()
         pcall(squad.OPS.draw)
         pcall(squad.VILLAGE.draw)
         pcall(squad.MED.drawWorld, p)
+        -- Restore the real unit fields before the HUD reads them.
+        if squad.MED.renderSwap then
+          squad.MED.showCarriers(squad.MED.renderSwap)
+          squad.MED.renderSwap=nil
+        end
         if session.charges or session.planting or session.heRounds then squad.Orders.drawWorld() end
         pcall(JUNGLE.drawDebris)
         local okd, errd = pcall(JUNGLE.draw, p, HELI.aboard() and HELI.carried or nil)
@@ -19619,6 +19667,7 @@ function install()
     pcall(squad.AMMO.preDraw, currentPlayer())
     local okPin, pinSwap = pcall(squad.VC.hidePinnedGuns, currentPlayer())
     local okCarry, carriers = pcall(squad.MED.hideCarriers, currentPlayer())
+    if okCarry then squad.MED.renderSwap=carriers end
     local ml, gl = missionLine, germanLine
     missionLine, germanLine = blank(), blank()
     hudShifted = false
@@ -19645,7 +19694,10 @@ function install()
     if okPin and type(pinSwap) == 'table' then
       for _, sw in ipairs(pinSwap) do sw[1].tag = sw[2] end
     end
-    if okCarry then squad.MED.showCarriers(carriers) end
+    if squad.MED.renderSwap then
+      squad.MED.showCarriers(squad.MED.renderSwap)
+      squad.MED.renderSwap=nil
+    end
     gfx.translate = translate
     if zoomed then selecting = sel end
     missionLine, germanLine = ml, gl

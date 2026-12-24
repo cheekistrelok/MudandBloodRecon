@@ -104,6 +104,11 @@ function install()
         pcall(squad.OPS.draw)
         pcall(squad.VILLAGE.draw)
         pcall(squad.MED.drawWorld, p)
+        -- Restore the real unit fields before the HUD reads them.
+        if squad.MED.renderSwap then
+          squad.MED.showCarriers(squad.MED.renderSwap)
+          squad.MED.renderSwap=nil
+        end
         if session.charges or session.planting or session.heRounds then squad.Orders.drawWorld() end
         pcall(JUNGLE.drawDebris)
         local okd, errd = pcall(JUNGLE.draw, p, HELI.aboard() and HELI.carried or nil)
@@ -413,6 +418,7 @@ function install()
     pcall(squad.AMMO.preDraw, currentPlayer())
     local okPin, pinSwap = pcall(squad.VC.hidePinnedGuns, currentPlayer())
     local okCarry, carriers = pcall(squad.MED.hideCarriers, currentPlayer())
+    if okCarry then squad.MED.renderSwap=carriers end
     local ml, gl = missionLine, germanLine
     missionLine, germanLine = blank(), blank()
     hudShifted = false
@@ -439,7 +445,10 @@ function install()
     if okPin and type(pinSwap) == 'table' then
       for _, sw in ipairs(pinSwap) do sw[1].tag = sw[2] end
     end
-    if okCarry then squad.MED.showCarriers(carriers) end
+    if squad.MED.renderSwap then
+      squad.MED.showCarriers(squad.MED.renderSwap)
+      squad.MED.renderSwap=nil
+    end
     gfx.translate = translate
     if zoomed then selecting = sel end
     missionLine, germanLine = ml, gl
