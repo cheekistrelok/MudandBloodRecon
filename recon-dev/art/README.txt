@@ -4,3 +4,4 @@ paint.py, bake.py and pack.py.
   UNIT=rf python3 bake.py     (no UNIT, rf, mf, nva, cl, sc, ra)   every body frame of a set
   UNIT=ra python3 one.py      the Ranger's kit and the fireman's carry
   python3 pack.py             sheets into Recon/assets/sprites, frame boxes into src/field/uniforms.lua
+  python3 svd.py              the SVD's top sprite and its comparison sheet
