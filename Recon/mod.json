@@ -2,7 +2,7 @@
   "schema_version": 1,
   "id": "recon",
   "name": "Recon",
-  "version": "0.69.3",
+  "version": "0.70.0",
   "authors": [
     "cheeki"
   ],

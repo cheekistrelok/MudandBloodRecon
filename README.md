@@ -12,7 +12,7 @@ Lead a four-ranger patrol in Vietnam. Pick an operation from the commander's tab
 
 **Saves are shared across vanilla profiles.** Recon stores its campaign in `reconSave.lua` in the game save directory. The first save of a session backs up the existing file to `reconSave_backup.lua`. Keep a separate copy before updating or resetting a campaign.
 
-## End of tour (development build)
+## End of tour
 
 A tour lasts 365 days. Hover over the calendar to see your chance of another tour. Each point of Merit gives you one percentage point, up to 100%. The final patrol counts. Recon saves the decision when the calendar reaches zero, including when you load an older career that already has zero days left.
 
@@ -84,9 +84,9 @@ Open the deck below the mission map to play cards, check permanent unlocks or re
 | Radio Priority | +15 to +55 percentage points, capped at 100% success | Next mission |
 | Mission Payoff | Multiply final XP by 1.5 to 3.5 after other bonuses | Next mission |
 
-### Additional cards on the main branch
+### Additional cards
 
-These eight cards are in the development build. The v0.68.0 download predates them.
+These eight cards are available in the current release.
 
 | Card | Bronze | Silver | Gold | Ruby | Skull | Effect |
 | --- | ---: | ---: | ---: | ---: | ---: | --- |

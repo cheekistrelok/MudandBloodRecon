@@ -20410,7 +20410,7 @@ love.run = function(...)
     end
   end
 
-  log('v0.69.3 installed: commander\'s table main menu (table art ' .. (deskReady() and 'loaded' or 'MISSING, using the fallback button') .. ').')
+  log('v0.70.0 installed: commander\'s table main menu (table art ' .. (deskReady() and 'loaded' or 'MISSING, using the fallback button') .. ').')
   return loop
 end
 end
