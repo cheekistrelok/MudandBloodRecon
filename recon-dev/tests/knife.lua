@@ -1,5 +1,6 @@
 -- Exercise the packaged mod through the dispatched right mouse button.
-love={run=function()return function()end end,math={random=math.random},graphics={},
+love={run=function()return function()end end,math={random=math.random},graphics={newFont=function() -- clicks measure the radio's text
+    return {setFilter=function() end,getWidth=function(_,t) return #tostring(t)*8 end,getHeight=function() return 12 end} end},
   audio={stop=function()end},timer={getTime=os.clock},mouse={getPosition=function()return 640,360 end}}
 local f=assert(io.open('../Recon/recon.lua','rb'))
 local src=f:read('*a') f:close()
