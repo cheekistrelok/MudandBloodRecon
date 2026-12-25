@@ -30,3 +30,47 @@ do
   font,outlinedText,squad.drawItem=oldFont,oldText,oldDraw
   print('Kit bar tests passed')
 end
+do
+  -- A second frame must redraw every label even with no canvas support.
+  local oldInk,oldFont,oldText,oldMouse=inkFont,font,outlinedText,love.mouse
+  local oldOpen,oldChannel,oldSp=RADIO.open,RADIO.channel,RADIO.sp
+  local function noop() end
+  local f={getHeight=function() return 16 end,getWidth=function(_,t) return #t*7 end}
+  inkFont=function() return f end
+  font,outlinedText=noop,noop
+  love.mouse={getPosition=function() return 0,0 end}
+  local labels
+  local g={push=noop,pop=noop,setColor=noop,setFont=noop,rectangle=noop,
+    print=function(t,x,y) labels[#labels+1]={t,x,y} end}
+  local battery,mode=RADIO.battery,RADIO.mode
+  RADIO.battery,RADIO.mode=100,2
+  RADIO.open=true
+  local function check()
+    local opts=RADIO.opts(RADIO.channels[RADIO.channel])
+    for frame=1,2 do
+      labels={}
+      RADIO.draw(g,{})
+      assert(#labels==#opts+1 and #labels[1][1]>0)
+      for i,o in ipairs(opts) do
+        local line=labels[i+1]
+        assert(line[1]=='- '..string.upper(o.text))
+        assert(RADIO.hitAt(line[2]+1,line[3]+1)=='opt:'..i)
+      end
+    end
+  end
+  for i,ch in ipairs(RADIO.channels) do
+    RADIO.channel=i
+    RADIO.sp={}
+    check()
+    if ch.spectre then
+      RADIO.sp={stage='letter'}
+      check()
+      RADIO.sp={stage='number',letter='A'}
+      check()
+    end
+  end
+  RADIO.battery,RADIO.mode=battery,mode
+  RADIO.open,RADIO.channel,RADIO.sp=oldOpen,oldChannel,oldSp
+  inkFont,font,outlinedText,love.mouse=oldInk,oldFont,oldText,oldMouse
+  print('Radio label and hit area tests passed')
+end

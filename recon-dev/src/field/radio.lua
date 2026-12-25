@@ -60,45 +60,19 @@ function RADIO.reset()
 end
 
 -- ---- channel lists made from text (Spectre) -------------------------------
--- black capitals in the game's impact font, drawn small and scaled up like
--- the flash art
-RADIO.textCache = {}
-function RADIO.textArt(text)
-  local c = RADIO.textCache[text]
-  if c ~= nil then return c or nil end
-  local ok, canvas = pcall(function()
-    local f = inkFont(14)
-    local w, h = f:getWidth(text) + 4, f:getHeight() + 2
-    local cv = love.graphics.newCanvas(w, h)
-    cv:setFilter('nearest', 'nearest')
-    local g = love.graphics
-    g.push('all')
-    g.setCanvas(cv)
-    g.clear(0, 0, 0, 0)
-    g.origin()
-    g.setFont(f)
-    g.setColor(0.05, 0.05, 0.05, 1)
-    g.print(text, 2, 1)
-    g.pop()
-    return cv
-  end)
-  RADIO.textCache[text] = ok and canvas or false
-  return ok and canvas or nil
-end
-
--- every channel's list is drawn in this text style (the flash list art is no
--- longer used)
-function RADIO.headImage(ch)
+-- Draw from the font every frame. Offscreen canvases can lose their contents
+-- on display changes, leaving invisible but clickable radio options.
+local function heading(ch)
   if ch.spectre then
     local sp = RADIO.sp or {}
-    return RADIO.textArt(sp.stage == 'letter' and 'SPECTRE - GRID LETTER' or (sp.stage == 'number' and
-      ('SPECTRE - GRID ' .. tostring(sp.letter) .. '?') or 'SPECTRE'))
+    if sp.stage == 'letter' then return 'SPECTRE - GRID LETTER' end
+    if sp.stage == 'number' then return 'SPECTRE - GRID ' .. tostring(sp.letter) .. '?' end
   end
-  return RADIO.textArt(string.upper(ch.name))
+  return string.upper(ch.name)
 end
 
-function RADIO.rowImage(o)
-  return RADIO.textArt('- ' .. string.upper(o.text or ''))
+local function rowText(o)
+  return '- ' .. string.upper(o.text or '')
 end
 
 -- the Spectre list: designate (a letter, then a number: two calls), request
@@ -586,7 +560,7 @@ function RADIO.hitAt(mx, my)
   end
   local ch = RADIO.channels[RADIO.channel]
   for i, o in ipairs(RADIO.opts(ch)) do
-    local r = RADIO.rowRect(i)
+    local r = RADIO.rowRect(i, o)
     if r and inRect(mx, my, r[1], r[2], r[3], r[4]) then return 'opt:' .. i end
   end
   local px, py = RADIO.rp(0, 0)
@@ -594,20 +568,13 @@ function RADIO.hitAt(mx, my)
   return nil
 end
 
-function RADIO.rowRect(i)
-  local ch = RADIO.channels[RADIO.channel]
-  local opts = RADIO.opts(ch)
-  if not opts[i] then return nil end
-  local head = RADIO.headImage(ch)
-  local y = RADIO.Y + 96 * RADIO.S + 10 + (type(head) == 'userdata' and head:getHeight() * RADIO.S or 30) + 6
-  for k = 1, i - 1 do
-    local im = RADIO.rowImage(opts[k])
-    y = y + (type(im) == 'userdata' and im:getHeight() * RADIO.S or 30) + 6
-  end
-  local im = RADIO.rowImage(opts[i])
-  local w = type(im) == 'userdata' and im:getWidth() * RADIO.S or 300
-  local h = type(im) == 'userdata' and im:getHeight() * RADIO.S or 30
-  return { RADIO.X, y, w, h }
+function RADIO.rowRect(i, opt)
+  opt = opt or RADIO.opts(RADIO.channels[RADIO.channel])[i]
+  if not opt then return nil end
+  local f, S = inkFont(14), RADIO.S
+  local h = (f:getHeight() + 2) * S
+  local y = RADIO.Y + 96 * S + 10 + i * (h + 6)
+  return { RADIO.X, y, (f:getWidth(rowText(opt)) + 4) * S, h }
 end
 
 function RADIO.click(p, what)
@@ -686,24 +653,22 @@ function RADIO.draw(g, p)
   -- the channel's list
   local ch = RADIO.channels[RADIO.channel]
   local hy = RADIO.Y + 96 * S + 10
-  local head = RADIO.headImage(ch)
-  if head then
-    g.setColor(1, 1, 1, 1)
-    g.draw(head, RADIO.X, hy, 0, S, S)
-  end
+  g.setFont(inkFont(14))
+  g.setColor(0.05, 0.05, 0.05, 1)
+  g.print(heading(ch), RADIO.X + 2*S, hy + S, 0, S, S)
   local hit = RADIO.hitAt(mx, my)
+  local last
   for i, o in ipairs(RADIO.opts(ch)) do
-    local r = RADIO.rowRect(i)
-    local im = RADIO.rowImage(o)
+    local r = RADIO.rowRect(i, o)
+    last = r
     if hit == 'opt:' .. i and not RADIO.busy then
       g.setColor(0.98, 0.88, 0.57, 0.35)
       g.rectangle('fill', r[1] - 4, r[2] - 2, r[3] + 8, r[4] + 4)
     end
-    g.setColor(1, 1, 1, (RADIO.mode == 1 or RADIO.busy) and 0.55 or 1)
-    if im then g.draw(im, r[1], r[2], 0, S, S) end
+    g.setColor(0.05, 0.05, 0.05, (RADIO.mode == 1 or RADIO.busy) and 0.55 or 1)
+    g.print(rowText(o), r[1] + 2*S, r[2] + S, 0, S, S)
   end
   -- status under the list
-  local last = RADIO.rowRect(#RADIO.opts(ch))
   local status
   if RADIO.busy then status = 'Calling ' .. ch.name .. '...'
   elseif RADIO.mode == 1 then status = 'Radio off (right switch)'
