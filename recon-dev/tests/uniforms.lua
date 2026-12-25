@@ -20,8 +20,8 @@ do
   local fire={}
   for _,st in ipairs(states) do _G['axis_'..st]=img('axis_'..st) end
   local tags=0
-  for _,u in ipairs(V.units) do for n=1,u.looks do tags=tags+1 _G['reconMen_'..u.men..n]=img(u.men..n,640,({lf=384,rf=400})[u.men] or 398) end end
-  assert(tags==26)
+  for _,u in ipairs(V.units) do for n=1,u.looks do tags=tags+1 _G['reconMen_'..u.men..n]=img(u.men..n,640,({lf=384,rf=400,mf=400})[u.men] or 398) end end
+  assert(tags==21)
   assert(V.installFrames(states))
   for _,u in ipairs(V.units) do for n=1,u.looks do
     local tag=V.lookTag(u,n)
@@ -33,8 +33,8 @@ do
     assert(QM_ReconIsBody(tag..'_dead'))
   end end
   assert(QM_ReconIsBody('reconP_dead') and not QM_ReconIsBody('axis_dead') and not QM_ReconIsBody('reconNVA7_dead'))
-  -- Local and Regional Force have one look each, in their own boxes, for every man and in the intel photo
-  for id,men in pairs({lfvc='LF',rfvc='RF'}) do
+  -- Local, Regional and Main Force have one look each, in their own boxes, for every man and in the intel photo
+  for id,men in pairs({lfvc='LF',rfvc='RF',mfvc='MF'}) do
     local u=V.byId[id]
     for i=1,8 do assert(V.dealLook(u)==1) end
     assert(V.byTag[u.tag]==u and not V.byTag[u.tag..'2'])
