@@ -1,14 +1,14 @@
-# The user's own Local Force sheet, on the Modular Soldiers crew rig.
+# The user's own sheets on the Modular Soldiers rig: WHO=lf (crew template) or WHO=rf (axis template).
 import json,re,math,copy,os,numpy as np
 from PIL import Image,ImageDraw,ImageFont
 import compose as C,bake
 from compose import SH,HG
-SRC='local_force_parts.png'; S='/home/claude/mudandbloodrecon/Recon/assets/sprites/'
-sheet=Image.open(SRC).convert('RGBA'); lay=open('/tmp/ms/art/modular-soldiers-for-artists/templates/crew/parts.lua').read()
+WHO=os.environ.get('WHO','lf'); SRC,TEMPLATE=dict(lf=('local_force_parts.png','crew'),rf=('regional_force_parts.png','axis'))[WHO]; S='/home/claude/mudandbloodrecon/Recon/assets/sprites/'
+sheet=Image.open(SRC).convert('RGBA'); lay=open('/tmp/ms/art/modular-soldiers-for-artists/templates/'+TEMPLATE+'/parts.lua').read()
 for n,b in re.findall(r'(\w+) = \{ ([\d., ]+)',lay):
     b=[float(x) for x in b.split(',') if x.strip()]; C.BOX[n]=b; x,y,w,h=map(int,b[:4]); C.ART[n]=sheet.crop((x,y,x+w,y+h))
 KIND=dict(bake.KIND,grip='handStock',fistEnd='handEnd',clamp='handClamp',reloadReceiver='handReceiver',palmUp='handOpen',mitten='handFist')
-P=json.load(open('crewposes.json'))
+P=json.load(open(TEMPLATE+'poses.json'))
 def prop(q):
     if q['1']=='binoculars': return bake.prop('binoculars',{})
     from paint import P as Pt

@@ -20,8 +20,8 @@ do
   local fire={}
   for _,st in ipairs(states) do _G['axis_'..st]=img('axis_'..st) end
   local tags=0
-  for _,u in ipairs(V.units) do for n=1,u.looks do tags=tags+1 _G['reconMen_'..u.men..n]=img(u.men..n,640,u.men=='lf' and 384 or 398) end end
-  assert(tags==31)
+  for _,u in ipairs(V.units) do for n=1,u.looks do tags=tags+1 _G['reconMen_'..u.men..n]=img(u.men..n,640,({lf=384,rf=400})[u.men] or 398) end end
+  assert(tags==26)
   assert(V.installFrames(states))
   for _,u in ipairs(V.units) do for n=1,u.looks do
     local tag=V.lookTag(u,n)
@@ -33,11 +33,14 @@ do
     assert(QM_ReconIsBody(tag..'_dead'))
   end end
   assert(QM_ReconIsBody('reconP_dead') and not QM_ReconIsBody('axis_dead') and not QM_ReconIsBody('reconNVA7_dead'))
-  -- Local Force has the one look, in its own boxes, for every man and in the intel photo
-  for i=1,8 do assert(V.dealLook(V.byId.lfvc)==1) end
-  assert(V.byTag.reconLFVC==V.byId.lfvc and not V.byTag.reconLFVC2)
-  for st in pairs(MEN.VC) do assert(MEN.LF[st],st) end
-  for n=1,7 do assert(squad.INTEL.portrait(V.byId.lfvc,n)==reconLFVC_idle) end
+  -- Local and Regional Force have one look each, in their own boxes, for every man and in the intel photo
+  for id,men in pairs({lfvc='LF',rfvc='RF'}) do
+    local u=V.byId[id]
+    for i=1,8 do assert(V.dealLook(u)==1) end
+    assert(V.byTag[u.tag]==u and not V.byTag[u.tag..'2'])
+    for st in pairs(MEN.VC) do assert(MEN[men][st],st) end
+    for n=1,7 do assert(squad.INTEL.portrait(u,n)==_G[u.tag..'_idle']) end
+  end
   -- six men of one group: six looks
   V.deals={}
   local seen={}
