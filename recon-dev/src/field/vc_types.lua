@@ -6,11 +6,12 @@ V.units = {
   {id='rfvc', tag='reconRFVC', name='Regional Force VC', art=2, men='rf', looks=1, xp=15, combat=8, health=55, rank=2, support=30},
   {id='mfvc', tag='reconMFVC', name='Main Force VC', art=3, men='mf', looks=1, xp=20, combat=12, health=60, rank=3, support=10},
   {id='nva', tag='reconNVA', name='NVA Soldier', art=4, men='nva', looks=1, xp=25, combat=15, health=60, rank=4, support=50},
-  {id='commander', tag='reconCommander', name='VC Commander', art=5, men='co', looks=3, xp=50, combat=12, health=60, rank=5, support=1},
-  {id='counter', tag='reconCounter', name='Counter-LURP', art=7, men='cl', looks=6, xp=60, combat=35, health=100, rank=4, support=50},
-  {id='sniper', tag='reconSniper', name='VC Sniper', art=6, men='sn', looks=3, xp=30, combat=25, health=50, rank=3, support=0},
+  {id='commander', tag='reconCommander', name='VC Commander', art=5, men='co', looks=1, xp=50, combat=12, health=60, rank=5, support=1},
+  {id='counter', tag='reconCounter', name='Counter-LURP', art=7, men='cl', looks=1, xp=60, combat=35, health=100, rank=4, support=50},
+  {id='sniper', tag='reconSniper', name='VC Sniper', art=6, men='sn', looks=1, xp=30, combat=25, health=50, rank=3, support=0},
 }
 V.byTag, V.byId = {}, {}
+-- Each unit has one look now; more can be added (looks=, and a sheet for each).
 -- Every look of a unit has its own sprite tag, so the game finds his frames,
 -- his corpse, his burns and his gibs by itself. The first look keeps the
 -- unit's tag (reconCounter), the others add a number (reconCounter2 ... 6).
@@ -61,7 +62,7 @@ function V.installFrames(states)
   V.flat = {}
   for _,u in ipairs(V.units) do
     for n=1,u.looks do
-      local tag, men = V.lookTag(u,n), squad.MEN.cut('reconMen_'..u.men..n,squad.MEN.BOXES[u.men] or squad.MEN.VC)
+      local tag, men = V.lookTag(u,n), squad.MEN.cut('reconMen_'..u.men..n,squad.MEN.BOXES[u.men])
       if not men then return false end
       V.flat[tag] = men.flat
       for _,st in ipairs(states) do

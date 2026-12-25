@@ -20,8 +20,8 @@ do
   local fire={}
   for _,st in ipairs(states) do _G['axis_'..st]=img('axis_'..st) end
   local tags=0
-  for _,u in ipairs(V.units) do for n=1,u.looks do tags=tags+1 _G['reconMen_'..u.men..n]=img(u.men..n,640,({lf=384,rf=400,mf=400,nva=400})[u.men] or 398) end end
-  assert(tags==16)
+  for _,u in ipairs(V.units) do for n=1,u.looks do tags=tags+1 _G['reconMen_'..u.men..n]=img(u.men..n,640,({lf=384,rf=400,mf=400,nva=400,co=400,cl=400,sn=398})[u.men]) end end
+  assert(tags==7)
   assert(V.installFrames(states))
   for _,u in ipairs(V.units) do for n=1,u.looks do
     local tag=V.lookTag(u,n)
@@ -33,19 +33,20 @@ do
     assert(QM_ReconIsBody(tag..'_dead'))
   end end
   assert(QM_ReconIsBody('reconP_dead') and not QM_ReconIsBody('axis_dead') and not QM_ReconIsBody('reconNVA7_dead'))
-  -- Local, Regional and Main Force and the NVA have one look each, in their own boxes, for every man and in the intel photo
-  for id,men in pairs({lfvc='LF',rfvc='RF',mfvc='MF',nva='NVA'}) do
-    local u=V.byId[id]
+  -- every unit has one look, in its own boxes, for every man and in the intel photo
+  for _,u in ipairs(V.units) do
     for i=1,8 do assert(V.dealLook(u)==1) end
     assert(V.byTag[u.tag]==u and not V.byTag[u.tag..'2'])
-    for st in pairs(MEN.VC) do assert(MEN[men][st],st) end
+    local boxes=MEN.BOXES[u.men]
+    for st in pairs(MEN.LF) do assert(boxes[st],u.men..' '..st) end
     for n=1,7 do assert(squad.INTEL.portrait(u,n)==_G[u.tag..'_idle']) end
   end
-  -- six men of one group: six looks
-  V.deals={}
+  -- a unit with more looks deals them all before it repeats one
+  local many={id='many',tag='many',looks=6}
   local seen={}
-  for i=1,6 do local n=V.dealLook(V.byId.counter) assert(n>=1 and n<=6 and not seen[n]) seen[n]=true end
-  for i=1,50 do local n=V.dealLook(V.byId.sniper) assert(n>=1 and n<=3) end
+  for i=1,6 do local n=V.dealLook(many) assert(n>=1 and n<=6 and not seen[n]) seen[n]=true end
+  for i=1,50 do local n=V.dealLook(many) assert(n>=1 and n<=6) end
+  V.deals={}
   -- the squad
   _G.reconMen_ranger=img('ranger',640,454)
   local names={}
@@ -54,14 +55,14 @@ do
   MEN.rangers(names)
   assert(squad.GREEN.allied_idle and squad.GREEN.allied_dead and squad.GREEN.allied_reload10 and squad.GREEN.allied_fire==squad.GREEN.allied_aim)
   assert(not squad.GREEN.allied_deadBBQ and not squad.GREEN.allied_buringMan1 and not squad.GREEN.allied_crew)
-  -- a pinned VC of a later look
+  -- a pinned VC
   local gun={tag='ak47'}
-  local s={tag='reconCounter4',state='pinned',dead=0,x=10,y=20,rotation=0,flagged=10,weapon=gun}
+  local s={tag='reconCounter',state='pinned',dead=0,x=10,y=20,rotation=0,flagged=10,weapon=gun}
   local p={deployedTroops={s}}
   local sw=V.hidePinnedGuns(p)
   assert(#sw==1 and gun.tag=='ak47ReconPin') gun.tag=sw[1][2]
   drawn={} V.drawPinned(p)
-  assert(drawn[1][1]==V.flat.reconCounter4 and drawn[#drawn][1]==V.flat.reconCounter4)
+  assert(drawn[1][1]==V.flat.reconCounter and drawn[#drawn][1]==V.flat.reconCounter)
   -- the carry stands in for the carrier and gives him back
   for _,f in ipairs({'idle','aim','moving','moving2'}) do _G['reconCarry_'..f]=img(f,128,128) end
   local c={tag='allied',state='idle',dead=0,onFire=0,x=0,y=0,targetx=0,targety=0,reconCarry={},rotation=1}

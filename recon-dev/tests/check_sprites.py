@@ -44,7 +44,7 @@ for prefix,count in [('reconHuey_dust',30),('reconHuey_rotor',12),('reconRank',6
  for i in range(1,count+1):assert prefix+str(i) in keys,prefix+str(i)
 for key in 'sandBagWall sandbags generator chair1 chair2 barrel1 barrel2 crateAmmo stretcher tentage commandTable garbonzomc2 sandbags_dead sandBagWall_dead'.split():assert 'reconFB_'+key in keys
 for i in range(1,8):assert 'reconVC'+str(i)+'Stand' in keys
-for men,looks in [('lf',1),('rf',1),('mf',1),('nva',1),('cl',6),('co',3),('sn',3)]:
+for men,looks in [('lf',1),('rf',1),('mf',1),('nva',1),('cl',1),('co',1),('sn',1)]:
  for i in range(1,looks+1):assert 'reconMen_'+men+str(i) in keys
 for key in 'reconMen_ranger reconPistolShoot reconCarry_idle reconCarry_aim reconCarry_moving reconCarry_moving2'.split():assert key in keys
 print 'decoding',len(keys),len(sprites)
