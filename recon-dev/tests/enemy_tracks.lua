@@ -20,17 +20,17 @@ do
   message=nil
   S.update(p,1)
   assert(S.visible(o) and T.at(21,10)==o and not message)
-  assert(S.click(p,21,10) and not S.job)
+  assert(S.click(p,21,10) and not S.jobs[a])
   a.selected=true
-  assert(S.click(p,21,10) and S.job.a==a and S.job.duration==3.5)
+  assert(S.click(p,21,10) and S.jobs[a].a==a and S.jobs[a].duration==3.5)
   for i=1,50 do T.add(p,b) end
-  assert(#R.enemyTracks==50 and #S.order==50 and S.job.o==o and #R.tracks==1)
+  assert(#R.enemyTracks==50 and #S.order==50 and S.jobs[a].o==o and #R.tracks==1)
   local rolls={40,41,12}
   love.math.random=function() return table.remove(rolls,1) end
   S.update(p,3.51)
   assert(o.searched and o.unitKnown and not o.ageKnown and o.sizeKnown and o.count==2 and #rolls==0)
   local report=o.report
-  assert(S.click(p,21,10) and message==report and not S.job)
+  assert(S.click(p,21,10) and message==report and not S.jobs[a])
   assert(S.totals.tracks==0 and S.totals.searches==0 and S.totals.intelRecovered==0 and not a.reconFinds)
   T.add(p,b)
   assert(not S.entries[o] and #R.enemyTracks==50)

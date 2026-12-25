@@ -223,6 +223,22 @@ do
   assert(g.vc.mode=='guard' and g.targetx==g.vc.station.x)
   R.tracks={}
 end
+-- Both assaults approach from a distance, even with the site in a corner.
+for _,k in ipairs({'defend','village','phoenix'}) do
+  local q=init(k)
+  local site=q.site
+  if k=='phoenix' then site.x,site.y=400,400 end
+  S.reveal(site,a)
+  a.x,a.y=site.x,site.y
+  O.update(p,1)
+  local first=#q.men
+  O.update(p,42)
+  assert(first>=5 and #q.men>=first+5)
+  for _,t in ipairs(q.men) do
+    assert((t.x-site.x)^2+(t.y-site.y)^2>1450^2)
+    assert(t.vc.mode=='go' and t.vc.gx==site.x and t.vc.gy==site.y)
+  end
+end
 local lostTeam=init('peril')
 for _,t in ipairs(lostTeam.relief) do t.dead=1 end
 O.update(p,.5) assert(lostTeam.failed)

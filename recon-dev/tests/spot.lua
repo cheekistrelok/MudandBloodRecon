@@ -48,7 +48,7 @@ assert(S.totals.spots==2 and a.reconSpots==1)
 assert(S.search(objs[1],a))
 a.x=10
 S.update(p,4)
-assert(not S.job and not objs[1].searched)
+assert(not S.jobs[a] and not objs[1].searched)
 assert(S.search(objs[1],a))
 S.update(p,3.49)
 assert(not objs[1].searched)
@@ -76,4 +76,41 @@ assert(REPORT.pending.soldiers[1].stats.searches==1 and REPORT.pending.intel==5)
 assert(roster.reconStats.tracks==1 and roster.reconStats.spots==1)
 
 assert(not S.visible(objs[2]) and S.totals.spots==0)
+-- Two searches, independent movement cancellation and credit.
+a.reconExtracted=nil
+a.x,a.y=10,0
+local b={x=32,y=0,health=100,faction='allied',playerControlled=1,reconSkills={Spot=5}}
+p.deployedTroops={a,b}
+squad.VC.mouseWorld=function(_,x,y) return x,y end
+local function target(x)
+  local o=S.register({x=x,y=0},{searchable=true,clickR=4,intel=5,onSearch=function() R.topNote('Found '..x) end})
+  S.reveal(o,a)
+  return o
+end
+local one,two=target(10),target(18)
+assert(S.click(p,10,0) and S.jobs[a].o==one)
+assert(not S.search(one,b) and not S.search(two,a))
+assert(S.click(p,18,0) and S.jobs[b].o==two)
+a.x=20
+S.update(p,1)
+assert(not S.jobs[a] and S.jobs[b].elapsed==1)
+S.update(p,2.6)
+assert(two.searched and not one.searched and b.reconFinds.intelRecovered==5)
+local three=target(36)
+assert(S.search(one,a) and S.search(three,b))
+S.update(p,3.6)
+assert(not next(S.jobs) and not next(S.byObject) and S.totals.intelRecovered==15)
+assert(R.note.text:find('Found 10') and R.note.text:find('Found 36'))
+local four=target(45)
+assert(S.search(four,a))
+S.remove(four)
+assert(not S.jobs[a] and not S.byObject[four])
+-- Occupants can exchange fire, but a hut still blocks the far side.
+JUNGLE.active,JUNGLE.grid=true,{}
+local hut={x=500,y=100,r=55,r2=55^2,kind='hut'}
+JUNGLE.jinsert(JUNGLE.grid,JUNGLE.CELL,hut,55)
+assert(not JUNGLE.blocks(0,100,500,100) and not JUNGLE.blocks(500,100,0,100))
+assert(JUNGLE.blocks(0,100,750,100))
+hut.kind='wall'
+assert(JUNGLE.blocks(0,100,500,100))
 return 'Spot tests passed'

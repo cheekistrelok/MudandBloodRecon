@@ -113,10 +113,10 @@ function VIL.layout(o)
       end
     end
   end
-  -- huts block sight
+  -- Huts screen troops behind them. Occupants retain the separate cover bonus.
   for _, p in ipairs(parts) do
     if p.los then
-      p.blocker = { x = p.x, y = p.y, r = p.los, r2 = p.los * p.los, kind = 'wall' }
+      p.blocker = { x = p.x, y = p.y, r = p.los, r2 = p.los * p.los, kind = 'hut' }
       JUNGLE.jinsert(JUNGLE.grid, JUNGLE.CELL, p.blocker, p.los)
     end
   end

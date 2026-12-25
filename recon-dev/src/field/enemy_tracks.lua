@@ -39,7 +39,7 @@ end
 
 function Tracks.identify(o,a)
   if not o.spotted and not squad.SPOT.reveal(o,a) then return end
-  if squad.SPOT.job and squad.SPOT.job.o==o then squad.SPOT.job=nil end
+  squad.SPOT.cancel(o)
   o.searched,o.unitKnown,o.ageKnown,o.sizeKnown=true,true,true,true
   trackReport(o)
 end
@@ -58,7 +58,8 @@ function Tracks.add(p, s)
   local list = R.enemyTracks
   if #list >= Tracks.limit then
     local first = 1
-    if squad.SPOT.job and squad.SPOT.job.o == list[1] then first = 2 end
+    while list[first] and squad.SPOT.byObject[list[first]] do first = first + 1 end
+    if not list[first] then return end
     squad.SPOT.remove(table.remove(list, first))
   end
   local count = 1

@@ -65,17 +65,17 @@
  14371-14458  field/stealth.lua
  14459-14687  field/squad_noise.lua
  14688-15131  field/vc_ai.lua
- 15132-15342  field/spotting.lua
- 15343-15470  field/enemy_tracks.lua
- 15471-15557  field/defectors.lua
- 15558-16223  world/structures.lua
- 16224-16656  world/village.lua
- 16657-17143  field/medical.lua
- 17144-17296  field/photography.lua
- 17297-17589  field/orders.lua
- 17590-18101  field/hvt.lua
- 18102-18246  field/firebase.lua
- 18247-18818  field/objectives.lua
- 18819-19315  core/hitch.lua
- 19316-19825  core/install.lua
- 19826-20482  core/hooks.lua
+ 15132-15364  field/spotting.lua
+ 15365-15493  field/enemy_tracks.lua
+ 15494-15580  field/defectors.lua
+ 15581-16246  world/structures.lua
+ 16247-16679  world/village.lua
+ 16680-17166  field/medical.lua
+ 17167-17319  field/photography.lua
+ 17320-17612  field/orders.lua
+ 17613-18124  field/hvt.lua
+ 18125-18269  field/firebase.lua
+ 18270-18863  field/objectives.lua
+ 18864-19360  core/hitch.lua
+ 19361-19870  core/install.lua
+ 19871-20527  core/hooks.lua

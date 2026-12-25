@@ -330,17 +330,39 @@ function O.draw()
   end
   g.pop()
 end
+-- Leave room to deploy before contact. Rotate the approach around the site
+-- instead of letting the map edge clamp an entire squad onto the defenders.
+local bearings={'east','southeast','south','southwest','west','northwest','north','northeast'}
+local function approach(p,o,wave)
+  local allies=squad.VC.alive(p)
+  local best,score
+  for _,offset in ipairs({0,-1,1,-2,2,-3,3,4}) do
+    local b=(wave*4+offset)%8
+    local angle=b*math.pi/4
+    local x,y=o.x+1600*math.cos(angle),o.y+1600*math.sin(angle)
+    if x>=240 and x<=R.mapW-240 and y>=240 and y<=R.mapH-240 then
+      local pos={x=x,y=y,dir=bearings[b+1]}
+      local clearance=1200^2
+      for _,a in ipairs(allies) do clearance=math.min(clearance,dist(a,pos)) end
+      if JUNGLE.wet and JUNGLE.wet(x,y,130) then clearance=clearance-1200^2 end
+      if clearance==1200^2 then return pos end
+      if not best or clearance>score then best,score=pos,clearance end
+    end
+  end
+  return best
+end
+
 local function hold(p,q,near,dt)
   local o=q.site
   if not q.active and not near then return end
   q.active=true
   if near then q.held=q.held+dt end
   if q.waves<2 and q.held>=q.waves*42 then
-    local dir=q.waves==0 and 1 or -1
-    local wave=troopGroup(o.x+dir*710,o.y-280,5,o)
+    local from=approach(p,o,q.waves)
+    local wave=troopGroup(from.x,from.y,5,o)
     for _,t in ipairs(wave) do q.men[#q.men+1]=t end
     q.waves=q.waves+1
-    R.topNote(o.label..': inbound from '..(dir==1 and 'east' or 'west')..'.')
+    R.topNote(o.label..': inbound from '..from.dir..'.')
   end
   if q.informant then
     local v=q.informant

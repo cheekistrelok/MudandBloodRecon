@@ -2071,7 +2071,7 @@ function JUNGLE.blocks(x1, y1, x2, y2, noTrees, noRocks)
             local qx, qy = x1 + dx * t, y1 + dy * t
             if (qx - o.x) ^ 2 + (qy - o.y) ^ 2 < o.r2 then
               local aroundTarget = (x2 - o.x) ^ 2 + (y2 - o.y) ^ 2 < o.r2
-              if not (aroundTarget and len < 140) then return true end
+              if not (aroundTarget and (o.kind == 'hut' or len < 140)) then return true end
             end
           end
         end
@@ -15136,7 +15136,7 @@ local Spot = {}
 squad.SPOT = Spot
 
 function Spot.reset()
-  Spot.entries, Spot.order, Spot.job = {}, {}, nil
+  Spot.entries, Spot.order, Spot.jobs, Spot.byObject = {}, {}, {}, {}
   Spot.totals = { spots = 0, positions = 0, tracks = 0, searches = 0, intelRecovered = 0 }
 end
 Spot.reset()
@@ -15152,8 +15152,13 @@ function Spot.register(o, opts)
   return o
 end
 
+function Spot.cancel(o)
+  local j = Spot.byObject[o]
+  if j then Spot.jobs[j.a], Spot.byObject[o] = nil, nil end
+end
+
 function Spot.remove(o)
-  if Spot.job and Spot.job.o == o then Spot.job = nil end
+  Spot.cancel(o)
   Spot.entries[o] = nil
   for i, obj in ipairs(Spot.order) do
     if obj == o then table.remove(Spot.order, i) break end
@@ -15252,12 +15257,13 @@ local function spotScan(p, a, allies, night)
 end
 
 function Spot.search(o, a)
-  if Spot.job or not Spot.visible(o) or o.searched or not fieldObserver(a) then return false end
+  if Spot.jobs[a] or Spot.byObject[o] or not Spot.visible(o) or o.searched or not fieldObserver(a) then return false end
   local opts = Spot.entries[o].opts
   if opts.requireSelected and not a.selected then return false end
   if not opts.searchable or spotDist(a, o) > num(opts.radius, 80)^2 then return false end
   if opts.startSound then playSound(opts.startSound) end
-  Spot.job = { o = o, a = a, x = a.x, y = a.y, elapsed = 0, duration = (120 - 10 * spotLevel(a)) / 20 }
+  Spot.jobs[a] = { o = o, a = a, x = a.x, y = a.y, elapsed = 0, duration = (120 - 10 * spotLevel(a)) / 20 }
+  Spot.byObject[o] = Spot.jobs[a]
   return true
 end
 
@@ -15266,22 +15272,28 @@ function Spot.click(p, mx, my)
   local track = squad.EnemyTracks.at(x, y)
   if track then
     if track.searched then toast(track.report) return true end
-    if Spot.job then return true end
+    if Spot.byObject[track] then return true end
     local ranger
     for _, a in ipairs(squad.VC.alive(p)) do
-      if a.selected and fieldObserver(a) and (not ranger or spotDist(a, track) < spotDist(ranger, track)) then ranger = a end
+      if a.selected and not Spot.jobs[a] and fieldObserver(a) and (not ranger or spotDist(a, track) < spotDist(ranger, track)) then ranger = a end
     end
-    if not ranger then toast('Select a Ranger first.')
+    if not ranger then toast('Select a free Ranger first.')
     elseif not Spot.search(track, ranger) then toast('Move the selected Ranger closer to study this track.') end
     return true
   end
   for _, o in ipairs(Spot.order) do
     if Spot.visible(o) and not Spot.entries[o].opts.requireSelected and Spot.entries[o].opts.searchable and not o.searched
       and (o.x - x)^2 + (o.y - y)^2 <= num(Spot.entries[o].opts.clickR, 22)^2 then
-      local best
+      if Spot.byObject[o] then return true end
+      local best, nearby
+      local radius = num(Spot.entries[o].opts.radius, 80)
       for _, a in ipairs(squad.VC.alive(p)) do
-        if fieldObserver(a) and (not best or spotDist(a, o) < spotDist(best, o)) then best = a end
+        if fieldObserver(a) and spotDist(a, o) <= radius^2 then
+          nearby = true
+          if not Spot.jobs[a] and (not best or spotDist(a, o) < spotDist(best, o)) then best = a end
+        end
       end
+      if nearby and not best then toast('Nearby Rangers are already searching.') return true end
       -- nobody close enough: the click is a move order as usual
       if best and Spot.search(o, best) then return true end
     end
@@ -15289,20 +15301,31 @@ function Spot.click(p, mx, my)
 end
 
 function Spot.update(p, dt)
-  local job = Spot.job
-  if job then
-    local a, o = job.a, job.o
+  for a, job in pairs(Spot.jobs) do
+    local o = job.o
     local opts = Spot.entries[o].opts
     job.elapsed = job.elapsed + dt
     if not fieldObserver(a) or spotDist(a, job) > 4^2 or spotDist(a, o) > num(opts.radius, 80)^2 then
-      Spot.job = nil
+      Spot.cancel(o)
     elseif job.elapsed >= job.duration then
-      Spot.job, o.searched = nil, true
+      Spot.cancel(o)
+      o.searched = true
       if not opts.noStats then
         awardFind(a, 'searches', 1)
         awardFind(a, 'intelRecovered', math.max(0, math.floor(num(opts.intel, 0))))
       end
-      if opts.onSearch then opts.onSearch(o, a) end
+      if opts.onSearch then
+        local previous = R.note
+        opts.onSearch(o, a)
+        -- Keep nearby completions readable when two searches finish together.
+        if R.note and R.note ~= previous then
+          R.note.search = true
+          if previous and previous.search and previous.t > 5 and (previous.count or 1) < 4 then
+            R.note.text = previous.text .. '\n' .. R.note.text
+            R.note.count = (previous.count or 1) + 1
+          end
+        end
+      end
     end
   end
   local allies = squad.VC.alive(p)
@@ -15323,8 +15346,7 @@ function Spot.drawWorld()
     local opts = Spot.entries[o].opts
     if Spot.visible(o) and opts.draw then opts.draw(o, g) end
   end
-  local j = Spot.job
-  if j then
+  for _, j in pairs(Spot.jobs) do
     g.setColor(1, 0.9, 0.5, 1)
     g.rectangle('fill', j.o.x - 20, j.o.y - 24, 40 * j.elapsed / j.duration, 4)
   end
@@ -15381,7 +15403,7 @@ end
 
 function Tracks.identify(o,a)
   if not o.spotted and not squad.SPOT.reveal(o,a) then return end
-  if squad.SPOT.job and squad.SPOT.job.o==o then squad.SPOT.job=nil end
+  squad.SPOT.cancel(o)
   o.searched,o.unitKnown,o.ageKnown,o.sizeKnown=true,true,true,true
   trackReport(o)
 end
@@ -15400,7 +15422,8 @@ function Tracks.add(p, s)
   local list = R.enemyTracks
   if #list >= Tracks.limit then
     local first = 1
-    if squad.SPOT.job and squad.SPOT.job.o == list[1] then first = 2 end
+    while list[first] and squad.SPOT.byObject[list[first]] do first = first + 1 end
+    if not list[first] then return end
     squad.SPOT.remove(table.remove(list, first))
   end
   local count = 1
@@ -16153,7 +16176,7 @@ function ST.hud(g, p)
   if not s then return false end
   local text = s.def.name:gsub('^%l', string.upper)
   if s.destroyed then text = text .. ' (destroyed)'
-  elseif squad.SPOT.job and squad.SPOT.job.o == s then text = text .. ': searching...'
+  elseif squad.SPOT.byObject[s] then text = text .. ': searching...'
   elseif s.searched then text = text .. ' (searched)'
   elseif s.body or num(s.def.intel, 0) > 0 then text = text .. '. Click it with a Ranger next to it to search.' end
   g.setFont(font(13))
@@ -16336,10 +16359,10 @@ function VIL.layout(o)
       end
     end
   end
-  -- huts block sight
+  -- Huts screen troops behind them. Occupants retain the separate cover bonus.
   for _, p in ipairs(parts) do
     if p.los then
-      p.blocker = { x = p.x, y = p.y, r = p.los, r2 = p.los * p.los, kind = 'wall' }
+      p.blocker = { x = p.x, y = p.y, r = p.los, r2 = p.los * p.los, kind = 'hut' }
       JUNGLE.jinsert(JUNGLE.grid, JUNGLE.CELL, p.blocker, p.los)
     end
   end
@@ -18576,17 +18599,39 @@ function O.draw()
   end
   g.pop()
 end
+-- Leave room to deploy before contact. Rotate the approach around the site
+-- instead of letting the map edge clamp an entire squad onto the defenders.
+local bearings={'east','southeast','south','southwest','west','northwest','north','northeast'}
+local function approach(p,o,wave)
+  local allies=squad.VC.alive(p)
+  local best,score
+  for _,offset in ipairs({0,-1,1,-2,2,-3,3,4}) do
+    local b=(wave*4+offset)%8
+    local angle=b*math.pi/4
+    local x,y=o.x+1600*math.cos(angle),o.y+1600*math.sin(angle)
+    if x>=240 and x<=R.mapW-240 and y>=240 and y<=R.mapH-240 then
+      local pos={x=x,y=y,dir=bearings[b+1]}
+      local clearance=1200^2
+      for _,a in ipairs(allies) do clearance=math.min(clearance,dist(a,pos)) end
+      if JUNGLE.wet and JUNGLE.wet(x,y,130) then clearance=clearance-1200^2 end
+      if clearance==1200^2 then return pos end
+      if not best or clearance>score then best,score=pos,clearance end
+    end
+  end
+  return best
+end
+
 local function hold(p,q,near,dt)
   local o=q.site
   if not q.active and not near then return end
   q.active=true
   if near then q.held=q.held+dt end
   if q.waves<2 and q.held>=q.waves*42 then
-    local dir=q.waves==0 and 1 or -1
-    local wave=troopGroup(o.x+dir*710,o.y-280,5,o)
+    local from=approach(p,o,q.waves)
+    local wave=troopGroup(from.x,from.y,5,o)
     for _,t in ipairs(wave) do q.men[#q.men+1]=t end
     q.waves=q.waves+1
-    R.topNote(o.label..': inbound from '..(dir==1 and 'east' or 'west')..'.')
+    R.topNote(o.label..': inbound from '..from.dir..'.')
   end
   if q.informant then
     local v=q.informant

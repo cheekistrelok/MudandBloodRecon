@@ -5,7 +5,7 @@ local Spot = {}
 squad.SPOT = Spot
 
 function Spot.reset()
-  Spot.entries, Spot.order, Spot.job = {}, {}, nil
+  Spot.entries, Spot.order, Spot.jobs, Spot.byObject = {}, {}, {}, {}
   Spot.totals = { spots = 0, positions = 0, tracks = 0, searches = 0, intelRecovered = 0 }
 end
 Spot.reset()
@@ -21,8 +21,13 @@ function Spot.register(o, opts)
   return o
 end
 
+function Spot.cancel(o)
+  local j = Spot.byObject[o]
+  if j then Spot.jobs[j.a], Spot.byObject[o] = nil, nil end
+end
+
 function Spot.remove(o)
-  if Spot.job and Spot.job.o == o then Spot.job = nil end
+  Spot.cancel(o)
   Spot.entries[o] = nil
   for i, obj in ipairs(Spot.order) do
     if obj == o then table.remove(Spot.order, i) break end
@@ -121,12 +126,13 @@ local function spotScan(p, a, allies, night)
 end
 
 function Spot.search(o, a)
-  if Spot.job or not Spot.visible(o) or o.searched or not fieldObserver(a) then return false end
+  if Spot.jobs[a] or Spot.byObject[o] or not Spot.visible(o) or o.searched or not fieldObserver(a) then return false end
   local opts = Spot.entries[o].opts
   if opts.requireSelected and not a.selected then return false end
   if not opts.searchable or spotDist(a, o) > num(opts.radius, 80)^2 then return false end
   if opts.startSound then playSound(opts.startSound) end
-  Spot.job = { o = o, a = a, x = a.x, y = a.y, elapsed = 0, duration = (120 - 10 * spotLevel(a)) / 20 }
+  Spot.jobs[a] = { o = o, a = a, x = a.x, y = a.y, elapsed = 0, duration = (120 - 10 * spotLevel(a)) / 20 }
+  Spot.byObject[o] = Spot.jobs[a]
   return true
 end
 
@@ -135,22 +141,28 @@ function Spot.click(p, mx, my)
   local track = squad.EnemyTracks.at(x, y)
   if track then
     if track.searched then toast(track.report) return true end
-    if Spot.job then return true end
+    if Spot.byObject[track] then return true end
     local ranger
     for _, a in ipairs(squad.VC.alive(p)) do
-      if a.selected and fieldObserver(a) and (not ranger or spotDist(a, track) < spotDist(ranger, track)) then ranger = a end
+      if a.selected and not Spot.jobs[a] and fieldObserver(a) and (not ranger or spotDist(a, track) < spotDist(ranger, track)) then ranger = a end
     end
-    if not ranger then toast('Select a Ranger first.')
+    if not ranger then toast('Select a free Ranger first.')
     elseif not Spot.search(track, ranger) then toast('Move the selected Ranger closer to study this track.') end
     return true
   end
   for _, o in ipairs(Spot.order) do
     if Spot.visible(o) and not Spot.entries[o].opts.requireSelected and Spot.entries[o].opts.searchable and not o.searched
       and (o.x - x)^2 + (o.y - y)^2 <= num(Spot.entries[o].opts.clickR, 22)^2 then
-      local best
+      if Spot.byObject[o] then return true end
+      local best, nearby
+      local radius = num(Spot.entries[o].opts.radius, 80)
       for _, a in ipairs(squad.VC.alive(p)) do
-        if fieldObserver(a) and (not best or spotDist(a, o) < spotDist(best, o)) then best = a end
+        if fieldObserver(a) and spotDist(a, o) <= radius^2 then
+          nearby = true
+          if not Spot.jobs[a] and (not best or spotDist(a, o) < spotDist(best, o)) then best = a end
+        end
       end
+      if nearby and not best then toast('Nearby Rangers are already searching.') return true end
       -- nobody close enough: the click is a move order as usual
       if best and Spot.search(o, best) then return true end
     end
@@ -158,20 +170,31 @@ function Spot.click(p, mx, my)
 end
 
 function Spot.update(p, dt)
-  local job = Spot.job
-  if job then
-    local a, o = job.a, job.o
+  for a, job in pairs(Spot.jobs) do
+    local o = job.o
     local opts = Spot.entries[o].opts
     job.elapsed = job.elapsed + dt
     if not fieldObserver(a) or spotDist(a, job) > 4^2 or spotDist(a, o) > num(opts.radius, 80)^2 then
-      Spot.job = nil
+      Spot.cancel(o)
     elseif job.elapsed >= job.duration then
-      Spot.job, o.searched = nil, true
+      Spot.cancel(o)
+      o.searched = true
       if not opts.noStats then
         awardFind(a, 'searches', 1)
         awardFind(a, 'intelRecovered', math.max(0, math.floor(num(opts.intel, 0))))
       end
-      if opts.onSearch then opts.onSearch(o, a) end
+      if opts.onSearch then
+        local previous = R.note
+        opts.onSearch(o, a)
+        -- Keep nearby completions readable when two searches finish together.
+        if R.note and R.note ~= previous then
+          R.note.search = true
+          if previous and previous.search and previous.t > 5 and (previous.count or 1) < 4 then
+            R.note.text = previous.text .. '\n' .. R.note.text
+            R.note.count = (previous.count or 1) + 1
+          end
+        end
+      end
     end
   end
   local allies = squad.VC.alive(p)
@@ -192,8 +215,7 @@ function Spot.drawWorld()
     local opts = Spot.entries[o].opts
     if Spot.visible(o) and opts.draw then opts.draw(o, g) end
   end
-  local j = Spot.job
-  if j then
+  for _, j in pairs(Spot.jobs) do
     g.setColor(1, 0.9, 0.5, 1)
     g.rectangle('fill', j.o.x - 20, j.o.y - 24, 40 * j.elapsed / j.duration, 4)
   end

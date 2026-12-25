@@ -387,7 +387,7 @@ function JUNGLE.blocks(x1, y1, x2, y2, noTrees, noRocks)
             local qx, qy = x1 + dx * t, y1 + dy * t
             if (qx - o.x) ^ 2 + (qy - o.y) ^ 2 < o.r2 then
               local aroundTarget = (x2 - o.x) ^ 2 + (y2 - o.y) ^ 2 < o.r2
-              if not (aroundTarget and len < 140) then return true end
+              if not (aroundTarget and (o.kind == 'hut' or len < 140)) then return true end
             end
           end
         end

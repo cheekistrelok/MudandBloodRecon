@@ -596,7 +596,7 @@ function ST.hud(g, p)
   if not s then return false end
   local text = s.def.name:gsub('^%l', string.upper)
   if s.destroyed then text = text .. ' (destroyed)'
-  elseif squad.SPOT.job and squad.SPOT.job.o == s then text = text .. ': searching...'
+  elseif squad.SPOT.byObject[s] then text = text .. ': searching...'
   elseif s.searched then text = text .. ' (searched)'
   elseif s.body or num(s.def.intel, 0) > 0 then text = text .. '. Click it with a Ranger next to it to search.' end
   g.setFont(font(13))
