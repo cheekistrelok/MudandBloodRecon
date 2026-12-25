@@ -68,16 +68,16 @@ MEN.SN = {
 -- which boxes a unit's sheets are cut by
 MEN.BOXES = { lf = MEN.LF, rf = MEN.RF, mf = MEN.MF, nva = MEN.NVA, co = MEN.CO, sn = MEN.SN, cl = MEN.CL }
 MEN.RANGER = {
-  proneAim={0,0,74,132}, pinned={74,0,86,122}, dead={160,0,94,116}, faustFired={254,0,70,102},
-  reload6={324,0,74,100}, bazooka={398,0,64,98}, brief={462,0,80,98}, unjam1={542,0,82,98},
-  analyze={0,132,76,96}, flare2={76,132,104,96}, flare3={180,132,76,96}, unjam2={256,132,84,96},
-  bazookaFired={340,132,82,92}, reload3={422,132,86,92}, reload9={508,132,74,92}, flare4={0,228,80,86},
-  fragThrow3={80,228,72,86}, pinCover={152,228,80,84}, attack3={232,228,94,78}, faustToss={326,228,102,78},
-  fragThrow2={428,228,76,78}, call={504,228,100,74}, mortar4={0,314,76,74}, reload7={76,314,74,74},
-  mortar1={150,314,74,72}, observe={224,314,88,70}, reload5={312,314,74,70}, attack1={386,314,74,66},
-  flare1={460,314,62,66}, fragThrow1={522,314,64,66}, reload1={0,388,76,66}, reload2={76,388,76,66},
-  reload4={152,388,76,66}, reload8={228,388,66,66}, idle={294,388,72,64}, parry={366,388,58,64},
-  aim={424,388,62,62}, mortar2={486,388,74,62}, mortar3={560,388,74,62} }
+  proneAim={0,0,68,126}, dead={68,0,94,116}, pinned={162,0,80,112}, unjam1={242,0,92,108},
+  brief={334,0,80,106}, analyze={414,0,74,104}, unjam2={488,0,94,104}, faustFired={0,126,80,102},
+  reload6={80,126,74,100}, bazooka={154,126,72,98}, flare2={226,126,104,98}, flare3={330,126,74,96},
+  flare4={404,126,78,94}, bazookaFired={482,126,88,92}, reload3={0,228,86,92}, fragThrow3={86,228,82,90},
+  attack3={168,228,94,86}, reload9={262,228,74,86}, faustToss={336,228,94,84}, observe={430,228,88,80},
+  reload5={518,228,74,80}, flare1={0,320,70,78}, reload7={70,320,74,78}, attack1={144,320,84,76},
+  fragThrow2={228,320,82,76}, reload1={310,320,84,76}, reload2={394,320,84,76}, reload8={478,320,70,76},
+  call={0,398,96,74}, fragThrow1={96,398,64,74}, idle={160,398,66,74}, reload4={226,398,84,74},
+  aim={310,398,72,72}, mortar4={382,398,78,72}, parry={460,398,56,72}, mortar1={516,398,78,68},
+  pinCover={0,472,80,68}, mortar2={80,472,80,62}, mortar3={160,472,78,62} }
 -- the game's other states, drawn with these frames
 MEN.SAME = { fire = 'aim', proneFire = 'proneAim', reload10 = 'reload8', attack2 = 'attack3', attack4 = 'attack1',
   flare5 = 'flare3', flare6 = 'flare2', flare7 = 'flare1', bazooka1 = 'faustFired', bazooka2 = 'faustToss',
@@ -130,7 +130,7 @@ function MEN.frame(men, state)
   return men[state] or men[MEN.SAME[state]] or men[MEN.LIKE[state]] or men.idle
 end
 
--- the squad: the leaf camouflage Ranger over the recoloured frames (a state he
+-- the squad: the hand-painted Ranger over the recoloured frames (a state he
 -- has no frame for keeps the plain greens). Swapped in for a mission only.
 function MEN.rangers(names)
   local men = MEN.cut('reconMen_ranger', MEN.RANGER)

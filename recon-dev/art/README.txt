@@ -9,4 +9,6 @@ paint.py, bake.py and pack.py.
 The enemy units are the user's own Modular Soldiers sheets, *_parts.png: Local Force on the crew template, the sniper on
 the infiltrator one, the rest on the axis one.
   WHO=lf python3 handpack.py     (or rf, mf, nva, co, cl, sn) its frames, boxes (MEN.LF ...) and intel photo
-pack.py and the older painted VC looks are retired. Do not run pack.py: it would write them back over these.
+The Ranger is one too (lrrp_parts.png, the frie template):
+  WHO=lrrp python3 ranger.py     his frames, boxes (MEN.RANGER), pistol pose and the carry (lrrpcarry.py)
+pack.py, one.py, carry.py and the older painted looks are retired. Do not run pack.py: it would write them back over these.

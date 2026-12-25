@@ -48,11 +48,12 @@ do
   for i=1,50 do local n=V.dealLook(many) assert(n>=1 and n<=6) end
   V.deals={}
   -- the squad
-  _G.reconMen_ranger=img('ranger',640,454)
+  _G.reconMen_ranger=img('ranger',640,540)
   local names={}
   for _,st in ipairs({'idle','aim','fire','dead','deadBBQ','buringMan1','pinned','reload10','mortar3','crew'}) do names[#names+1]='allied_'..st end
   squad.GREEN={}
   MEN.rangers(names)
+  for _,st in ipairs({'pinned','pinCover','mortar1','mortar4','flare1','flare4','bazooka','bazookaFired','faustFired','brief','analyze','call','observe'}) do assert(MEN.RANGER[st],st) end
   assert(squad.GREEN.allied_idle and squad.GREEN.allied_dead and squad.GREEN.allied_reload10 and squad.GREEN.allied_fire==squad.GREEN.allied_aim)
   assert(not squad.GREEN.allied_deadBBQ and not squad.GREEN.allied_buringMan1 and not squad.GREEN.allied_crew)
   -- a pinned VC
