@@ -5217,11 +5217,9 @@ do  -- src/field/bird_dog.lua
 -- ---------------------------------------------------------------------------
 -- Bird dog (radio channel): an O-1 forward air controller makes one low pass
 -- over the AO, as the old Recon flash game's bird dog: about 20 s later he
--- reports one structure he saw (picked at random among those the team has
--- not seen and he has not already reported), its grid and how many enemy
--- are within 800 px of it (the flash game's 500 x 1.6). Structures only,
--- never troops in the open, and nothing is spotted for the team: it is only
--- on the radio and in the log. One pass at a time.
+-- reports a grid for one unlocated mission site, otherwise a random unseen
+-- structure and the hostiles within 800 px. Radio and log only. The ground
+-- team still has to spot the site to reveal it or activate the objective.
 -- Grid: the M map's square (A1-E5).
 -- ---------------------------------------------------------------------------
 local dog = { REPORT = 20, SOUND = 3.5 }
@@ -5231,7 +5229,7 @@ dog.CALLSIGNS = { 'Covey', 'Jake', 'Bilk', 'Helix', 'Nail', 'Rustic', 'Sidewinde
 dog.NUMBERS = { 'Two-One', 'One-Four', 'Three-Zero', 'Five-Two', 'Two-Six', 'One-One' }
 
 dog.ASK = {
-  '{CS}, Birch Six. Request a low pass over our AO. Report any structures you see, over.',
+  '{CS}, Birch Six. Request a low pass over our AO. Pass a grid on anything of interest, over.',
   "{CS}, this is Birch Six. Need eyes from above. Make a low pass and tell us what's built down there, over.",
   'Birch Six calling {CS}. Request visual recon of the AO. Bunkers, hootches, caches, anything dug in, over.',
   "{CS}, Birch. Can you drop down and take a look around our area? We'll keep our heads down, over.",
@@ -5245,6 +5243,16 @@ dog.ACK = {
   "Roger that. One pass only, I'm not loitering down there. Stand by.",
   'Good copy, Birch. Turning inbound, low and slow. Keep your heads down.',
   "Copy your request. I'm two minutes out... make that twenty seconds. Wait one.",
+}
+local siteNames = {
+  pilot='crash site', pow='POW camp', peril='cut-off patrol', phoenix='meeting site',
+  village='village', relay='relay position', wire='field wire', breach='gap in the line',
+  attack='firebase', defend='firebase', screen='observation post',
+}
+dog.OBJECTIVE = {
+  'Birch Six, possible {SITE} in grid {GRID}. Canopy is thick. Confirm on the ground, over.',
+  'Birch, check grid {GRID} for your {SITE}. Best I can give you from up here, over.',
+  'Birch Six, I make your {SITE} somewhere in grid {GRID}. You have to pin it down on foot, over.',
 }
 dog.FOUND = {
   'Birch Six, {CS}. Be advised, {OBJ} at grid {GRID}. {WHO} Over.',
@@ -5306,9 +5314,19 @@ end
 
 function dog.report(p)
   local b = RADIO.bird
+  local q = squad.OPS.main
+  if q and not q.done and not q.failed then
+    for _, o in ipairs(q.sites) do
+      if not o.spotted and not o.searched and not o.birdDog then
+        b.site = o
+        return b.cs .. ': ' .. fill(RADIO.pick(dog.OBJECTIVE), {
+          SITE = siteNames[o.kind] or o.label:lower(), GRID = dog.grid(o.x, o.y) })
+      end
+    end
+  end
   local s = squad.STRUCT and squad.STRUCT.unreported()
   if not s then return b.cs .. ': ' .. fill(RADIO.pick(dog.NONE), { CS = b.cs }) end
-  s.birdDog = true
+  b.site = s
   local n = dog.hostilesNear(p, s.x, s.y, 800)
   local who
   if n <= 1 then who = RADIO.pick(dog.WHO[n])
@@ -5331,6 +5349,8 @@ function dog.update(p, dt)
   b.text = b.text or dog.report(p)
   if RADIO.mode ~= 1 and RADIO.battery > 0 and RADIO.operator(p) then
     RADIO.incoming(p, b.text)
+    -- A missed transmission must not use up the lead for later passes.
+    if b.site then b.site.birdDog = true end
     if not RADIO.open then
       toast(b.text)
       messageTimer = 9

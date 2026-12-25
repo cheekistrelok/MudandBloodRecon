@@ -98,6 +98,34 @@ for _,k in ipairs(BOARD.types) do
   end
   assert(not q.failed,k)
 end
+do
+  local dog=RADIO.BIRD
+  local function pass(mode)
+    RADIO.mode,RADIO.open=mode,true
+    RADIO.bird={t=0,cs='Covey Two-One'}
+    dog.update(p,mode==1 and 81 or 20)
+    assert(not RADIO.bird)
+    return RADIO.lines[#RADIO.lines]
+  end
+  local q=init('drop')
+  local o=q.site
+  local structure={x=200,y=200,def={name='bunker'}}
+  squad.STRUCT.live={structure}
+  assert(not pass(1) and not o.birdDog)
+  local report=pass(2)
+  assert(report:find('dead drop') and report:find('grid '..sectorName(o.x,o.y)))
+  assert(o.birdDog and not S.visible(o) and not o.searched and not q.done)
+  assert(S.totals.positions==0 and O.status(q,p)=='Still searching, no visual')
+  assert(pass(2):lower():find('bunker') and not S.visible(o))
+  a.x,a.y=o.x,o.y
+  assert(not S.search(o,a))
+  S.reveal(o,a)
+  assert(S.visible(o) and S.search(o,a))
+  q=init('bda')
+  S.reveal(q.sites[1],a)
+  assert(pass(2):find('impact 2') and not S.visible(q.sites[2]))
+  assert(not q.sites[1].birdDog and q.sites[2].birdDog)
+end
 for _,k in ipairs({'wire','drop','breach'}) do
   local q=init(k)
   assert(O.foot())
