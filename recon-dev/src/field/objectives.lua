@@ -216,18 +216,29 @@ local function task(k,goal)
     q.stations=squad.FIREBASE.stations(q)
     local _,guards=squad.VC.spawnGroup(o.x,o.y,8,true,nil,90,nil,q.stations)
     q.men=guards
-  elseif k=='pow' or k=='peril' then
+  elseif k=='pow' then
     q.men=troopGroup(o.x,o.y,4)
-    if k=='peril' then
-      q.relief=fireteam(currentPlayer(),o)
-      for i,t in ipairs(q.men) do
-        local angle=i*math.pi/2
-        local dx,dy=280*math.cos(angle),280*math.sin(angle)
-        t.x,t.y=o.x+dx,o.y+dy
-        t.targetx,t.targety=t.x,t.y
-        if t.vc then t.vc.post={t.x,t.y,o.x,o.y} end
+  elseif k=='peril' then
+    -- Support rolls replace line infantry so the whole cordon fits the count.
+    local n=O.rng:random(10,20)
+    local ids=squad.VC.composition(n)
+    while #ids>n do table.remove(ids,1) end
+    -- Sites have at least 850 px of margin. Leave 150 px for the AI map limits.
+    local phase=math.rad(O.rng:random(0,359))
+    local function post(i)
+      local angle=phase+(i-1)*2*math.pi/n
+      local x,y
+      for attempt=1,8 do
+        local radius=O.rng:random(600,700)
+        local a=angle+O.rng:random(-20,20)*.01*2*math.pi/n
+        x,y=o.x+radius*math.cos(a),o.y+radius*math.sin(a)
+        if not JUNGLE.wet or not JUNGLE.wet(x,y,20) then break end
       end
+      return x,y
     end
+    local _,men=squad.VC.spawnGroup(o.x,o.y,n,true,nil,90,ids,nil,post)
+    q.men=men
+    q.relief=fireteam(currentPlayer(),o)
   elseif k=='breach' then
     for x=500,R.mapW-400,1050 do
       if math.abs(x-o.x)>480 then troopGroup(x,o.y,3) end

@@ -98,7 +98,7 @@ function squad.VC.clampX(x) return clamp(x, 150, R.mapW - 150) end
 function squad.VC.clampY(y) return clamp(y, 150, R.mapH - 150) end
 
 -- a group of n at (x, y): patrol (default) or hold a post
-function squad.VC.spawnGroup(x, y, n, guard, goal, spread, ids, stations)
+function squad.VC.spawnGroup(x, y, n, guard, goal, spread, ids, stations, guardPost)
   spread = spread or 250
   local p = currentPlayer()
   local gid = #R.vcGroups + 1
@@ -111,7 +111,8 @@ function squad.VC.spawnGroup(x, y, n, guard, goal, spread, ids, stations)
   for _, id in ipairs(members) do
     local station=stations and stations[#made+1]
     local sx,sy
-    if station then sx,sy=station.x,station.y
+    if guardPost then sx,sy=guardPost(#made+1)
+    elseif station then sx,sy=station.x,station.y
     else sx,sy=squad.VC.clampX(x+rnd(-spread,spread)),squad.VC.clampY(y+rnd(-spread,spread)) end
     local ok = squad.VC.spawn(sx, sy,id)
     local s = ok and p.deployedTroops[#p.deployedTroops]
@@ -120,6 +121,7 @@ function squad.VC.spawnGroup(x, y, n, guard, goal, spread, ids, stations)
       R.vcSpawned=num(R.vcSpawned,0)+1
       s.vc = { group = gid, ox = rnd(-160, 160), oy = rnd(-160, 160), mode = guard and 'guard' or 'patrol',
         t = 0, morale = rnd(70, 100), lastHealth = num(s.health, 50) }
+      if guardPost then s.vc.post={sx,sy,x,y} end
       if goal then s.vc.mode, s.vc.t, s.vc.gx, s.vc.gy = 'go', 120, wx, wy end
       if id=='counter' then
         local q=R.qrf or {}

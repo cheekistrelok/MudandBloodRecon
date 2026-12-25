@@ -13720,7 +13720,7 @@ function squad.VC.clampX(x) return clamp(x, 150, R.mapW - 150) end
 function squad.VC.clampY(y) return clamp(y, 150, R.mapH - 150) end
 
 -- a group of n at (x, y): patrol (default) or hold a post
-function squad.VC.spawnGroup(x, y, n, guard, goal, spread, ids, stations)
+function squad.VC.spawnGroup(x, y, n, guard, goal, spread, ids, stations, guardPost)
   spread = spread or 250
   local p = currentPlayer()
   local gid = #R.vcGroups + 1
@@ -13733,7 +13733,8 @@ function squad.VC.spawnGroup(x, y, n, guard, goal, spread, ids, stations)
   for _, id in ipairs(members) do
     local station=stations and stations[#made+1]
     local sx,sy
-    if station then sx,sy=station.x,station.y
+    if guardPost then sx,sy=guardPost(#made+1)
+    elseif station then sx,sy=station.x,station.y
     else sx,sy=squad.VC.clampX(x+rnd(-spread,spread)),squad.VC.clampY(y+rnd(-spread,spread)) end
     local ok = squad.VC.spawn(sx, sy,id)
     local s = ok and p.deployedTroops[#p.deployedTroops]
@@ -13742,6 +13743,7 @@ function squad.VC.spawnGroup(x, y, n, guard, goal, spread, ids, stations)
       R.vcSpawned=num(R.vcSpawned,0)+1
       s.vc = { group = gid, ox = rnd(-160, 160), oy = rnd(-160, 160), mode = guard and 'guard' or 'patrol',
         t = 0, morale = rnd(70, 100), lastHealth = num(s.health, 50) }
+      if guardPost then s.vc.post={sx,sy,x,y} end
       if goal then s.vc.mode, s.vc.t, s.vc.gx, s.vc.gy = 'go', 120, wx, wy end
       if id=='counter' then
         local q=R.qrf or {}
@@ -18505,18 +18507,29 @@ local function task(k,goal)
     q.stations=squad.FIREBASE.stations(q)
     local _,guards=squad.VC.spawnGroup(o.x,o.y,8,true,nil,90,nil,q.stations)
     q.men=guards
-  elseif k=='pow' or k=='peril' then
+  elseif k=='pow' then
     q.men=troopGroup(o.x,o.y,4)
-    if k=='peril' then
-      q.relief=fireteam(currentPlayer(),o)
-      for i,t in ipairs(q.men) do
-        local angle=i*math.pi/2
-        local dx,dy=280*math.cos(angle),280*math.sin(angle)
-        t.x,t.y=o.x+dx,o.y+dy
-        t.targetx,t.targety=t.x,t.y
-        if t.vc then t.vc.post={t.x,t.y,o.x,o.y} end
+  elseif k=='peril' then
+    -- Support rolls replace line infantry so the whole cordon fits the count.
+    local n=O.rng:random(10,20)
+    local ids=squad.VC.composition(n)
+    while #ids>n do table.remove(ids,1) end
+    -- Sites have at least 850 px of margin. Leave 150 px for the AI map limits.
+    local phase=math.rad(O.rng:random(0,359))
+    local function post(i)
+      local angle=phase+(i-1)*2*math.pi/n
+      local x,y
+      for attempt=1,8 do
+        local radius=O.rng:random(600,700)
+        local a=angle+O.rng:random(-20,20)*.01*2*math.pi/n
+        x,y=o.x+radius*math.cos(a),o.y+radius*math.sin(a)
+        if not JUNGLE.wet or not JUNGLE.wet(x,y,20) then break end
       end
+      return x,y
     end
+    local _,men=squad.VC.spawnGroup(o.x,o.y,n,true,nil,90,ids,nil,post)
+    q.men=men
+    q.relief=fireteam(currentPlayer(),o)
   elseif k=='breach' then
     for x=500,R.mapW-400,1050 do
       if math.abs(x-o.x)>480 then troopGroup(x,o.y,3) end

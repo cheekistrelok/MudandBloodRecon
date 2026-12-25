@@ -267,6 +267,39 @@ for _,k in ipairs({'defend','village','phoenix'}) do
     assert(t.vc.mode=='go' and t.vc.gx==site.x and t.vc.gy==site.y)
   end
 end
+-- Seeded cordons fit the requested total even with an extra support group.
+do
+  local original,seed=squad.VC.composition,seen.peril.seed
+  local counts={}
+  squad.VC.composition=function(n)
+    local ids={}
+    for i=1,n do ids[i]='lfvc' end
+    for i=1,5 do ids[n+i]='counter' end
+    return ids
+  end
+  for j=1,100 do
+    seen.peril.seed=j*100001
+    local team=init('peril')
+    local n=#team.men
+    assert(n>=10 and n<=20 and #team.relief==4)
+    counts[n]=true
+    local support=0
+    for i,t in ipairs(team.men) do
+      local d=(t.x-team.site.x)^2+(t.y-team.site.y)^2
+      assert(d>=600^2-.001 and d<=700^2+.001)
+      assert(t.vc.post[1]==t.x and t.vc.post[2]==t.y and t.vc.mode=='guard')
+      if t.tag==squad.VC.byId.counter.tag then support=support+1 end
+      for k=1,i-1 do
+        local other=team.men[k]
+        assert((t.x-other.x)^2+(t.y-other.y)^2>100^2)
+      end
+    end
+    assert(support==5)
+  end
+  for n=10,20 do assert(counts[n],n) end
+  squad.VC.composition,seen.peril.seed=original,seed
+  assert(#init('pow').men==4)
+end
 local lostTeam=init('peril')
 for _,t in ipairs(lostTeam.relief) do t.dead=1 end
 O.update(p,.5) assert(lostTeam.failed)
