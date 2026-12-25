@@ -10,6 +10,19 @@ onMainMenu=function()return true end
 deskReady=function()return true end
 desk.wasOpen=true
 local memo=squad.MEMO
+do
+  local fresh={}
+  memo.check(fresh)
+  assert(fresh.reconIntel==0 and #fresh.reconMemos==2)
+  assert(fresh.reconMemos[1].kind=='welcome' and fresh.reconMemos[2].kind=='firstPatrol')
+  table.remove(fresh.reconMemos,1)
+  fresh.reconIntel=12
+  memo.check(fresh)
+  assert(fresh.reconIntel==12 and #fresh.reconMemos==1 and fresh.reconMemos[1].kind=='firstPatrol')
+  local veteran={reconCareer={patrols=3},reconIntel=75}
+  memo.check(veteran)
+  assert(veteran.reconIntel==75 and not memo.waiting(veteran))
+end
 local save=squad.SAVE
 local serialize=assert(loadfile('../../../mnb/includes/ser.lua'))()
 save.tick=function()end

@@ -223,10 +223,21 @@ function M.passDay(p)
   end
 end
 
--- the first memo of a new commander
+function M.firstPatrol()
+  local from = M.sender(4, 5)
+  from.unit = 'S3 Operations'
+  return { kind = 'firstPatrol', from = from, subject = 'Before your first patrol',
+    text = M.TEXT.firstPatrol, options = M.ack('Ack', 'Brief the team before boarding.') }
+end
+
+-- Initialize once. Older commanders can still have an implicit 50 Intel.
 function M.check(p)
   if not p or p.reconMemoInit then return end
+  if squad.career(p).patrols == 0 then
+    if p.reconIntel == nil then p.reconIntel = 0 end
+    M.add(p, M.welcome(p))
+    M.add(p, M.firstPatrol())
+  end
   p.reconMemoInit = true
-  if squad.career(p).patrols == 0 then M.add(p, M.welcome(p)) end
 end
 

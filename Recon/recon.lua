@@ -8112,6 +8112,14 @@ end
 do  -- src/campaign/memo_texts.lua
 -- ---- texts (the flash game's style; several of each) -----------------------
 M.TEXT = {}
+M.TEXT.firstPatrol = [[Commander, the pilot knows where to put you down. Getting your boys home is up to you. Press R to open the radio and call for support or extraction.
+
+Search bodies, scout the map and spot enemy troops to earn Intel. Spend it in the Intel menu. The more you keep on hand, the better we can brief you on enemy strength and conditions before your next patrol.
+
+Each successful mission earns Merit. At year's end, your Merit is your percentage chance of another tour. With 60 Merit, your odds are 60%.
+
+Complete the mission and its bonus objective to draw a Kill Card for extra benefits or new equipment. As you rise in rank, you'll also unlock more gear and radio support.]]
+
 M.TEXT.welcome = {
   "Welcome to Vietnam. We have assigned a small recon team to your command and a few weapons have been added to your armory. More soldiers, weapons and missions will be made available as you rank up. One word of advice: watch your Merit. The Task Force keeps a record on every commander in country, and only the ones with a clean record get assigned another tour and get to keep their men. Take the time to familiarize yourself with your office, then start planning Ops. The war won't win itself.",
   "Commander, welcome in country. Your team is small and your armory is light, but both will grow as you earn your rank. Better weapons and bigger missions go to the officers who prove themselves. Keep in mind that your Merit follows you everywhere. When your tour is up, the Task Force decides who stays on and who keeps his team based on it. Get settled in and get to work.",
@@ -8459,11 +8467,22 @@ function M.passDay(p)
   end
 end
 
--- the first memo of a new commander
+function M.firstPatrol()
+  local from = M.sender(4, 5)
+  from.unit = 'S3 Operations'
+  return { kind = 'firstPatrol', from = from, subject = 'Before your first patrol',
+    text = M.TEXT.firstPatrol, options = M.ack('Ack', 'Brief the team before boarding.') }
+end
+
+-- Initialize once. Older commanders can still have an implicit 50 Intel.
 function M.check(p)
   if not p or p.reconMemoInit then return end
+  if squad.career(p).patrols == 0 then
+    if p.reconIntel == nil then p.reconIntel = 0 end
+    M.add(p, M.welcome(p))
+    M.add(p, M.firstPatrol())
+  end
   p.reconMemoInit = true
-  if squad.career(p).patrols == 0 then M.add(p, M.welcome(p)) end
 end
 
 end
