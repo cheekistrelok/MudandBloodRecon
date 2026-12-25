@@ -2,7 +2,7 @@
 -- Flash infantry classes. Explicit Recon combat and health values.
 local V = squad.VC
 V.units = {
-  {id='lfvc', tag=V.TAG, name='Local Force VC', art=1, men='lf', looks=6, xp=10, combat=5, health=50, rank=1, support=1},
+  {id='lfvc', tag=V.TAG, name='Local Force VC', art=1, men='lf', looks=1, xp=10, combat=5, health=50, rank=1, support=1},
   {id='rfvc', tag='reconRFVC', name='Regional Force VC', art=2, men='rf', looks=6, xp=15, combat=8, health=55, rank=2, support=30},
   {id='mfvc', tag='reconMFVC', name='Main Force VC', art=3, men='mf', looks=6, xp=20, combat=12, health=60, rank=3, support=10},
   {id='nva', tag='reconNVA', name='NVA Soldier', art=4, men='nva', looks=6, xp=25, combat=15, health=60, rank=4, support=50},
@@ -61,7 +61,7 @@ function V.installFrames(states)
   V.flat = {}
   for _,u in ipairs(V.units) do
     for n=1,u.looks do
-      local tag, men = V.lookTag(u,n), squad.MEN.cut('reconMen_'..u.men..n,squad.MEN.VC)
+      local tag, men = V.lookTag(u,n), squad.MEN.cut('reconMen_'..u.men..n,squad.MEN.BOXES[u.men] or squad.MEN.VC)
       if not men then return false end
       V.flat[tag] = men.flat
       for _,st in ipairs(states) do

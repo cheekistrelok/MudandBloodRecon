@@ -53,7 +53,7 @@ The mission board has 18 mission types. The main objective and the kill card con
 
 - **Terrain and visibility.** Patrol generated jungle maps with roads, rivers, culverts, villages, trenches and firebases. Trees block sight and can be destroyed. Weather and time of day change during a patrol.
 - **Tracking.** Spot helps rangers discover hidden objects and enemy tracks. Viet helps interpret those tracks. Noise and contact can alert enemy patrols and draw reinforcements.
-- **Opposition.** Local, regional and main force VC fight alongside NVA soldiers, commanders, counter-LURPs and snipers. Campaign heat and enemy equipment status affect what you encounter. Every unit comes in several looks: six each for the VC, NVA and counter-LURPs, three for commanders and snipers.
+- **Opposition.** Local, regional and main force VC fight alongside NVA soldiers, commanders, counter-LURPs and snipers. Campaign heat and enemy equipment status affect what you encounter. Every unit comes in several looks: six each for the regional and main force VC, NVA and counter-LURPs, three for commanders and snipers, one for the local force.
 - **Photography.** Frame living enemies and intact military assets. Only your best photo counts toward the patrol XP bonus, at 10% per valid subject.
 - **Casualties.** Treat wounded rangers, carry casualties and request medevac. A landed extraction Huey waits up to 45 seconds. At Captain, you can request a secondary pickup and mark a clear landing zone with smoke during the two-minute search.
 

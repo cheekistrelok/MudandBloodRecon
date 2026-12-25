@@ -1,6 +1,6 @@
 --@export (none)
 -- ---------------------------------------------------------------------------
--- The men's sprites. Every look (six Local Force VC, one Ranger, ...) is one
+-- The men's sprites. Every look (six NVA, one Ranger, ...) is one
 -- sheet, assets/sprites/reconMen_<men><look>.png, cut into the game's body
 -- frames when Recon starts. Painted on the Modular Soldiers rig (HappiCroco).
 -- Each box is { x, y, width, height }; the soldier stands at its middle.
@@ -14,6 +14,18 @@ MEN.VC = {
   attack1={162,252,78,74}, reload1={240,252,78,74}, reload2={318,252,78,74}, reload4={396,252,80,74},
   reload8={476,252,66,74}, idle={542,252,72,70}, fragThrow1={0,330,68,68}, parry={68,330,60,68},
   aim={128,330,70,66} }
+-- Local Force: painted by hand on the Modular Soldiers crew sheet, so his frames
+-- have their own sizes
+MEN.LF = {
+  flat={0,0,78,172}, proneAim={78,0,74,122}, dead={152,0,94,116}, reload3={246,0,82,94},
+  unjam1={328,0,80,94}, reload6={408,0,76,92}, unjam2={484,0,82,92}, faustToss={0,172,90,84},
+  fragThrow3={90,172,72,84}, attack3={162,172,94,78}, fragThrow2={256,172,76,74}, reload9={332,172,68,74},
+  observe={400,172,88,72}, reload7={488,172,74,70}, reload1={562,172,72,68}, reload2={0,256,72,68},
+  reload8={72,256,64,68}, fragThrow1={136,256,62,66}, idle={198,256,66,66}, parry={264,256,56,66},
+  reload5={320,256,74,66}, attack1={394,256,72,62}, call={466,256,96,62}, reload4={562,256,72,62},
+  aim={0,324,62,60} }
+-- which boxes a unit's sheets are cut by (MEN.VC if not named here)
+MEN.BOXES = { lf = MEN.LF }
 MEN.RANGER = {
   proneAim={0,0,74,132}, pinned={74,0,86,122}, dead={160,0,94,116}, faustFired={254,0,70,102},
   reload6={324,0,74,100}, bazooka={398,0,64,98}, brief={462,0,80,98}, unjam1={542,0,82,98},

@@ -5,3 +5,6 @@ paint.py, bake.py and pack.py.
   UNIT=ra python3 one.py      the Ranger's kit and the fireman's carry
   python3 pack.py             sheets into Recon/assets/sprites, frame boxes into src/field/uniforms.lua
   python3 svd.py              the SVD's top sprite and its comparison sheet
+
+Local Force is the user's own Modular Soldiers sheet (local_force_parts.png, crew template):
+  python3 lfpack.py          its frames, boxes (MEN.LF) and intel photo. Run after pack.py, which still packs the six older looks.
