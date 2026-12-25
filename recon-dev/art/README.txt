@@ -6,7 +6,7 @@ paint.py, bake.py and pack.py.
   python3 pack.py             sheets into Recon/assets/sprites, frame boxes into src/field/uniforms.lua
   python3 svd.py              the SVD's top sprite and its comparison sheet
 
-Local, Regional and Main Force are the user's own Modular Soldiers sheets (local_force_parts.png on the crew
-template, regional_force_parts.png and main_force_parts.png on the axis template):
-  WHO=lf python3 handpack.py     (or rf, mf) its frames, boxes (MEN.LF, MEN.RF, MEN.MF) and intel photo. Run after pack.py,
+Local, Regional and Main Force and the NVA are the user's own Modular Soldiers sheets (local_force_parts.png on the crew
+template, regional_force_parts.png main_force_parts.png and nva_parts.png on the axis template):
+  WHO=lf python3 handpack.py     (or rf, mf, nva) its frames, boxes (MEN.LF, MEN.RF, MEN.MF, MEN.NVA) and intel photo. Run after pack.py,
                                  which still packs the older looks.

@@ -1,9 +1,9 @@
-# The user's own sheets on the Modular Soldiers rig: WHO=lf (crew template) WHO=rf, WHO=mf (axis template).
+# The user's own sheets on the Modular Soldiers rig: WHO=lf (crew template) WHO=rf, mf, nva (axis template).
 import json,re,math,copy,os,numpy as np
 from PIL import Image,ImageDraw,ImageFont
 import compose as C,bake
 from compose import SH,HG
-WHO=os.environ.get('WHO','lf'); SRC,TEMPLATE=dict(lf=('local_force_parts.png','crew'),rf=('regional_force_parts.png','axis'),mf=('main_force_parts.png','axis'))[WHO]; S='/home/claude/mudandbloodrecon/Recon/assets/sprites/'
+WHO=os.environ.get('WHO','lf'); SRC,TEMPLATE=dict(lf=('local_force_parts.png','crew'),rf=('regional_force_parts.png','axis'),mf=('main_force_parts.png','axis'),nva=('nva_parts.png','axis'))[WHO]; S='/home/claude/mudandbloodrecon/Recon/assets/sprites/'
 sheet=Image.open(SRC).convert('RGBA'); lay=open('/tmp/ms/art/modular-soldiers-for-artists/templates/'+TEMPLATE+'/parts.lua').read()
 for n,b in re.findall(r'(\w+) = \{ ([\d., ]+)',lay):
     b=[float(x) for x in b.split(',') if x.strip()]; C.BOX[n]=b; x,y,w,h=map(int,b[:4]); C.ART[n]=sheet.crop((x,y,x+w,y+h))
@@ -56,7 +56,7 @@ P['flat']=dict(size=(90,170),helmet=(0,17),legs=f_,left=bake.A_((-28,18),(-17,31
 D={n:frame(p) for n,p in P.items()}; D['dead']=C.ART['dead']
 GA={'idle':(-1.1,2,0),'aim':(0,0,0),'proneAim':(0,-7.5,-30)}
 SD={'reload3':(-100,.7,-.9,30,10),'attack1':(-15,.7,.8,0,-15),'fragThrow2':(-65,.7,.8,10,-25)}      # drawFiles.lua: side view, degrees, scale x y, offset
-G={'mosin':'top_vcMosin','sks':'top_vcSks','ak':'top_ak47'}
+G={'mosin':'top_vcMosin','sks':'top_vcSks','ak':'top_ak47','rpd':'top_vcRpd'}
 def unit(F,Z,n,x,y,rot=0,gun='mosin',shadow=True,b=None):              # what the game does, Z screen px per world px
     b=b or D[n]
     def dr(im,x,y,rot,sc,ox=None,oy=None,sh=0,sy=None):

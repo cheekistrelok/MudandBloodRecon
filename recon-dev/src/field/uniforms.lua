@@ -1,6 +1,6 @@
 --@export (none)
 -- ---------------------------------------------------------------------------
--- The men's sprites. Every look (six NVA, one Ranger, ...) is one
+-- The men's sprites. Every look (six Counter-LURPs, one Ranger, ...) is one
 -- sheet, assets/sprites/reconMen_<men><look>.png, cut into the game's body
 -- frames when Recon starts. Painted on the Modular Soldiers rig (HappiCroco).
 -- Each box is { x, y, width, height }; the soldier stands at its middle.
@@ -14,8 +14,8 @@ MEN.VC = {
   attack1={162,252,78,74}, reload1={240,252,78,74}, reload2={318,252,78,74}, reload4={396,252,80,74},
   reload8={476,252,66,74}, idle={542,252,72,70}, fragThrow1={0,330,68,68}, parry={68,330,60,68},
   aim={128,330,70,66} }
--- Local, Regional and Main Force: painted by hand on Modular Soldiers sheets (crew,
--- axis and axis), so their frames have their own sizes
+-- Local, Regional and Main Force and the NVA: painted by hand on Modular Soldiers
+-- sheets (Local Force on the crew one, the rest on the axis one), so their frames have their own sizes
 MEN.LF = {
   flat={0,0,78,172}, proneAim={78,0,74,122}, dead={152,0,94,116}, reload3={246,0,82,94},
   unjam1={328,0,80,94}, reload6={408,0,76,92}, unjam2={484,0,82,92}, faustToss={0,172,90,84},
@@ -40,8 +40,16 @@ MEN.MF = {
   idle={160,254,66,74}, parry={226,254,60,74}, reload1={286,254,80,74}, reload2={366,254,80,74},
   reload4={446,254,80,74}, reload8={526,254,66,74}, call={0,328,96,72}, fragThrow1={96,328,66,72},
   aim={162,328,68,70} }
+MEN.NVA = {
+  flat={0,0,82,164}, proneAim={82,0,76,132}, dead={158,0,94,116}, unjam1={252,0,88,106},
+  unjam2={340,0,90,104}, reload6={430,0,74,100}, reload3={504,0,86,92}, fragThrow3={0,164,82,90},
+  reload9={82,164,74,86}, attack3={156,164,94,84}, faustToss={250,164,90,84}, observe={340,164,88,80},
+  reload5={428,164,74,78}, reload7={502,164,74,78}, attack1={0,254,80,74}, fragThrow2={80,254,80,74},
+  idle={160,254,66,74}, parry={226,254,60,74}, reload1={286,254,80,74}, reload2={366,254,80,74},
+  reload4={446,254,80,74}, reload8={526,254,66,74}, call={0,328,96,72}, fragThrow1={96,328,66,72},
+  aim={162,328,68,70} }
 -- which boxes a unit's sheets are cut by (MEN.VC if not named here)
-MEN.BOXES = { lf = MEN.LF, rf = MEN.RF, mf = MEN.MF }
+MEN.BOXES = { lf = MEN.LF, rf = MEN.RF, mf = MEN.MF, nva = MEN.NVA }
 MEN.RANGER = {
   proneAim={0,0,74,132}, pinned={74,0,86,122}, dead={160,0,94,116}, faustFired={254,0,70,102},
   reload6={324,0,74,100}, bazooka={398,0,64,98}, brief={462,0,80,98}, unjam1={542,0,82,98},

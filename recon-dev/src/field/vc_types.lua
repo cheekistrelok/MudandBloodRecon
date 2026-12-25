@@ -5,7 +5,7 @@ V.units = {
   {id='lfvc', tag=V.TAG, name='Local Force VC', art=1, men='lf', looks=1, xp=10, combat=5, health=50, rank=1, support=1},
   {id='rfvc', tag='reconRFVC', name='Regional Force VC', art=2, men='rf', looks=1, xp=15, combat=8, health=55, rank=2, support=30},
   {id='mfvc', tag='reconMFVC', name='Main Force VC', art=3, men='mf', looks=1, xp=20, combat=12, health=60, rank=3, support=10},
-  {id='nva', tag='reconNVA', name='NVA Soldier', art=4, men='nva', looks=6, xp=25, combat=15, health=60, rank=4, support=50},
+  {id='nva', tag='reconNVA', name='NVA Soldier', art=4, men='nva', looks=1, xp=25, combat=15, health=60, rank=4, support=50},
   {id='commander', tag='reconCommander', name='VC Commander', art=5, men='co', looks=3, xp=50, combat=12, health=60, rank=5, support=1},
   {id='counter', tag='reconCounter', name='Counter-LURP', art=7, men='cl', looks=6, xp=60, combat=35, health=100, rank=4, support=50},
   {id='sniper', tag='reconSniper', name='VC Sniper', art=6, men='sn', looks=3, xp=30, combat=25, health=50, rank=3, support=0},
@@ -13,7 +13,7 @@ V.units = {
 V.byTag, V.byId = {}, {}
 -- Every look of a unit has its own sprite tag, so the game finds his frames,
 -- his corpse, his burns and his gibs by itself. The first look keeps the
--- unit's tag (reconNVA), the others add a number (reconNVA2 ... reconNVA6).
+-- unit's tag (reconCounter), the others add a number (reconCounter2 ... 6).
 function V.lookTag(u,n) return n>1 and u.tag..n or u.tag end
 for _,u in ipairs(V.units) do
   V.byId[u.id] = u

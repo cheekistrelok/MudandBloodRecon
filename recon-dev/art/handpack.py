@@ -18,7 +18,7 @@ for n in names:
     L[n]=(X,Y,w,h); X+=w; rh=max(rh,h)
 o=Image.new('RGBA',(640,Y+rh))
 for n,(x,y,w,h) in L.items(): o.paste(fr[n],(x,y))
-photo={'lf':1,'rf':2,'mf':3}[WHO]; o.save(R+f'Recon/assets/sprites/reconMen_{WHO}1.png'); fr['idle'].save(R+f'Recon/assets/sprites/reconVC{photo}Stand.png'); print(o.size)
+photo={'lf':1,'rf':2,'mf':3,'nva':4}[WHO]; o.save(R+f'Recon/assets/sprites/reconMen_{WHO}1.png'); fr['idle'].save(R+f'Recon/assets/sprites/reconVC{photo}Stand.png'); print(o.size)
 q=[f'{n}={{{x},{y},{w},{h}}}' for n,(x,y,w,h) in L.items()]; U=WHO.upper()
 block=f'MEN.{U} = {{\n'+',\n'.join('  '+', '.join(q[i:i+4]) for i in range(0,len(q),4))+' }\n'
 p=R+'recon-dev/src/field/uniforms.lua'; s=open(p,newline='').read(); a=s.find(f'MEN.{U} = {{')

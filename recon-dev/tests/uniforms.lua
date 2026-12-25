@@ -20,8 +20,8 @@ do
   local fire={}
   for _,st in ipairs(states) do _G['axis_'..st]=img('axis_'..st) end
   local tags=0
-  for _,u in ipairs(V.units) do for n=1,u.looks do tags=tags+1 _G['reconMen_'..u.men..n]=img(u.men..n,640,({lf=384,rf=400,mf=400})[u.men] or 398) end end
-  assert(tags==21)
+  for _,u in ipairs(V.units) do for n=1,u.looks do tags=tags+1 _G['reconMen_'..u.men..n]=img(u.men..n,640,({lf=384,rf=400,mf=400,nva=400})[u.men] or 398) end end
+  assert(tags==16)
   assert(V.installFrames(states))
   for _,u in ipairs(V.units) do for n=1,u.looks do
     local tag=V.lookTag(u,n)
@@ -33,8 +33,8 @@ do
     assert(QM_ReconIsBody(tag..'_dead'))
   end end
   assert(QM_ReconIsBody('reconP_dead') and not QM_ReconIsBody('axis_dead') and not QM_ReconIsBody('reconNVA7_dead'))
-  -- Local, Regional and Main Force have one look each, in their own boxes, for every man and in the intel photo
-  for id,men in pairs({lfvc='LF',rfvc='RF',mfvc='MF'}) do
+  -- Local, Regional and Main Force and the NVA have one look each, in their own boxes, for every man and in the intel photo
+  for id,men in pairs({lfvc='LF',rfvc='RF',mfvc='MF',nva='NVA'}) do
     local u=V.byId[id]
     for i=1,8 do assert(V.dealLook(u)==1) end
     assert(V.byTag[u.tag]==u and not V.byTag[u.tag..'2'])
@@ -56,12 +56,12 @@ do
   assert(not squad.GREEN.allied_deadBBQ and not squad.GREEN.allied_buringMan1 and not squad.GREEN.allied_crew)
   -- a pinned VC of a later look
   local gun={tag='ak47'}
-  local s={tag='reconNVA4',state='pinned',dead=0,x=10,y=20,rotation=0,flagged=10,weapon=gun}
+  local s={tag='reconCounter4',state='pinned',dead=0,x=10,y=20,rotation=0,flagged=10,weapon=gun}
   local p={deployedTroops={s}}
   local sw=V.hidePinnedGuns(p)
   assert(#sw==1 and gun.tag=='ak47ReconPin') gun.tag=sw[1][2]
   drawn={} V.drawPinned(p)
-  assert(drawn[1][1]==V.flat.reconNVA4 and drawn[#drawn][1]==V.flat.reconNVA4)
+  assert(drawn[1][1]==V.flat.reconCounter4 and drawn[#drawn][1]==V.flat.reconCounter4)
   -- the carry stands in for the carrier and gives him back
   for _,f in ipairs({'idle','aim','moving','moving2'}) do _G['reconCarry_'..f]=img(f,128,128) end
   local c={tag='allied',state='idle',dead=0,onFire=0,x=0,y=0,targetx=0,targety=0,reconCarry={},rotation=1}
