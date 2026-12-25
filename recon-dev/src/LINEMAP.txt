@@ -75,7 +75,7 @@
  17342-17634  field/orders.lua
  17635-18146  field/hvt.lua
  18147-18291  field/firebase.lua
- 18292-18896  field/objectives.lua
- 18897-19393  core/hitch.lua
- 19394-19903  core/install.lua
- 19904-20560  core/hooks.lua
+ 18292-18901  field/objectives.lua
+ 18902-19398  core/hitch.lua
+ 19399-19908  core/install.lua
+ 19909-20565  core/hooks.lua

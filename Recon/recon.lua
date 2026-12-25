@@ -18344,6 +18344,12 @@ local function finish(q,failed)
   if q.done or q.failed then return end
   q.failed,q.done=failed or false,not failed
 end
+-- In fixed-size mission groups, specialists replace line infantry.
+local function fixedComposition(n)
+  local ids=squad.VC.composition(n)
+  while #ids>n do table.remove(ids,1) end
+  return ids
+end
 local function troopGroup(x,y,n,goal,ids)
   local _,men=squad.VC.spawnGroup(x,y,n,not goal,goal and {goal.x,goal.y},90,ids)
   return men
@@ -18505,15 +18511,13 @@ local function task(k,goal)
   if k=='bda' then for i=2,goal do place(q,k) end
   elseif k=='attack' then
     q.stations=squad.FIREBASE.stations(q)
-    local _,guards=squad.VC.spawnGroup(o.x,o.y,8,true,nil,90,nil,q.stations)
+    local _,guards=squad.VC.spawnGroup(o.x,o.y,10,true,nil,90,fixedComposition(10),q.stations)
     q.men=guards
   elseif k=='pow' then
     q.men=troopGroup(o.x,o.y,4)
   elseif k=='peril' then
-    -- Support rolls replace line infantry so the whole cordon fits the count.
     local n=O.rng:random(10,20)
-    local ids=squad.VC.composition(n)
-    while #ids>n do table.remove(ids,1) end
+    local ids=fixedComposition(n)
     -- Sites have at least 850 px of margin. Leave 150 px for the AI map limits.
     local phase=math.rad(O.rng:random(0,359))
     local function post(i)
@@ -18661,7 +18665,8 @@ local function hold(p,q,near,dt)
   if near then q.held=q.held+dt end
   if q.waves<2 and q.held>=q.waves*42 then
     local from=approach(p,o,q.waves)
-    local wave=troopGroup(from.x,from.y,5,o)
+    local size=q.kind=='defend' and 10 or 5
+    local wave=troopGroup(from.x,from.y,size,o,q.kind=='defend' and fixedComposition(size) or nil)
     for _,t in ipairs(wave) do q.men[#q.men+1]=t end
     q.waves=q.waves+1
     R.topNote(o.label..': inbound from '..from.dir..'.')

@@ -211,13 +211,13 @@ do
   p.deco,p.groundType={},{}
   local q=init('attack')
   V.spawn=factory
-  assert(#q.men>=8 and #seenSpawn==#q.men)
+  assert(#q.men==10 and #seenSpawn==#q.men)
   local sections={}
   local corners=0
   for i,t in ipairs(q.men) do
     local slot=t.vc.station
     assert(slot and underCover(t) and t.x==seenSpawn[i].x and t.y==seenSpawn[i].y)
-    if i<=8 then
+    if i<=10 then
       assert(not sections[slot.section])
       sections[slot.section]=true
       if slot.section.kind=='sandbags' then corners=corners+1 end
@@ -261,7 +261,8 @@ for _,k in ipairs({'defend','village','phoenix'}) do
   O.update(p,1)
   local first=#q.men
   O.update(p,42)
-  assert(first>=5 and #q.men>=first+5)
+  if k=='defend' then assert(first==10 and #q.men==20)
+  else assert(first>=5 and #q.men>=first+5) end
   for _,t in ipairs(q.men) do
     assert((t.x-site.x)^2+(t.y-site.y)^2>1450^2)
     assert(t.vc.mode=='go' and t.vc.gx==site.x and t.vc.gy==site.y)
@@ -277,6 +278,14 @@ do
     for i=1,5 do ids[n+i]='counter' end
     return ids
   end
+  assert(#init('attack').men==10)
+  local defense=init('defend')
+  S.reveal(defense.site,a)
+  a.x,a.y=defense.site.x,defense.site.y
+  O.update(p,1)
+  assert(#defense.men==10)
+  O.update(p,42)
+  assert(#defense.men==20)
   for j=1,100 do
     seen.peril.seed=j*100001
     local team=init('peril')
