@@ -15951,7 +15951,7 @@ ST.KINDS = {
     hp = 20, garrison = { 100, 1, 6 }, intel = 3, range = 1600, name = 'minor camp site', abbr = 'CP' },
   relay = { img = 'reconStruct_relay', dead = 'reconStruct_relay_dead', chance = 10, r = 60, clear = 170,
     hp = 20, garrison = { 100, 1, 3 }, intel = 5, range = 1600, name = 'radio antenna', abbr = 'RA' },
-  defpos = { img = 'reconStruct_defpos', chance = 10, r = 110, clear = 'lane',
+  defpos = { img = 'reconStruct_defpos', size = 11, chance = 10, r = 110, clear = 'lane',
     cover = { 70, 60 }, garrison = { 100, 1, 6 }, intel = 3, range = 1600, name = 'fighting position', abbr = 'FP' },
   -- the dud goes off when a blast reaches it; the bomb's own crater is left
   uxo = { img = 'reconStruct_uxo', chance = 10, r = 40, clear = 'foot', hp = 1, boom = 'bombExplosion',
