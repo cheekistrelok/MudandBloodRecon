@@ -66,20 +66,16 @@ local function build()
     local h=k*2.4
     if frame~='aim' then
       bake(frame,72,76,function()
-        -- Foreshorten relaxed arms from above. Swing opposite the leading foot.
-        if k~=0 then
-          limb(shin,8*k,3,8*k,15,19)
-          foot(8*k,16,-math.pi/2,.65,k*.65)
-        end
+        -- Bury upper arms under the jacket. Keep feet hidden like infantry.
         for side=-1,1,2 do
           local swing=-side*k
-          local elbow=-5+swing*5
-          local wrist=6+swing*10
-          limb(arm,side*16,-9+swing*2,side*22,elbow,31)
-          limb(fore,side*22,elbow,side*21,wrist,30)
-          hand(side*20,wrist+2,-side*.2,.78)
+          local elbow=-1+swing*3
+          local wrist=10+swing*4
+          limb(arm,side*11,-4+swing,side*22,elbow,31)
+          limb(fore,side*22,elbow,side*17,wrist,30)
+          hand(side*16,wrist+1,-side*.35,.78)
         end
-        torso(0,-2,k*.13)
+        torso(0,-2,k*.095)
         head(0,5,k*.045,1.11)
       end)
     end
