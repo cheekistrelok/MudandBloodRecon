@@ -37,41 +37,54 @@ do
    assert(#seq==0)
    return tag
  end
- R.vcHeat=0
- assert(roll('nva',1,99,2,1)=='vcSvd')
- assert(roll('nva',1,99,2,2)=='vcMosinPU')
- assert(roll('lfvc',1,99,99,1)=='ak47')
- assert(roll('counter',1,49)=='vcMat49s')
- assert(roll('sniper',1,1)=='vcSvd' and roll('sniper',1,2)=='vcMosinPU')
- T.change(p,'vcWeaponStatus',-300)
- assert(T.value('vcWeaponStatus')==0 and roll('lfvc',1,99,1)=='vcMusket')
- assert(roll('mfvc',1,2)==RECON_WEAPONS.flash[99])
- for i,tag in ipairs({'vcRpd','vcDp','vcRp46'}) do
-   assert(roll('mfvc',1,4,i)==tag and roll('counter',1,50,97,i)==tag)
-   assert(roll('nva',1,4,i)==tag)
+ -- Exhaust every roll, including the boundaries between categories.
+ for i=1,100 do
+   assert(roll('sniper',i)==(i<=90 and 'vcMosinPU' or 'vcSvd'))
+   if i<=70 then assert(roll('counter',i)=='vcMat49s')
+   else assert(roll('counter',i,0)=='m16') end
  end
- local function chances(unit,heat)
-   local odds,total={},0
-   for _,row in ipairs(I.weaponTable(unit,{reconHeat=heat})) do
-     odds[row[1]]=row[2]
-     total=total+row[2]
+ for i=1,#RECON_WEAPONS.extra do assert(roll('counter',71,i)==RECON_WEAPONS.extra[i].tag) end
+ local function check(unit,total)
+   local counts={}
+   local n=0
+   love.math.random=function(a,b)
+     assert(a==1 and b==total)
+     n=n+1
+     return n
    end
-   assert(math.abs(total-100)<.001 and odds['Captured US weapon (any)']==1)
-   return odds
+   for i=1,total do
+     local tag=T.roll(unit)
+     local vc=false
+     for _,w in ipairs(RECON_WEAPONS.enemy) do if w.tag==tag then vc=true break end end
+     assert(vc,tag)
+     counts[tag]=(counts[tag] or 0)+1
+   end
+   local dossier={}
+   for _,row in ipairs(I.weaponTable(unit,p)) do dossier[row[1]]=row[2] end
+   for tag,count in pairs(counts) do
+     local name=reconWeaponByTag[tag].name
+     assert(math.abs(dossier[name]-100*count/total)<.0001)
+     dossier[name]=nil
+   end
+   assert(not next(dossier))
+   return counts
  end
- local sniper=chances('sniper',0)
- assert(sniper.SVD==49.5 and sniper['Mosin PU']==49.5)
- local regular=chances('nva',0)
- for _,name in ipairs({'RPD','DP-27','RP-46'}) do assert(math.abs(regular[name]-6.6)<.001) end
  R.vcHeat=100
- local all=chances('lfvc',100)
- for id=91,100 do
-   for i,tag in ipairs(T.issued[id]) do
-     local selectGun=#T.issued[id]>1 and i or nil
-     assert(roll('lfvc',1,99,id,selectGun)==tag and all[reconWeaponByTag[tag].name])
+ local localForce=check('lfvc',6710)
+ assert(not localForce.vcRpd and not localForce.vcDp and not localForce.vcRp46)
+ assert(not localForce.vcMusket and localForce.vcMosin==2760)
+ T.change(p,'vcWeaponStatus',-300)
+ assert(T.value('vcWeaponStatus')==0)
+ local expected={vcSks=1000,ak47=2590,vcMosin=2270,vcMosinPU=126,vcSvd=14,
+    vcRpd=90,vcDp=90,vcRp46=90,
+    vcMusket=245,vcBaikal=245,vcPps43=110,vcMat49=110}
+ for _,unit in ipairs({'nva','mfvc','rfvc','commander','lfvc'}) do
+   local counts=check(unit,unit=='lfvc' and 6710 or 6980)
+   for tag,n in pairs(expected) do
+     local excluded=unit=='lfvc' and (tag=='vcRpd' or tag=='vcDp' or tag=='vcRp46')
+     assert((counts[tag] or 0)==(excluded and 0 or n))
    end
  end
- for i=0,#RECON_WEAPONS.extra do assert(roll('nva',0,i)==(i==0 and 'm16' or RECON_WEAPONS.extra[i].tag)) end
  love.math.random=function(a,b) return b end
  local setup={base='m16',rounds=30,muzzle='supp',under='m203'}
  assert(reconBuild(RECON_WEAPONS.base,setup)=='m16')

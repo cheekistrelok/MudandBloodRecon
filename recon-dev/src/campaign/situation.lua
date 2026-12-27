@@ -2,7 +2,7 @@
 local situationRules={
   {'vcSupplyStatus','Readiness','Changes starting and maximum health for each enemy soldier, and adds 1 to his combat skill per %.','Fresh supplies arrived at enemy camps.'},
   {'vcTroopStatus','Troop strength','Changes the number of men available to the quick reaction force.','New recruits have reached the district.'},
-  {'vcWeaponStatus','Weapon quality','Positive values improve enemy equipment rolls. Negative values favor older equipment.','A shipment of new equipment crossed the border.'},
+  {'vcWeaponStatus','Weapon quality','Each point adds a 1% chance to replace a musket or Baikal with a Mosin rifle.','A shipment of new equipment crossed the border.'},
   {'vcCommsStatus','Communications','Changes how often enemy commanders issue orders.','New relay stations are on the air.'},
   {'vcRoadStatus','HCM trail','Changes how quickly enemy reinforcements arrive after a call.','Crews have reopened sections of the trail.'},
   {'vcVehicleStatus','Vehicle fleet','Raises the chance of another BTR-152 on later QRF calls. A road and eight available troops are required.','Fuel deliveries have increased across the district.'}
@@ -34,36 +34,55 @@ function situationRules.memo(p)
     text=row[4]..' Enemy '..row[2]:lower()..' increased by '..delta..'%. Review Tactical situation in the intel folder.',
     options=M.ack()})
 end
--- Keep Flash's chance of rolling each type of weapon. Split only the
--- sniper and machine gun slots, including heat, quality and counter-LURP rolls.
-local issued={}
-for id,tag in pairs(RECON_WEAPONS.flash) do issued[id]={tag} end
-issued[93][2]='vcMosinPU'
-issued[97][2],issued[97][3]='vcDp','vcRp46'
-situationRules.issued=issued
-local function issue(id)
-  local choices=issued[id]
-  return choices[#choices==1 and 1 or love.math.random(1,#choices)]
+-- Chart weights in hundredths of a percent. Omit the RPG, then normalize
+-- by the available total. Only Counter-LURPs can draw American weapons.
+local regular={
+  {'vcSks',1000},{'ak47',2590},{'vcMosin',2270}, -- M44
+  {'vcMosinPU',126},{'vcSvd',14},
+  {'vcRpd',90},{'vcDp',90},{'vcRp46',90},
+  {'vcMusket',245},{'vcBaikal',245}, -- other long guns
+  {'vcPps43',110},{'vcMat49',110}, -- remaining unlabelled 2.2%
+}
+local machineGun={vcRpd=true,vcDp=true,vcRp46=true}
+local sniper={{'vcMosinPU',90},{'vcSvd',10}}
+local counter={{'vcMat49s',70},{'american',30}}
+local cache={}
+
+-- Both the dossier and the actual issue roll read these same weights.
+function situationRules.distribution(unit,p)
+  if unit=='sniper' then return sniper,100 end
+  if unit=='counter' then return counter,100 end
+  local group=unit=='lfvc' and 'local' or 'regular'
+  local quality=math.min(100,situationRules.value('vcWeaponStatus',p))
+  local pool=cache[group]
+  if not pool or pool.quality~=quality then
+    pool={quality=quality,total=0}
+    local upgrade=math.floor(245*quality/100+.5)
+    for _,entry in ipairs(regular) do
+      local tag,n=entry[1],entry[2]
+      if group~='local' or not machineGun[tag] then
+        if tag=='vcMusket' or tag=='vcBaikal' then n=n-upgrade
+        elseif tag=='vcMosin' then n=n+2*upgrade end
+        if n>0 then
+          pool[#pool+1]={tag,n}
+          pool.total=pool.total+n
+        end
+      end
+    end
+    cache[group]=pool
+  end
+  return pool,pool.total
 end
 
-local basic={94,95,96,99}
-local regular={100,99,98,97,91}
-local elite={92,93}
 function situationRules.roll(unit)
-  local rnd=love.math.random
-  if rnd(0,99)==0 then
-    local i=rnd(0,#RECON_WEAPONS.extra)
-    return i==0 and RECON_WEAPONS.base.tag or RECON_WEAPONS.extra[i].tag
+  local pool,total=situationRules.distribution(unit)
+  local roll=love.math.random(1,total)
+  for _,entry in ipairs(pool) do
+    roll=roll-entry[2]
+    if roll<=0 then
+      if entry[1]~='american' then return entry[1] end
+      local i=love.math.random(0,#RECON_WEAPONS.extra)
+      return i==0 and RECON_WEAPONS.base.tag or RECON_WEAPONS.extra[i].tag
+    end
   end
-  if unit=='sniper' then return issue(93) end
-  if unit=='counter' then return issue(rnd(0,99)<50 and 92 or rnd(96,100)) end
-  local localForce=unit=='lfvc'
-  if localForce and rnd(0,99)<num(R.vcHeat,0) then return issue(rnd(91,100)) end
-  local status=situationRules.value('vcWeaponStatus')
-  local pool=localForce and basic or regular
-  if status~=0 and rnd(0,99)<math.abs(status) then
-    if status<0 and localForce then return issue(94) end
-    pool=status<0 and basic or (localForce and regular or elite)
-  end
-  return issue(pool[rnd(1,#pool)])
 end

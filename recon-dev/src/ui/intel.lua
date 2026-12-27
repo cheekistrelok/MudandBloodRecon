@@ -153,8 +153,7 @@ end
 -- document; every 5 bodies searched declassify one more section (the
 -- unit's name shows from the first): background and training, starting
 -- health, combat skill (both with the tactical situation's Readiness), and
--- the weapons issued (the spawn table, squad.STRAT.roll, with today's heat
--- and Weapon quality). Two pages.
+-- the weapons issued (the current spawn distribution). Two pages.
 I.UNITS = {
   lfvc = { file = '01', history = 'Village and hamlet guerrillas: the part-time militia of the Front. Most are farmers by day, '
     .. 'organised in squads and platoons around their own village, given a few weeks of training at a local camp. They '
@@ -189,39 +188,17 @@ local function wname(tag)
   return w and w.name or tostring(tag)
 end
 
--- the unit's weapons and their chances (as squad.STRAT.roll, which it mirrors)
-function I.weaponTable(id, p)
-  local T, ids = squad.STRAT, squad.STRAT.issued
-  local odds, order = {}, {}
-  local function add(choices, pr)
-    if pr <= 0 then return end
-    for _,tag in ipairs(choices) do
-      if not odds[tag] then odds[tag] = 0 order[#order + 1] = tag end
-      odds[tag] = odds[tag] + pr/#choices
-    end
+function I.weaponTable(id,p)
+  local pool,total=squad.STRAT.distribution(id,p)
+  local list={}
+  for _,entry in ipairs(pool) do
+    local name=entry[1]=='american' and 'Captured US weapon (any)' or wname(entry[1])
+    list[#list+1]={name,100*entry[2]/total}
   end
-  local rest = 0.99
-  if id == 'sniper' then add(ids[93], rest)
-  elseif id == 'counter' then
-    add(ids[92], rest * 0.5)
-    for k = 96, 100 do add(ids[k], rest * 0.5 / 5) end
-  else
-    local lf = id == 'lfvc'
-    if lf then
-      local h = clamp(num(p and p.reconHeat, 0), 0, 100) / 100
-      for k = 91, 100 do add(ids[k], rest * h / 10) end
-      rest = rest * (1 - h)
-    end
-    local s = clamp(T.value('vcWeaponStatus', p), 0, 100) / 100
-    local poolBasic, poolRegular, poolElite = { 94, 95, 96, 99 }, { 100, 99, 98, 97, 91 }, { 92, 93 }
-    local pool, up = lf and poolBasic or poolRegular, lf and poolRegular or poolElite
-    for _, k in ipairs(pool) do add(ids[k], rest * (1 - s) / #pool) end
-    for _, k in ipairs(up) do add(ids[k], rest * s / #up) end
-  end
-  local list = {}
-  for _, tag in ipairs(order) do list[#list + 1] = { wname(tag), odds[tag] * 100 } end
-  table.sort(list, function(a, b) return a[2] > b[2] end)
-  list[#list + 1] = { 'Captured US weapon (any)', 1 }
+  table.sort(list,function(a,b)
+    if a[2]==b[2] then return a[1]<b[1] end
+    return a[2]>b[2]
+  end)
   return list
 end
 
@@ -364,8 +341,10 @@ function I.drawDossier(g, p, hot)
         rect(g, faint, x + 10, yy + step - 3, 550, 1, .35)
         yy = yy + step
       end
-      local note = u.id == 'lfvc' and ('At heat ' .. math.floor(num(p.reconHeat, 0)) .. '; Weapon quality ') or 'Weapon quality '
-      intelLabel(g, note .. '+' .. math.floor(squad.STRAT.value('vcWeaponStatus', p)) .. '%.', x + 10, yy + 6, 560, 12, faint, 'left', true)
+      if u.id~='counter' and u.id~='sniper' then
+        local quality=math.floor(squad.STRAT.value('vcWeaponStatus',p))
+        intelLabel(g,'Weapon quality +'..quality..'%.',x+10,yy+6,560,12,faint,'left',true)
+      end
       return yy
     end, 12)
   end

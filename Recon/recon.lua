@@ -6113,7 +6113,7 @@ do  -- src/campaign/situation.lua
 local situationRules={
   {'vcSupplyStatus','Readiness','Changes starting and maximum health for each enemy soldier, and adds 1 to his combat skill per %.','Fresh supplies arrived at enemy camps.'},
   {'vcTroopStatus','Troop strength','Changes the number of men available to the quick reaction force.','New recruits have reached the district.'},
-  {'vcWeaponStatus','Weapon quality','Positive values improve enemy equipment rolls. Negative values favor older equipment.','A shipment of new equipment crossed the border.'},
+  {'vcWeaponStatus','Weapon quality','Each point adds a 1% chance to replace a musket or Baikal with a Mosin rifle.','A shipment of new equipment crossed the border.'},
   {'vcCommsStatus','Communications','Changes how often enemy commanders issue orders.','New relay stations are on the air.'},
   {'vcRoadStatus','HCM trail','Changes how quickly enemy reinforcements arrive after a call.','Crews have reopened sections of the trail.'},
   {'vcVehicleStatus','Vehicle fleet','Raises the chance of another BTR-152 on later QRF calls. A road and eight available troops are required.','Fuel deliveries have increased across the district.'}
@@ -6145,38 +6145,57 @@ function situationRules.memo(p)
     text=row[4]..' Enemy '..row[2]:lower()..' increased by '..delta..'%. Review Tactical situation in the intel folder.',
     options=M.ack()})
 end
--- Keep Flash's chance of rolling each type of weapon. Split only the
--- sniper and machine gun slots, including heat, quality and counter-LURP rolls.
-local issued={}
-for id,tag in pairs(RECON_WEAPONS.flash) do issued[id]={tag} end
-issued[93][2]='vcMosinPU'
-issued[97][2],issued[97][3]='vcDp','vcRp46'
-situationRules.issued=issued
-local function issue(id)
-  local choices=issued[id]
-  return choices[#choices==1 and 1 or love.math.random(1,#choices)]
+-- Chart weights in hundredths of a percent. Omit the RPG, then normalize
+-- by the available total. Only Counter-LURPs can draw American weapons.
+local regular={
+  {'vcSks',1000},{'ak47',2590},{'vcMosin',2270}, -- M44
+  {'vcMosinPU',126},{'vcSvd',14},
+  {'vcRpd',90},{'vcDp',90},{'vcRp46',90},
+  {'vcMusket',245},{'vcBaikal',245}, -- other long guns
+  {'vcPps43',110},{'vcMat49',110}, -- remaining unlabelled 2.2%
+}
+local machineGun={vcRpd=true,vcDp=true,vcRp46=true}
+local sniper={{'vcMosinPU',90},{'vcSvd',10}}
+local counter={{'vcMat49s',70},{'american',30}}
+local cache={}
+
+-- Both the dossier and the actual issue roll read these same weights.
+function situationRules.distribution(unit,p)
+  if unit=='sniper' then return sniper,100 end
+  if unit=='counter' then return counter,100 end
+  local group=unit=='lfvc' and 'local' or 'regular'
+  local quality=math.min(100,situationRules.value('vcWeaponStatus',p))
+  local pool=cache[group]
+  if not pool or pool.quality~=quality then
+    pool={quality=quality,total=0}
+    local upgrade=math.floor(245*quality/100+.5)
+    for _,entry in ipairs(regular) do
+      local tag,n=entry[1],entry[2]
+      if group~='local' or not machineGun[tag] then
+        if tag=='vcMusket' or tag=='vcBaikal' then n=n-upgrade
+        elseif tag=='vcMosin' then n=n+2*upgrade end
+        if n>0 then
+          pool[#pool+1]={tag,n}
+          pool.total=pool.total+n
+        end
+      end
+    end
+    cache[group]=pool
+  end
+  return pool,pool.total
 end
 
-local basic={94,95,96,99}
-local regular={100,99,98,97,91}
-local elite={92,93}
 function situationRules.roll(unit)
-  local rnd=love.math.random
-  if rnd(0,99)==0 then
-    local i=rnd(0,#RECON_WEAPONS.extra)
-    return i==0 and RECON_WEAPONS.base.tag or RECON_WEAPONS.extra[i].tag
+  local pool,total=situationRules.distribution(unit)
+  local roll=love.math.random(1,total)
+  for _,entry in ipairs(pool) do
+    roll=roll-entry[2]
+    if roll<=0 then
+      if entry[1]~='american' then return entry[1] end
+      local i=love.math.random(0,#RECON_WEAPONS.extra)
+      return i==0 and RECON_WEAPONS.base.tag or RECON_WEAPONS.extra[i].tag
+    end
   end
-  if unit=='sniper' then return issue(93) end
-  if unit=='counter' then return issue(rnd(0,99)<50 and 92 or rnd(96,100)) end
-  local localForce=unit=='lfvc'
-  if localForce and rnd(0,99)<num(R.vcHeat,0) then return issue(rnd(91,100)) end
-  local status=situationRules.value('vcWeaponStatus')
-  local pool=localForce and basic or regular
-  if status~=0 and rnd(0,99)<math.abs(status) then
-    if status<0 and localForce then return issue(94) end
-    pool=status<0 and basic or (localForce and regular or elite)
-  end
-  return issue(pool[rnd(1,#pool)])
 end
 end
 local SCENE_H, TABLE, DESK_MAP, DESK, SCREEN_TITLES, BACK_BTN, desk, image, deskReady, rollDesk, buildDeskMap, itemImage, drawProp, deskItemAt, drawWood, drawTitle; do  -- src/ui/desk.lua
@@ -12457,8 +12476,7 @@ end
 -- document; every 5 bodies searched declassify one more section (the
 -- unit's name shows from the first): background and training, starting
 -- health, combat skill (both with the tactical situation's Readiness), and
--- the weapons issued (the spawn table, squad.STRAT.roll, with today's heat
--- and Weapon quality). Two pages.
+-- the weapons issued (the current spawn distribution). Two pages.
 I.UNITS = {
   lfvc = { file = '01', history = 'Village and hamlet guerrillas: the part-time militia of the Front. Most are farmers by day, '
     .. 'organised in squads and platoons around their own village, given a few weeks of training at a local camp. They '
@@ -12493,39 +12511,17 @@ local function wname(tag)
   return w and w.name or tostring(tag)
 end
 
--- the unit's weapons and their chances (as squad.STRAT.roll, which it mirrors)
-function I.weaponTable(id, p)
-  local T, ids = squad.STRAT, squad.STRAT.issued
-  local odds, order = {}, {}
-  local function add(choices, pr)
-    if pr <= 0 then return end
-    for _,tag in ipairs(choices) do
-      if not odds[tag] then odds[tag] = 0 order[#order + 1] = tag end
-      odds[tag] = odds[tag] + pr/#choices
-    end
+function I.weaponTable(id,p)
+  local pool,total=squad.STRAT.distribution(id,p)
+  local list={}
+  for _,entry in ipairs(pool) do
+    local name=entry[1]=='american' and 'Captured US weapon (any)' or wname(entry[1])
+    list[#list+1]={name,100*entry[2]/total}
   end
-  local rest = 0.99
-  if id == 'sniper' then add(ids[93], rest)
-  elseif id == 'counter' then
-    add(ids[92], rest * 0.5)
-    for k = 96, 100 do add(ids[k], rest * 0.5 / 5) end
-  else
-    local lf = id == 'lfvc'
-    if lf then
-      local h = clamp(num(p and p.reconHeat, 0), 0, 100) / 100
-      for k = 91, 100 do add(ids[k], rest * h / 10) end
-      rest = rest * (1 - h)
-    end
-    local s = clamp(T.value('vcWeaponStatus', p), 0, 100) / 100
-    local poolBasic, poolRegular, poolElite = { 94, 95, 96, 99 }, { 100, 99, 98, 97, 91 }, { 92, 93 }
-    local pool, up = lf and poolBasic or poolRegular, lf and poolRegular or poolElite
-    for _, k in ipairs(pool) do add(ids[k], rest * (1 - s) / #pool) end
-    for _, k in ipairs(up) do add(ids[k], rest * s / #up) end
-  end
-  local list = {}
-  for _, tag in ipairs(order) do list[#list + 1] = { wname(tag), odds[tag] * 100 } end
-  table.sort(list, function(a, b) return a[2] > b[2] end)
-  list[#list + 1] = { 'Captured US weapon (any)', 1 }
+  table.sort(list,function(a,b)
+    if a[2]==b[2] then return a[1]<b[1] end
+    return a[2]>b[2]
+  end)
   return list
 end
 
@@ -12668,8 +12664,10 @@ function I.drawDossier(g, p, hot)
         rect(g, faint, x + 10, yy + step - 3, 550, 1, .35)
         yy = yy + step
       end
-      local note = u.id == 'lfvc' and ('At heat ' .. math.floor(num(p.reconHeat, 0)) .. '; Weapon quality ') or 'Weapon quality '
-      intelLabel(g, note .. '+' .. math.floor(squad.STRAT.value('vcWeaponStatus', p)) .. '%.', x + 10, yy + 6, 560, 12, faint, 'left', true)
+      if u.id~='counter' and u.id~='sniper' then
+        local quality=math.floor(squad.STRAT.value('vcWeaponStatus',p))
+        intelLabel(g,'Weapon quality +'..quality..'%.',x+10,yy+6,560,12,faint,'left',true)
+      end
       return yy
     end, 12)
   end
