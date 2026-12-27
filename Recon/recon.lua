@@ -19025,7 +19025,7 @@ local function escort(p,q,allies,dt)
           local d=math.sqrt(dist(a,b))
           local travel=math.min(dt*180,d-i*38)
           if travel>0 then
-            b.angle=math.atan2(b.y-a.y,a.x-b.x)
+            b.angle=math.atan2(b.x-a.x,a.y-b.y)
             b.stride=((b.stride or 0)+travel)%32
             b.frame=walkFrames[1+math.floor(b.stride/8)]
             b.x,b.y=b.x+(a.x-b.x)*travel/d,b.y+(a.y-b.y)*travel/d
