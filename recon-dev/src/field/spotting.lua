@@ -98,16 +98,28 @@ local function spotScan(p, a, allies, night)
   if a.reconScanTimer <= 0 then
     a.reconScanTimer = 1
     local range = Spot.range(a, night)
+    local function detects(t, tracked)
+      local d = spotDist(a, t)
+      return d <= range^2 and (tracked or d <= (200 * squad.VC.K)^2 or random(100) <= 30 + 5 * level + team)
+        and squad.VC.sees(a.x, a.y, t.x, t.y)
+    end
     for _, t in ipairs(p.deployedTroops or {}) do
-      if squad.VC.isUnit(t) and alive(t) and num(t.flagged, 0) <= 0 then
-        local d = spotDist(a, t)
-        if d <= range^2 and (d <= (200 * squad.VC.K)^2 or random(100) <= 30 + 5 * level + team)
-          and squad.VC.sees(a.x, a.y, t.x, t.y) then
-          t.flagged = 15
-          Spot.mark(t, a)
-        end
+      if squad.VC.isUnit(t) and alive(t) and num(t.flagged, 0) <= 0 and detects(t, false) then
+        t.flagged = 15
+        Spot.mark(t, a)
       end
     end
+    -- Refresh a known contact only on clear sight. A lost contact must be rolled again.
+    local function vehicle(v, shilka)
+      if not v or v.dead or not detects(v, num(v.seenT,0)>0) then return end
+      v.seenT = 15
+      if shilka and not v.spotted then
+        v.spotted = true
+        R.topNote(tostring(a.name or 'A Ranger') .. ": \"Tracked vehicle! It's the Shilka!\"")
+      end
+    end
+    vehicle(R.qrf and R.qrf.btr)
+    vehicle(squad.HVT.zsu, true)
   end
   if a.reconDiscoveryTimer > 0 then return end
   a.reconDiscoveryTimer = (200 - level * 10 - team) / 20

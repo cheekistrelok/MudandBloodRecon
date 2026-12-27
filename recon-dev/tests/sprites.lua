@@ -18,6 +18,8 @@ for _,frame in ipairs({'idle','moving','moving2','dead','carry_idle','carry_movi
  check('reconPOW_'..frame)
 end
 check('reconBTR152')
+check('reconZIL151')
+check('reconDShK')
 for i=1,16 do check('btr152_debris'..i) end
 for k,w in pairs(W) do
  if w.vanilla then check('top_'..k) check('side_'..k) end

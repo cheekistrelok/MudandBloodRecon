@@ -5,7 +5,7 @@ local situationRules={
   {'vcWeaponStatus','Weapon quality','Each point adds a 1% chance to replace a musket or Baikal with a Mosin rifle.','A shipment of new equipment crossed the border.'},
   {'vcCommsStatus','Communications','Changes how often enemy commanders issue orders.','New relay stations are on the air.'},
   {'vcRoadStatus','HCM trail','Changes how quickly enemy reinforcements arrive after a call.','Crews have reopened sections of the trail.'},
-  {'vcVehicleStatus','Vehicle fleet','Raises the chance of another BTR-152 on later QRF calls. A road and eight available troops are required.','Fuel deliveries have increased across the district.'}
+  {'vcVehicleStatus','Vehicle fleet','Raises the chance of another BTR-152 or ZIL-151 on later QRF calls. A road and eight available troops are required.','Fuel deliveries have increased across the district.'}
 }
 squad.STRAT=situationRules
 function situationRules.value(key,p)

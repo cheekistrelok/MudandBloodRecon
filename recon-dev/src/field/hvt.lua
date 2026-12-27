@@ -333,7 +333,7 @@ local function zsuWaypoint(z)
   end
 end
 
-local function zsuHit(p, t, dmg)
+function H.vehicleHit(p, t, dmg)
   t.health = num(t.health, 0) - dmg
   if type(spawnBlood) == 'function' then pcall(spawnBlood, t) end
   if t.health <= 0 then
@@ -349,17 +349,6 @@ function H.zsuUpdate(p, dt)
   z.cool = z.cool - dt
   z.flash = math.max(0, num(z.flash, 0) - dt)
   z.seenT = math.max(0, num(z.seenT, 0) - dt)
-  -- seen by the squad: shown for 20 s
-  for _, a in ipairs(squad.VC.alive(p)) do
-    local d2 = (a.x - z.x) ^ 2 + (a.y - z.y) ^ 2
-    if d2 < 300 * 300 or (d2 < 1100 * 1100 and squad.VC.sees(a.x, a.y, z.x, z.y)) then
-      if not z.spotted then
-        z.spotted = true
-        R.topNote(tostring(a.name or 'A Ranger') .. ': "Tracked vehicle! It\'s the Shilka!"')
-      end
-      z.seenT = 20
-    end
-  end
   -- target: a Huey in reach, else a Ranger it sees
   local tx, ty, kind, who
   if HELI.active and HELI.phase ~= 'crash' and (HELI.x - z.x) ^ 2 + (HELI.y - z.y) ^ 2 < H.ZSU_AA * H.ZSU_AA then
@@ -383,13 +372,12 @@ function H.zsuUpdate(p, dt)
       z.cool = rnd(30, 60) / 10
       z.flash, z.tx, z.ty = 0.35, tx, ty
       HELI.loudAt('reconZsuFire', z.x, z.y, 1)
-      z.seenT = math.max(z.seenT, 8)
       if kind == 'air' then
         if rnd(1, 100) <= 35 then HELI.critical(p) end
         HELI.soundAt('metalHit' .. rnd(1, 6), HELI.x, HELI.y, 0.9)
       else
         for _, a in ipairs(squad.VC.alive(p)) do
-          if (a.x - tx) ^ 2 + (a.y - ty) ^ 2 < 90 * 90 and rnd(1, 100) <= 45 then zsuHit(p, a, rnd(20, 60)) end
+          if (a.x - tx) ^ 2 + (a.y - ty) ^ 2 < 90 * 90 and rnd(1, 100) <= 45 then H.vehicleHit(p, a, rnd(20, 60)) end
         end
       end
     end
@@ -436,7 +424,6 @@ function H.blast(p, x, y, reach, e)
   local r = reach + 60
   if (z.x - x) ^ 2 + (z.y - y) ^ 2 > r * r then return end
   z.hp = z.hp - (num(e.atDamage, 0) + num(e.blastDamage, 0) * 0.5)
-  z.seenT = math.max(num(z.seenT, 0), 8)
   if z.hp <= 0 then
     z.dead = true
     if R.mission then R.mission.assets=num(R.mission.assets,0)+1 end

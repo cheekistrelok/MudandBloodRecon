@@ -4,6 +4,21 @@ local f=assert(io.open('../Recon/recon.lua','rb'))
 local src=f:read('*a') f:close()
 return assert(loadstring(src..'\n'..[=[
 local Q,B=squad.QRF,squad.BTR
+local roll=B.rollVehicle
+local random=love.math.random
+local zilCount,gunCount=0,0
+for i=1,100 do
+  for j=1,100 do
+    local n=0
+    love.math.random=function() n=n+1 return n==1 and i or j end
+    local zil,armed=roll()
+    if zil then zilCount=zilCount+1 end
+    if armed then assert(zil) gunCount=gunCount+1 end
+  end
+end
+assert(zilCount==5000 and gunCount==1500)
+love.math.random=random
+B.rollVehicle=function() return false,false end
 local p={deployedTroops={},particles={},deco={},explosions={}}
 player=p
 R.mapW,R.mapH=4000,4000
@@ -87,8 +102,25 @@ q,v=start(vertical,8,1650,2900)
 assert(q.pool==0 and v.y>4000 and calls[#calls]:find('south'))
 Q.update(p,5)
 assert(math.abs(v.y-3356)<.001,v.y)
-p.deployedTroops[1]={x=1400,y=3356,health=100,faction='allied',playerControlled=1}
+p.deployedTroops[1]={x=1400,y=3356,health=100,reconSkills={},reconDiscoveryTimer=100,reconScanTimer=0,faction='allied',playerControlled=1}
 Q.update(p,.25)
+local clear=false
+squad.VC.sees=function() return clear end
+squad.HVT.zsu={x=v.x,y=v.y,spotted=true}
+squad.SPOT.update(p,1)
+assert(not B.visible() and not squad.HVT.zsu.seenT)
+clear=true
+squad.SPOT.update(p,1)
+assert(B.visible()==v and squad.HVT.zsu.seenT==15)
+squad.HVT.zsu=nil
+clear=false
+assert(v.seenT==15)
+v.seenT=.001
+B.update(p,.002,q)
+squad.SPOT.update(p,1)
+assert(not B.visible())
+clear=true
+squad.SPOT.update(p,1)
 assert(B.visible()==v)
 B.drawWorld()
 assert(draws==26)
@@ -128,6 +160,39 @@ Q.update(p,.25)
 assert(q.btr.y<prev and q.btr.men)
 Q.update(p,10)
 assert(not q.btr.men and math.abs(q.btr.y-160)<.001 and #p.deployedTroops==16)
+B.rollVehicle=function() return true,false end
+q,v=start(road,8,900,1000)
+assert(v.zil and not v.gun and v.hp==60 and #v.men==8)
+hit(v.x,v.y,10)
+assert(not B.visible() and v.hp==50)
+hit(v.x,v.y,50)
+assert(not q.btr and #gibs==16 and #p.particles==25)
+B.rollVehicle=function() return true,true end
+q,v=start(road,8,1600,1000)
+B.update(p,3,q)
+local a={x=v.x,y=v.y+600,faction='allied',health=100,playerControlled=1}
+p.deployedTroops[1]=a
+local shots=0
+HELI.soundAt=function(name) assert(name=='fifty') shots=shots+1 end
+clear=false
+B.update(p,1,q)
+assert(shots==0)
+clear=true
+local angle=v.gun.angle
+love.math.random=function(lo,hi) return hi and lo or 1 end
+for i=1,30 do
+  B.update(p,.05,q)
+  if shots>0 then break end
+end
+love.math.random=random
+assert(shots==1 and a.health==80 and v.gun.angle~=angle and not B.visible())
+v.seenT=1
+reconZIL151,reconDShK=image,image
+love.graphics.line,love.graphics.circle=noop,noop
+B.drawWorld()
+a.reconAboard=true
+B.update(p,12,q)
+assert(shots==1 and not v.men and #p.deployedTroops==9)
 squad.VC.reset()
 assert(not B.visible())
 print('BTR: routing, dispatch, passengers, visibility, exit, casualties and debris OK')
