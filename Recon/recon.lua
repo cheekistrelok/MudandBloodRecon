@@ -6211,7 +6211,7 @@ local cache={}
 function situationRules.distribution(unit,p)
   if unit=='sniper' then return sniper,100 end
   if unit=='counter' then return counter,100 end
-  local group=unit=='lfvc' and 'local' or 'regular'
+  local group=(unit=='lfvc' or unit=='daccong') and 'local' or 'regular'
   local quality=math.min(100,situationRules.value('vcWeaponStatus',p))
   local pool=cache[group]
   if not pool or pool.quality~=quality then
@@ -12557,10 +12557,13 @@ I.UNITS = {
   sniper = { file = '07', history = 'Marksmen picked from the regular units and trained in sniper courses: concealment, range '
     .. 'estimation and patience. They work alone or in pairs to cover trails and landing zones, harass, and pin a '
     .. 'patrol down for the units moving in behind it.' },
+  daccong = { file = '08', history = 'Sappers trained to slip through the wire at firebases and airfields. They travel light, '
+    .. 'with mud and charcoal rubbed into bare skin. Patrols report little warning before four stick grenades land in quick '
+    .. 'succession. Once the grenades are gone, the sapper fights with his issued weapon.' },
 }
 I.EVERY = 5
 I.SLOTS = { { 156, 254, -.05 }, { 304, 252, .04 }, { 156, 388, .03 }, { 304, 386, -.04 },
-  { 528, 214, .05 }, { 694, 212, -.03 }, { 611, 352, .02 } }
+  { 528, 214, .05 }, { 694, 212, -.03 }, { 528, 352, .02 }, { 694, 352, -.04 } }
 
 local function searched(p, id) return math.floor(num(p and p.reconEnemyIntel and p.reconEnemyIntel[id], 0)) end
 local function wname(tag)
@@ -12600,7 +12603,7 @@ end
 -- Older files have search counts only. Give them a representative
 -- weapon from the unit's pool until a new search records the actual one.
 local issue={lfvc='vcMosin',rfvc='vcSks',mfvc='ak47',nva='vcRpd',
-  commander='vcMat49',counter='vcMat49s',sniper='vcSvd'}
+  commander='vcMat49',counter='vcMat49s',sniper='vcSvd',daccong='vcMosin'}
 function I.portraitWeapon(p,u)
   local tag=p.reconIntelWeapons and p.reconIntelWeapons[u.id]
   local gun=tag and rawget(_G,'top_'..tag)
@@ -13424,6 +13427,7 @@ function squad.VC.make(s,id,weapon)
   -- Readiness: +1 combat for each % (negative: less), never under 1
   s.skill=math.max(1,u.combat+math.floor(squad.STRAT.value('vcSupplyStatus')))
   s.helmet=0
+  if id=='daccong' then s.frags=0 end -- only the scripted volley owns grenades
   if type(s.weapon)~='table' then s.weapon={} end
   weaponCreator(s.weapon,weapon or squad.STRAT.roll(u.id))
   return s
@@ -13510,7 +13514,7 @@ MEN.SN = {
   reload8={400,264,62,70}, aim={462,264,64,66}, parry={526,264,56,66}, call={0,334,96,64},
   idle={96,334,66,64} }
 -- which boxes a unit's sheets are cut by
-MEN.BOXES = { lf = MEN.LF, rf = MEN.RF, mf = MEN.MF, nva = MEN.NVA, co = MEN.CO, sn = MEN.SN, cl = MEN.CL }
+MEN.BOXES = { lf = MEN.LF, dc = MEN.LF, rf = MEN.RF, mf = MEN.MF, nva = MEN.NVA, co = MEN.CO, sn = MEN.SN, cl = MEN.CL }
 MEN.RANGER = {
   proneAim={0,0,68,126}, dead={68,0,94,116}, pinned={162,0,80,112}, unjam1={242,0,92,108},
   brief={334,0,80,106}, analyze={414,0,74,104}, unjam2={488,0,94,104}, faustFired={0,126,80,102},
@@ -13597,6 +13601,7 @@ V.units = {
   {id='commander', tag='reconCommander', name='VC Commander', art=5, men='co', looks=1, xp=50, combat=12, health=60, rank=5, support=1},
   {id='counter', tag='reconCounter', name='Counter-LURP', art=7, men='cl', looks=1, xp=60, combat=35, health=100, rank=4, support=50},
   {id='sniper', tag='reconSniper', name='VC Sniper', art=6, men='sn', looks=1, xp=30, combat=25, health=50, rank=3, support=0},
+  {id='daccong', tag='reconDacCong', name='Dac Cong', art=8, men='dc', looks=1, xp=10, combat=5, health=50, rank=1, support=1},
 }
 V.byTag, V.byId = {}, {}
 -- Each unit has one look now; more can be added (looks=, and a sheet for each).
@@ -13842,6 +13847,10 @@ end
 function squad.VC.clampX(x) return clamp(x, 150, R.mapW - 150) end
 function squad.VC.clampY(y) return clamp(y, 150, R.mapH - 150) end
 
+function squad.VC.rollSapper()
+  return love.math.random(0,99)==0
+end
+
 -- a group of n at (x, y): patrol (default) or hold a post
 function squad.VC.spawnGroup(x, y, n, guard, goal, spread, ids, stations, guardPost)
   spread = spread or 250
@@ -13857,6 +13866,8 @@ function squad.VC.spawnGroup(x, y, n, guard, goal, spread, ids, stations, guardP
     -- Mounted troops already have a weapon when they enter the map.
     local id,weapon=member,nil
     if type(member)=='table' then id,weapon=member.id,member.weapon end
+    -- Roll once per field infantryman, including vehicle dismounts.
+    if squad.VC.rollSapper() then id,weapon='daccong',nil end
     local station=stations and stations[#made+1]
     local sx,sy
     if guardPost then sx,sy=guardPost(#made+1)
@@ -15151,6 +15162,45 @@ end
 end
 do  -- src/field/vc_ai.lua
 -- ---- the VC ----------------------------------------------------------------
+-- A sapper uses the normal contact and last-seen logic. Hold rifle fire
+-- while closing. The volley runs every frame, independent of staggered AI.
+local function sapperClose(s,v,seen)
+  if s.reconUnit~='daccong' or s.sapperSpent or v.mode~='fight' then return false end
+  if not v.lastx or num(s.pinned,0)~=0 or num(s.onFire,0)>0 then return false end
+  v.station=nil
+  s.patrolTimer=2
+  s.targetx,s.targety=v.lastx,v.lasty
+  if seen and (s.x-seen.x)^2+(s.y-seen.y)^2<=240^2 then
+    s.sapperSpent=true
+    s.volley={time=0,n=0,x=seen.x,y=seen.y}
+    s.targetx,s.targety=s.x,s.y
+  end
+  return true
+end
+
+function squad.VC.volley(s,index,dt)
+  local b=s.volley
+  if not b then return end
+  if not alive(s) or num(s.pinned,0)~=0 or num(s.onFire,0)>0 then
+    s.volley=nil
+    return
+  end
+  s.targetx,s.targety=s.x,s.y
+  s.rotation=math.atan2(s.x-b.x,b.y-s.y)
+  b.time=b.time+dt
+  while b.n<4 and b.time+1e-7 >= (b.n+1)*.25 do
+    b.n=b.n+1
+    -- Native Axis throwFrag selects fragGrenade2, including sound and fuse.
+    s.frags=1
+    throwFrag(index,nil,b.x+love.math.random(-35,35),b.y+love.math.random(-35,35))
+    s.frags=0
+  end
+  if b.n==4 then s.volley=nil return end
+  -- Keep the native animation timer from issuing an extra throw.
+  s.state='fragThrow'..(1+math.min(2,math.floor((b.time%0.25)*12)))
+  s.stateTimer=2
+end
+
 function squad.VC.brain(p, s, allies, dt)
   local v = s.vc
   local rnd = love.math.random
@@ -15245,6 +15295,7 @@ function squad.VC.brain(p, s, allies, dt)
     v.mode, v.t = 'noise', 20
     v.gx, v.gy = v.lastx or s.x, v.lasty or s.y
   end
+  if sapperClose(s,v,seen) then return end
   -- A garrison can break and flee, but otherwise fights from its sandbags.
   if v.station and v.station.section.destroyed then
     v.station=squad.FIREBASE.replacement(s)
@@ -15507,7 +15558,7 @@ function squad.VC.update(p, dt)
   -- the VC, a quarter of them each frame
   R.vcTick = (num(R.vcTick, 0) % 4) + 1
   local idx = 0
-  for _, s in ipairs(p.deployedTroops or {}) do
+  for index, s in ipairs(p.deployedTroops or {}) do
     if squad.VC.isUnit(s) and not s.reconGunner then
       if R.mission and num(s.shots,0)>num(s.reconCountedShots,0) then
         R.mission.enemyShots=num(R.mission.enemyShots,0)+s.shots-num(s.reconCountedShots,0)
@@ -15522,7 +15573,9 @@ function squad.VC.update(p, dt)
           R.vcGroups[gid] = { x = s.x, y = s.y, hx = s.x, hy = s.y }
           s.vc = { postGoal = s.reconUnit=='counter' and {s.x,s.y} or nil, group = gid, ox = 0, oy = 0, mode = 'patrol', t = 0, morale = 80, lastHealth = num(s.health, 50) }
         end
-        if (idx % 4) + 1 == R.vcTick then
+        if s.volley then
+          squad.VC.volley(s,index,dt)
+        elseif (idx % 4) + 1 == R.vcTick then
           local ok, err = pcall(squad.VC.brain, p, s, allies, dt * 4)
           if not ok then log('VC AI error: ' .. tostring(err)) s.vc.mode = 'patrol' end
         elseif s.vc.mode ~= 'fight' then
@@ -15578,7 +15631,7 @@ end
 
 -- your soldiers no longer panic and run: at no morale they are pinned
 function squad.VC.noPanic(native, soldier, ...)
-  if session and type(soldier)=='table' and (soldier.reconAboard or soldier.reconGunner) then return end
+  if session and type(soldier)=='table' and (soldier.reconAboard or soldier.reconGunner or soldier.volley) then return end
   if session and type(soldier) == 'table' and soldier.faction == 'allied'
     and num(soldier.playerControlled, 0) == 1 and num(soldier.morale, 1) <= 0
     and soldier.spec ~= 'commando' and soldier.spec ~= 'sarge' and num(soldier.dead, 0) == 0 then
@@ -15700,6 +15753,7 @@ local function spotScan(p, a, allies, night)
     local function detects(t, tracked)
       local d = spotDist(a, t)
       return d <= range^2 and (tracked or d <= (200 * squad.VC.K)^2 or random(100) <= 30 + 5 * level + team)
+        and (t.reconUnit~='daccong' or random(3)==1)
         and squad.VC.sees(a.x, a.y, t.x, t.y)
     end
     for _, t in ipairs(p.deployedTroops or {}) do
@@ -18370,12 +18424,10 @@ function H.spawn_commander(field, lzx, lzy, h)
   local ids = { 'commander' }
   for i = 1, rnd(4, 6) do ids[#ids + 1] = (i <= 2) and 'mfvc' or pick({ 'mfvc', 'nva', 'rfvc' }) end
   local _, made = squad.VC.spawnGroup(x, y, #ids, true, nil, 120, ids)
-  for _, s in ipairs(made or {}) do
-    if s.reconUnit == 'commander' then
-      s.tag = squad.VC.byId.commander.tag     -- the man in the photograph
-      s.reconHVT, s.name = true, h.name
-      s.trackName = h.name
-    end
+  -- The first slot is the named target even on a sapper replacement.
+  local leader=made and made[1]
+  if leader then
+    leader.reconHVT,leader.name,leader.trackName=true,h.name,h.name
   end
   log('HVT commander placed with ' .. (#ids - 1) .. ' guards.')
 end
@@ -18447,7 +18499,7 @@ end
 -- ---- deaths --------------------------------------------------------------------------
 function H.died(p, s)
   if not s.reconHVT or H.done then return end
-  if H.target == 'commander' and s.reconUnit == 'commander' then
+  if H.target == 'commander' then
     H.complete('(killed)')
   elseif H.target == 'counter' and H.team then
     for _, m in ipairs(H.team) do
@@ -20252,6 +20304,7 @@ function install()
       -- a VC only sees in front of him
       local vcLook = session and type(shooter) == 'table' and squad.VC.isUnit(shooter) and type(target) == 'table'
         and target.faction == 'allied' and type(target.x) == 'number'
+      if vcLook and shooter.reconUnit=='daccong' and (not shooter.sapperSpent or shooter.volley) then return false end
       if vcLook and shooter.vc and shooter.vc.hiddenMedals and shooter.vc.hiddenMedals[target] then return false end
       if vcLook and not squad.VC.inCone(shooter, target.x, target.y) then return false end
       -- not alerted: he has to win his stealth roll first (squad.VC.brain)

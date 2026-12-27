@@ -229,6 +229,7 @@ function squad.VC.make(s,id,weapon)
   -- Readiness: +1 combat for each % (negative: less), never under 1
   s.skill=math.max(1,u.combat+math.floor(squad.STRAT.value('vcSupplyStatus')))
   s.helmet=0
+  if id=='daccong' then s.frags=0 end -- only the scripted volley owns grenades
   if type(s.weapon)~='table' then s.weapon={} end
   weaponCreator(s.weapon,weapon or squad.STRAT.roll(u.id))
   return s

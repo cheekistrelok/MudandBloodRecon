@@ -17,6 +17,8 @@ check('reconC4Charge')
 for _,frame in ipairs({'idle','moving','moving2','dead','carry_idle','carry_moving','carry_moving2','carry_aim'}) do
  check('reconPOW_'..frame)
 end
+check('reconMen_dc1')
+check('reconVC8Stand')
 check('reconBTR152')
 check('reconZIL151')
 check('reconDShK')

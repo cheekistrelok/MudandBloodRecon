@@ -20,8 +20,8 @@ do
   local fire={}
   for _,st in ipairs(states) do _G['axis_'..st]=img('axis_'..st) end
   local tags=0
-  for _,u in ipairs(V.units) do for n=1,u.looks do tags=tags+1 _G['reconMen_'..u.men..n]=img(u.men..n,640,({lf=384,rf=400,mf=400,nva=400,co=400,cl=400,sn=398})[u.men]) end end
-  assert(tags==7)
+  for _,u in ipairs(V.units) do for n=1,u.looks do tags=tags+1 _G['reconMen_'..u.men..n]=img(u.men..n,640,({lf=384,dc=384,rf=400,mf=400,nva=400,co=400,cl=400,sn=398})[u.men]) end end
+  assert(tags==8)
   assert(V.installFrames(states))
   for _,u in ipairs(V.units) do for n=1,u.looks do
     local tag=V.lookTag(u,n)

@@ -66,7 +66,7 @@ MEN.SN = {
   reload8={400,264,62,70}, aim={462,264,64,66}, parry={526,264,56,66}, call={0,334,96,64},
   idle={96,334,66,64} }
 -- which boxes a unit's sheets are cut by
-MEN.BOXES = { lf = MEN.LF, rf = MEN.RF, mf = MEN.MF, nva = MEN.NVA, co = MEN.CO, sn = MEN.SN, cl = MEN.CL }
+MEN.BOXES = { lf = MEN.LF, dc = MEN.LF, rf = MEN.RF, mf = MEN.MF, nva = MEN.NVA, co = MEN.CO, sn = MEN.SN, cl = MEN.CL }
 MEN.RANGER = {
   proneAim={0,0,68,126}, dead={68,0,94,116}, pinned={162,0,80,112}, unjam1={242,0,92,108},
   brief={334,0,80,106}, analyze={414,0,74,104}, unjam2={488,0,94,104}, faustFired={0,126,80,102},

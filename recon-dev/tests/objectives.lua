@@ -297,6 +297,8 @@ for _,k in ipairs({'defend','village','phoenix'}) do
 end
 -- Seeded cordons fit the requested total even with an extra support group.
 do
+  local roll=squad.VC.rollSapper
+  squad.VC.rollSapper=function() return false end
   local original,seed=squad.VC.composition,seen.peril.seed
   local counts={}
   squad.VC.composition=function(n)
@@ -335,6 +337,7 @@ do
   for n=10,20 do assert(counts[n],n) end
   squad.VC.composition,seen.peril.seed=original,seed
   assert(#init('pow').men==4)
+  squad.VC.rollSapper=roll
 end
 local lostTeam=init('peril')
 for _,t in ipairs(lostTeam.relief) do t.dead=1 end

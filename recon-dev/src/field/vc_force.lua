@@ -97,6 +97,10 @@ end
 function squad.VC.clampX(x) return clamp(x, 150, R.mapW - 150) end
 function squad.VC.clampY(y) return clamp(y, 150, R.mapH - 150) end
 
+function squad.VC.rollSapper()
+  return love.math.random(0,99)==0
+end
+
 -- a group of n at (x, y): patrol (default) or hold a post
 function squad.VC.spawnGroup(x, y, n, guard, goal, spread, ids, stations, guardPost)
   spread = spread or 250
@@ -112,6 +116,8 @@ function squad.VC.spawnGroup(x, y, n, guard, goal, spread, ids, stations, guardP
     -- Mounted troops already have a weapon when they enter the map.
     local id,weapon=member,nil
     if type(member)=='table' then id,weapon=member.id,member.weapon end
+    -- Roll once per field infantryman, including vehicle dismounts.
+    if squad.VC.rollSapper() then id,weapon='daccong',nil end
     local station=stations and stations[#made+1]
     local sx,sy
     if guardPost then sx,sy=guardPost(#made+1)

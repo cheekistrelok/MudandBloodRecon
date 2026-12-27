@@ -319,6 +319,7 @@ function install()
       -- a VC only sees in front of him
       local vcLook = session and type(shooter) == 'table' and squad.VC.isUnit(shooter) and type(target) == 'table'
         and target.faction == 'allied' and type(target.x) == 'number'
+      if vcLook and shooter.reconUnit=='daccong' and (not shooter.sapperSpent or shooter.volley) then return false end
       if vcLook and shooter.vc and shooter.vc.hiddenMedals and shooter.vc.hiddenMedals[target] then return false end
       if vcLook and not squad.VC.inCone(shooter, target.x, target.y) then return false end
       -- not alerted: he has to win his stealth roll first (squad.VC.brain)

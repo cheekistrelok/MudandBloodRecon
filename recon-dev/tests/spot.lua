@@ -113,4 +113,13 @@ assert(not JUNGLE.blocks(0,100,500,100) and not JUNGLE.blocks(500,100,0,100))
 assert(JUNGLE.blocks(0,100,750,100))
 hut.kind='wall'
 assert(JUNGLE.blocks(0,100,500,100))
+-- Even inside automatic range, only one of three sapper checks succeeds.
+local dc={x=100,y=0,tag='reconDacCong',reconUnit='daccong',faction='axis',health=50}
+p.deployedTroops={a,dc}
+for dice=3,1,-1 do
+  love.math.random=function() return dice end
+  a.reconScanTimer,a.reconDiscoveryTimer=0,100
+  S.update(p,1)
+  assert((dc.flagged==15)==(dice==1))
+end
 return 'Spot tests passed'

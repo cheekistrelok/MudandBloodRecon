@@ -9,6 +9,7 @@ V.units = {
   {id='commander', tag='reconCommander', name='VC Commander', art=5, men='co', looks=1, xp=50, combat=12, health=60, rank=5, support=1},
   {id='counter', tag='reconCounter', name='Counter-LURP', art=7, men='cl', looks=1, xp=60, combat=35, health=100, rank=4, support=50},
   {id='sniper', tag='reconSniper', name='VC Sniper', art=6, men='sn', looks=1, xp=30, combat=25, health=50, rank=3, support=0},
+  {id='daccong', tag='reconDacCong', name='Dac Cong', art=8, men='dc', looks=1, xp=10, combat=5, health=50, rank=1, support=1},
 }
 V.byTag, V.byId = {}, {}
 -- Each unit has one look now; more can be added (looks=, and a sheet for each).

@@ -4,6 +4,8 @@ local f=assert(io.open('../Recon/recon.lua','rb'))
 local src=f:read('*a') f:close()
 return assert(loadstring(src..'\n'..[=[
 local Q,B=squad.QRF,squad.BTR
+-- Pin the replacement roll for the passenger identity assertions.
+squad.VC.rollSapper=function() return false end
 local roll=B.rollVehicle
 local random=love.math.random
 local zilCount,gunCount=0,0

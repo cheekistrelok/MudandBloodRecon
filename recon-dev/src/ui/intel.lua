@@ -177,10 +177,13 @@ I.UNITS = {
   sniper = { file = '07', history = 'Marksmen picked from the regular units and trained in sniper courses: concealment, range '
     .. 'estimation and patience. They work alone or in pairs to cover trails and landing zones, harass, and pin a '
     .. 'patrol down for the units moving in behind it.' },
+  daccong = { file = '08', history = 'Sappers trained to slip through the wire at firebases and airfields. They travel light, '
+    .. 'with mud and charcoal rubbed into bare skin. Patrols report little warning before four stick grenades land in quick '
+    .. 'succession. Once the grenades are gone, the sapper fights with his issued weapon.' },
 }
 I.EVERY = 5
 I.SLOTS = { { 156, 254, -.05 }, { 304, 252, .04 }, { 156, 388, .03 }, { 304, 386, -.04 },
-  { 528, 214, .05 }, { 694, 212, -.03 }, { 611, 352, .02 } }
+  { 528, 214, .05 }, { 694, 212, -.03 }, { 528, 352, .02 }, { 694, 352, -.04 } }
 
 local function searched(p, id) return math.floor(num(p and p.reconEnemyIntel and p.reconEnemyIntel[id], 0)) end
 local function wname(tag)
@@ -220,7 +223,7 @@ end
 -- Older files have search counts only. Give them a representative
 -- weapon from the unit's pool until a new search records the actual one.
 local issue={lfvc='vcMosin',rfvc='vcSks',mfvc='ak47',nva='vcRpd',
-  commander='vcMat49',counter='vcMat49s',sniper='vcSvd'}
+  commander='vcMat49',counter='vcMat49s',sniper='vcSvd',daccong='vcMosin'}
 function I.portraitWeapon(p,u)
   local tag=p.reconIntelWeapons and p.reconIntelWeapons[u.id]
   local gun=tag and rawget(_G,'top_'..tag)

@@ -53,7 +53,7 @@ local cache={}
 function situationRules.distribution(unit,p)
   if unit=='sniper' then return sniper,100 end
   if unit=='counter' then return counter,100 end
-  local group=unit=='lfvc' and 'local' or 'regular'
+  local group=(unit=='lfvc' or unit=='daccong') and 'local' or 'regular'
   local quality=math.min(100,situationRules.value('vcWeaponStatus',p))
   local pool=cache[group]
   if not pool or pool.quality~=quality then

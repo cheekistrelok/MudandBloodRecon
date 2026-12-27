@@ -16,7 +16,7 @@ do
     assert(V.spawn(3000,3100,u.id))
     local s=p.deployedTroops[i]
     assert(s.reconUnit==u.id and s.name==u.name and V.isUnit(s) and reconWeaponByTag[s.weapon.tag])
-    assert(s.reconTrackExperience==u.xp and s.skill==({5,8,12,15,12,35,25})[i] and s.health==({50,55,60,60,60,100,50})[i] and s.maxHealth==s.health)
+    assert(s.reconTrackExperience==u.xp and s.skill==({5,8,12,15,12,35,25,5})[i] and s.health==({50,55,60,60,60,100,50,50})[i] and s.maxHealth==s.health)
   end
   for i=1,5 do V.update(p,.1) end
   R.orderDelay=0
@@ -37,6 +37,41 @@ do
       assert(v>=a and v<=b)
       return v
     end
+  end
+  do
+    for n=0,99 do
+      forced({n})
+      assert(V.rollSapper()==(n==0))
+    end
+    love.math.random=rnd
+    assert(squad.STRAT.distribution('daccong')==squad.STRAT.distribution('lfvc'))
+    local roll,throw=V.rollSapper,throwFrag
+    V.rollSapper=function() return true end
+    local _,made=V.spawnGroup(3000,3000,1,false,nil,0,{{id='nva',weapon='vcRp46'}})
+    V.rollSapper=roll
+    local sap=made[1]
+    assert(sap.reconUnit=='daccong' and sap.frags==0 and sap.weapon.tag~='vcRp46')
+    local a={x=3000,y=3400,health=100}
+    R.tension=30
+    sap.rotation=0
+    V.brain(p,sap,{a},.04)
+    assert(not sap.volley and sap.targety==3400)
+    a.y=3200
+    V.brain(p,sap,{a},.04)
+    assert(sap.volley and sap.sapperSpent)
+    local throws=0
+    throwFrag=function(i,gear,x,y)
+      assert(p.deployedTroops[i]==sap and sap.frags==1 and math.abs(x-a.x)<=35 and math.abs(y-a.y)<=35)
+      throws=throws+1
+    end
+    for i=1,24 do
+      V.volley(sap,#p.deployedTroops,.05)
+      assert(throws==math.min(4,math.floor(i/5)))
+    end
+    V.brain(p,sap,{a},.04)
+    assert(not sap.volley and sap.frags==0)
+    throwFrag=throw
+    R.tension=0
   end
   R.vcHeat=100
   for i=1,4 do

@@ -17,3 +17,7 @@ Rescue missions
   Run LOVE on the rescue directory to bake the eight reconPOW_* frames.
   The survivor uses rescue/parts_POW.png. The carrier uses lrrp_parts.png.
   The bake writes only the rescue frames to Recon/assets/sprites.
+
+Dac Cong
+  From recon-dev/art, run python sapper/poses.py then love sapper.
+  The baker uses crewposes.json and the Local Force frame boxes in the compiled mod.

@@ -223,12 +223,10 @@ function H.spawn_commander(field, lzx, lzy, h)
   local ids = { 'commander' }
   for i = 1, rnd(4, 6) do ids[#ids + 1] = (i <= 2) and 'mfvc' or pick({ 'mfvc', 'nva', 'rfvc' }) end
   local _, made = squad.VC.spawnGroup(x, y, #ids, true, nil, 120, ids)
-  for _, s in ipairs(made or {}) do
-    if s.reconUnit == 'commander' then
-      s.tag = squad.VC.byId.commander.tag     -- the man in the photograph
-      s.reconHVT, s.name = true, h.name
-      s.trackName = h.name
-    end
+  -- The first slot is the named target even on a sapper replacement.
+  local leader=made and made[1]
+  if leader then
+    leader.reconHVT,leader.name,leader.trackName=true,h.name,h.name
   end
   log('HVT commander placed with ' .. (#ids - 1) .. ' guards.')
 end
@@ -300,7 +298,7 @@ end
 -- ---- deaths --------------------------------------------------------------------------
 function H.died(p, s)
   if not s.reconHVT or H.done then return end
-  if H.target == 'commander' and s.reconUnit == 'commander' then
+  if H.target == 'commander' then
     H.complete('(killed)')
   elseif H.target == 'counter' and H.team then
     for _, m in ipairs(H.team) do

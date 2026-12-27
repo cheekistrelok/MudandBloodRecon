@@ -101,6 +101,7 @@ local function spotScan(p, a, allies, night)
     local function detects(t, tracked)
       local d = spotDist(a, t)
       return d <= range^2 and (tracked or d <= (200 * squad.VC.K)^2 or random(100) <= 30 + 5 * level + team)
+        and (t.reconUnit~='daccong' or random(3)==1)
         and squad.VC.sees(a.x, a.y, t.x, t.y)
     end
     for _, t in ipairs(p.deployedTroops or {}) do

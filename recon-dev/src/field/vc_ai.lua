@@ -1,5 +1,44 @@
 --@export (none)
 -- ---- the VC ----------------------------------------------------------------
+-- A sapper uses the normal contact and last-seen logic. Hold rifle fire
+-- while closing. The volley runs every frame, independent of staggered AI.
+local function sapperClose(s,v,seen)
+  if s.reconUnit~='daccong' or s.sapperSpent or v.mode~='fight' then return false end
+  if not v.lastx or num(s.pinned,0)~=0 or num(s.onFire,0)>0 then return false end
+  v.station=nil
+  s.patrolTimer=2
+  s.targetx,s.targety=v.lastx,v.lasty
+  if seen and (s.x-seen.x)^2+(s.y-seen.y)^2<=240^2 then
+    s.sapperSpent=true
+    s.volley={time=0,n=0,x=seen.x,y=seen.y}
+    s.targetx,s.targety=s.x,s.y
+  end
+  return true
+end
+
+function squad.VC.volley(s,index,dt)
+  local b=s.volley
+  if not b then return end
+  if not alive(s) or num(s.pinned,0)~=0 or num(s.onFire,0)>0 then
+    s.volley=nil
+    return
+  end
+  s.targetx,s.targety=s.x,s.y
+  s.rotation=math.atan2(s.x-b.x,b.y-s.y)
+  b.time=b.time+dt
+  while b.n<4 and b.time+1e-7 >= (b.n+1)*.25 do
+    b.n=b.n+1
+    -- Native Axis throwFrag selects fragGrenade2, including sound and fuse.
+    s.frags=1
+    throwFrag(index,nil,b.x+love.math.random(-35,35),b.y+love.math.random(-35,35))
+    s.frags=0
+  end
+  if b.n==4 then s.volley=nil return end
+  -- Keep the native animation timer from issuing an extra throw.
+  s.state='fragThrow'..(1+math.min(2,math.floor((b.time%0.25)*12)))
+  s.stateTimer=2
+end
+
 function squad.VC.brain(p, s, allies, dt)
   local v = s.vc
   local rnd = love.math.random
@@ -94,6 +133,7 @@ function squad.VC.brain(p, s, allies, dt)
     v.mode, v.t = 'noise', 20
     v.gx, v.gy = v.lastx or s.x, v.lasty or s.y
   end
+  if sapperClose(s,v,seen) then return end
   -- A garrison can break and flee, but otherwise fights from its sandbags.
   if v.station and v.station.section.destroyed then
     v.station=squad.FIREBASE.replacement(s)
@@ -356,7 +396,7 @@ function squad.VC.update(p, dt)
   -- the VC, a quarter of them each frame
   R.vcTick = (num(R.vcTick, 0) % 4) + 1
   local idx = 0
-  for _, s in ipairs(p.deployedTroops or {}) do
+  for index, s in ipairs(p.deployedTroops or {}) do
     if squad.VC.isUnit(s) and not s.reconGunner then
       if R.mission and num(s.shots,0)>num(s.reconCountedShots,0) then
         R.mission.enemyShots=num(R.mission.enemyShots,0)+s.shots-num(s.reconCountedShots,0)
@@ -371,7 +411,9 @@ function squad.VC.update(p, dt)
           R.vcGroups[gid] = { x = s.x, y = s.y, hx = s.x, hy = s.y }
           s.vc = { postGoal = s.reconUnit=='counter' and {s.x,s.y} or nil, group = gid, ox = 0, oy = 0, mode = 'patrol', t = 0, morale = 80, lastHealth = num(s.health, 50) }
         end
-        if (idx % 4) + 1 == R.vcTick then
+        if s.volley then
+          squad.VC.volley(s,index,dt)
+        elseif (idx % 4) + 1 == R.vcTick then
           local ok, err = pcall(squad.VC.brain, p, s, allies, dt * 4)
           if not ok then log('VC AI error: ' .. tostring(err)) s.vc.mode = 'patrol' end
         elseif s.vc.mode ~= 'fight' then
@@ -427,7 +469,7 @@ end
 
 -- your soldiers no longer panic and run: at no morale they are pinned
 function squad.VC.noPanic(native, soldier, ...)
-  if session and type(soldier)=='table' and (soldier.reconAboard or soldier.reconGunner) then return end
+  if session and type(soldier)=='table' and (soldier.reconAboard or soldier.reconGunner or soldier.volley) then return end
   if session and type(soldier) == 'table' and soldier.faction == 'allied'
     and num(soldier.playerControlled, 0) == 1 and num(soldier.morale, 1) <= 0
     and soldier.spec ~= 'commando' and soldier.spec ~= 'sarge' and num(soldier.dead, 0) == 0 then
