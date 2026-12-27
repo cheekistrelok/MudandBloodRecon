@@ -104,7 +104,7 @@ local function spotScan(p, a, allies, night)
         and squad.VC.sees(a.x, a.y, t.x, t.y)
     end
     for _, t in ipairs(p.deployedTroops or {}) do
-      if squad.VC.isUnit(t) and alive(t) and num(t.flagged, 0) <= 0 and detects(t, false) then
+      if squad.VC.isUnit(t) and not t.reconGunner and alive(t) and num(t.flagged, 0) <= 0 and detects(t, false) then
         t.flagged = 15
         Spot.mark(t, a)
       end
@@ -113,6 +113,10 @@ local function spotScan(p, a, allies, night)
     local function vehicle(v, shilka)
       if not v or v.dead or not detects(v, num(v.seenT,0)>0) then return end
       v.seenT = 15
+      if v.gunner and alive(v.gunner) then
+        v.gunner.flagged=15
+        Spot.mark(v.gunner,a)
+      end
       if shilka and not v.spotted then
         v.spotted = true
         R.topNote(tostring(a.name or 'A Ranger') .. ": \"Tracked vehicle! It's the Shilka!\"")

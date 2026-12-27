@@ -171,7 +171,9 @@ B.rollVehicle=function() return true,true end
 q,v=start(road,8,1600,1000)
 B.update(p,3,q)
 local a={x=v.x,y=v.y+600,faction='allied',health=100,playerControlled=1}
-p.deployedTroops[1]=a
+local gunner=assert(v.gunner)
+assert(gunner==p.deployedTroops[1] and gunner.reconUnit=='nva' and gunner.health==60 and #v.men==8)
+p.deployedTroops[2]=a
 local shots=0
 HELI.soundAt=function(name) assert(name=='fifty') shots=shots+1 end
 clear=false
@@ -192,7 +194,31 @@ love.graphics.line,love.graphics.circle=noop,noop
 B.drawWorld()
 a.reconAboard=true
 B.update(p,12,q)
-assert(shots==1 and not v.men and #p.deployedTroops==9)
+assert(shots==1 and not v.men and #p.deployedTroops==10 and v.gunner==gunner)
+assert(math.abs(gunner.x-v.x)<140 and math.abs(gunner.y-v.y)<100)
+a.reconAboard=nil
+a.x,a.y,a.reconSkills,a.reconScanTimer,a.reconDiscoveryTimer=v.x,v.y+100,{},0,100
+squad.SPOT.update(p,1)
+assert(gunner.flagged==15 and gunner.reconSpotted and B.visible()==v)
+gunner.health=0
+local hp=v.hp
+B.update(p,.05,q)
+assert(not v.gunner and v.hp==hp and R.mission.vcKills==1)
+local x=v.x
+B.update(p,1,q)
+assert(shots==1 and x~=v.x and R.mission.vcKills==1)
+hit(v.x,v.y,100)
+assert(R.mission.vcKills==1 and not q.btr)
+q,v=start(road,8,1600,1000)
+gunner=v.gunner
+hit(v.x,v.y,100)
+assert(not q.btr and gunner.dead==1 and R.mission.vcKills==9 and #gibs==25)
+q,v=start(road,8,1600,1000)
+gunner=v.gunner
+B.update(p,20,q)
+assert(v.gunner==gunner and not v.men)
+B.update(p,20,q)
+assert(not q.btr and gunner.dead==1 and R.mission.vcKills==0)
 squad.VC.reset()
 assert(not B.visible())
 print('BTR: routing, dispatch, passengers, visibility, exit, casualties and debris OK')

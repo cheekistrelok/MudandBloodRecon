@@ -28,7 +28,11 @@ function squad.VC.hidePinnedGuns(p)
   if not squad.VC.pinnedImg then return swapped end
   for _, s in ipairs(p and p.deployedTroops or {}) do
     local w = s.weapon
-    if squad.VC.flat[s.tag] and squad.VC.PINNED[s.state] and type(w) == 'table' and type(w.tag) == 'string' then
+    if s.reconGunner and alive(s) then
+      -- Draw only the mounted pose above the truck, never a rifle underneath.
+      swapped[#swapped+1]={s,'flagged',s.flagged}
+      s.flagged=0
+    elseif squad.VC.flat[s.tag] and squad.VC.PINNED[s.state] and type(w) == 'table' and type(w.tag) == 'string' then
       swapped[#swapped + 1] = { w, w.tag }
       w.tag = squad.VC.pinTag(w.tag)
     end
@@ -45,7 +49,7 @@ function squad.VC.drawPinned(p)
   local showAll = num(rawget(_G, 'showEnemy'), 0) == 1
   for _, s in ipairs(p.deployedTroops or {}) do
     local body = squad.VC.flat[s.tag]
-    if body and squad.VC.PINNED[s.state] and num(s.dead,0)==0 and type(s.x)=='number'
+    if body and not s.reconGunner and squad.VC.PINNED[s.state] and num(s.dead,0)==0 and type(s.x)=='number'
       and (num(s.flagged,0)>0 or showAll) then
       local bw,bh = body:getDimensions()
       local a = showAll and 1 or math.min(1,s.flagged*100/255)

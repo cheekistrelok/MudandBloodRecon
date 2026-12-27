@@ -1,5 +1,6 @@
 --@export (none)
--- Road-borne QRF. Only dismounted men belong in deployedTroops. The carrier
+-- Road-borne QRF. Passengers join infantry on dismount. The exposed gunner
+-- is targetable throughout the trip. The carrier
 -- follows the actual road (including culverts), never the game's free-roaming AI.
 local B = {}
 squad.BTR = B
@@ -61,6 +62,37 @@ local function world(v,x,y)
   return v.x+x*c-y*s,v.y+x*s+y*c
 end
 
+-- Keep a normal axis infantry target behind the grips, with the turret
+-- controlling his position and fire instead of a second infantry weapon.
+local GRIP=22
+local GUN_TRUCK_SEATS={7,35,108,136}
+local function mount(v)
+  local t=v.gunner
+  local x,y=world(v,71,-2)
+  local a=v.gun.angle
+  t.x,t.y=x-GRIP*math.cos(a),y-GRIP*math.sin(a)
+  t.rotation,t.flagged=a-math.pi/2,v.seenT
+  t.targetx,t.targety,t.speed,t.patrolTimer=t.x,t.y,0,2
+  t.state,t.stateTimer='idle',2
+end
+
+-- Preserve native troop indices for pending shots. An exiting operator
+-- leaves no corpse or kill credit. A dead operator cannot be counted twice.
+local function detach(v,reason)
+  local t=v.gunner
+  if not t then return end
+  v.gunner=nil
+  v.gun.flash,v.gun.burst=0,0
+  if not alive(t) or reason=='blast' then
+    squad.VC.countKills(1)
+    if reason=='blast' and alive(t) then fakeGib(t.x,t.y,'axis') end
+  end
+  if reason then
+    t.dead,t.health,t.flagged,t.onFire=1,-230,0,0
+    t.x,t.y=-4096,-4096
+  end
+end
+
 function B.dispatch(p,q)
   if q.btr or q.pool<CAPACITY or not R.road then return false end
   -- First eligible wave rides in. Later calls can draw another carrier.
@@ -76,18 +108,27 @@ function B.dispatch(p,q)
   v.name=v.armed and 'ZIL-151 DShK' or v.zil and 'ZIL-151' or 'BTR-152'
   v.maxHp=v.zil and 60 or ARMOUR
   v.men,v.hp,v.seenT={},v.maxHp,0
-  if v.armed then v.gun={angle=v.rot+math.pi,cool=1,burst=0,flash=0} end
+  if v.armed then
+    if not squad.VC.spawn(v.x,v.y,'nva','ak47') then return false end
+    v.gun={angle=v.rot+math.pi,cool=1,burst=0,flash=0}
+    v.gunner=p.deployedTroops[#p.deployedTroops]
+    v.gunner.reconGunner,v.gunner.name=true,'NVA DShK gunner'
+    R.vcSpawned=num(R.vcSpawned,0)+1
+    mount(v)
+  end
   for row=-1,1,2 do
     for i=0,3 do
       v.men[#v.men+1]={id='nva',weapon=squad.STRAT.roll('nva'),
-        x=v.zil and 15+i*36 or (8+i*207)*SCALE,y=row*((v.zil and 25 or 20)+love.math.random(-1,1)),
+        x=v.armed and GUN_TRUCK_SEATS[i+1] or v.zil and 15+i*36 or (8+i*207)*SCALE,
+        y=row*((v.armed and 28 or v.zil and 25 or 20)+love.math.random(-1,1)),
         rot=(row==1 and math.pi or 0)+love.math.random()*.26-.13}
     end
   end
   q.btr,q.sentBTR,q.pool=v,true,q.pool-CAPACITY
   local side=v.axis==1 and (first and 'west' or 'east') or (first and 'north' or 'south')
-  log('QRF: '..v.name..' from the '..side..', eight NVA aboard. Pool: '..q.pool)
-  RADIO.incoming(p,'TOC: Recon, heads up. '..v.name..' inbound on the road from the '..side..'. Eight NVA in back, over.')
+  local cargo=v.armed and 'Eight NVA plus a gunner' or 'Eight NVA in back'
+  log('QRF: '..v.name..' from the '..side..', '..cargo..'. Pool: '..q.pool)
+  RADIO.incoming(p,'TOC: Recon, heads up. '..v.name..' inbound on the road from the '..side..'. '..cargo..', over.')
   return true
 end
 
@@ -144,14 +185,19 @@ function B.update(p,dt,q)
   local step=SPEED*dt
   position(v,v.s+clamp(v.goal-v.s,-step,step))
   if math.abs(v.s-v.goal)<.001 then
-    if v.men then unload(v) else q.btr=nil return end
+    if v.men then unload(v) else detach(v,'exit') q.btr=nil return end
   end
   v.seenT=math.max(0,v.seenT-dt)
-  if v.gun then gunUpdate(p,v,dt) end
+  if v.gunner then
+    if not alive(v.gunner) then detach(v) return end
+    gunUpdate(p,v,dt)
+    mount(v)
+  end
 end
 
 local function destroy(p,v)
   R.qrf.btr=nil
+  detach(v,'blast')
   if R.mission then R.mission.assets=num(R.mission.assets,0)+1 end
   if v.men then
     squad.VC.countKills(#v.men)
@@ -217,19 +263,23 @@ function B.drawWorld()
   g.draw(truck,0,0,0,SCALE,SCALE,w,h)
   if v.men then
     local bx,by=body:getWidth()/2,body:getHeight()/2
+    local size=v.armed and .44 or .5
     for _,m in ipairs(v.men) do
       local gun=rawget(_G,'top_'..m.weapon) or top_ak47
       g.setColor(0,0,0,.42)
-      g.draw(body,m.x+2,m.y+3,m.rot,.52,.52,bx,by)
+      g.draw(body,m.x+2,m.y+3,m.rot,size+.02,size+.02,bx,by)
       g.setColor(1,1,1)
       g.draw(gun,m.x,m.y,m.rot-1.1,1,1,gun:getWidth()/2+2,gun:getHeight()/2)
-      g.draw(body,m.x,m.y,m.rot,.5,.5,bx,by)
+      g.draw(body,m.x,m.y,m.rot,size,size,bx,by)
     end
   end
   if v.gun then
     local gun=v.gun
     g.translate(71,-2)
     g.rotate(gun.angle-v.rot)
+    if v.gunner and alive(v.gunner) then
+      g.draw(body,-GRIP,0,-math.pi/2,.5,.5,body:getWidth()/2,body:getHeight()/2)
+    end
     g.draw(reconDShK,0,0,0,1.55,-1.55,62,23)
     if gun.flash>0 then
       g.setColor(1,.8,.3,.9)
@@ -246,7 +296,14 @@ function B.hud(g,p,mx,my)
   if not v or distance2(v,squad.VC.mouseWorld(p,mx,my))>0 then return false end
   g.setFont(font(13))
   local cargo=v.men and '8 NVA aboard' or 'Empty'
-  outlinedText(g,string.format('%s  /  %s  /  Armour %d of %d\nUse explosives or air support.',v.name,cargo,v.hp,v.maxHp),
+  local hint='Use explosives or air support.'
+  if v.gun then
+    if v.gunner and alive(v.gunner) then
+      cargo=v.men and '8 + gunner' or 'Gunner'
+      hint=string.format('Gunner: %d HP. Target with small arms.',v.gunner.health)
+    else hint='Gunner killed. DShK disabled.' end
+  end
+  outlinedText(g,string.format('%s  /  %s  /  Armour %d of %d\n%s',v.name,cargo,v.hp,v.maxHp,hint),
     clamp(mx+16,4,942),clamp(my-40,4,600),330,'left',.98,.88,.57,1)
   return true
 end

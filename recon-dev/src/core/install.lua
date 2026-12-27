@@ -304,6 +304,7 @@ function install()
   end)
   for _, name in ipairs({ 'los2', 'los3' }) do
     wrap(name, function(native, shooter, target, ...)
+      if session and type(shooter)=='table' and shooter.reconGunner then return false end
       if session and ((type(shooter)=='table' and shooter.reconAboard) or (type(target)=='table' and target.reconAboard)) then return false end
       if session and JUNGLE.active and type(shooter) == 'table' and type(target) == 'table'
         and type(shooter.x) == 'number' and type(target.x) == 'number'

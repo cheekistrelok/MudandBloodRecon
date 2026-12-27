@@ -357,7 +357,7 @@ function squad.VC.update(p, dt)
   R.vcTick = (num(R.vcTick, 0) % 4) + 1
   local idx = 0
   for _, s in ipairs(p.deployedTroops or {}) do
-    if squad.VC.isUnit(s) then
+    if squad.VC.isUnit(s) and not s.reconGunner then
       if R.mission and num(s.shots,0)>num(s.reconCountedShots,0) then
         R.mission.enemyShots=num(R.mission.enemyShots,0)+s.shots-num(s.reconCountedShots,0)
         s.reconCountedShots=s.shots
@@ -427,7 +427,7 @@ end
 
 -- your soldiers no longer panic and run: at no morale they are pinned
 function squad.VC.noPanic(native, soldier, ...)
-  if session and type(soldier)=='table' and soldier.reconAboard then return end
+  if session and type(soldier)=='table' and (soldier.reconAboard or soldier.reconGunner) then return end
   if session and type(soldier) == 'table' and soldier.faction == 'allied'
     and num(soldier.playerControlled, 0) == 1 and num(soldier.morale, 1) <= 0
     and soldier.spec ~= 'commando' and soldier.spec ~= 'sarge' and num(soldier.dead, 0) == 0 then
