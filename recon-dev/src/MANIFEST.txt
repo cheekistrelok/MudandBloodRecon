@@ -58,6 +58,7 @@ field/vc.lua
 field/uniforms.lua
 field/vc_types.lua
 field/vc_force.lua
+field/btr.lua
 field/qrf.lua
 field/traps.lua
 field/knife.lua

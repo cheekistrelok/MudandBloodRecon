@@ -590,6 +590,7 @@ love.run = function(...)
       elseif not squad.EnemyTracks.hud(g, p) then
         local okHh, overH = pcall(squad.HVT.hud, g, p, love.mouse.getPosition())
         local okSh, overStruct = true, okHh and overH
+        if not overStruct then okSh, overStruct = pcall(squad.BTR.hud,g,p,love.mouse.getPosition()) end
         if not overStruct then okSh, overStruct = pcall(squad.STRUCT.hud, g, p) end
         if not (okSh and overStruct) then pcall(squad.VC.drawHud, g, p) end
       end

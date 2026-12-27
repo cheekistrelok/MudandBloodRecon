@@ -215,7 +215,7 @@ function squad.VC.install()
   return true
 end
 
-function squad.VC.make(s,id)
+function squad.VC.make(s,id,weapon)
   local u = squad.VC.byId[id] or squad.VC.units[1]
   s.tag,s.name,s.reconUnit=squad.VC.lookTag(u,squad.VC.dealLook(u)),u.name,u.id
   s.trackName=(u.id=='nva' and 'an ' or 'a ')..u.name
@@ -226,11 +226,11 @@ function squad.VC.make(s,id)
   s.skill=math.max(1,u.combat+math.floor(squad.STRAT.value('vcSupplyStatus')))
   s.helmet=0
   if type(s.weapon)~='table' then s.weapon={} end
-  weaponCreator(s.weapon,squad.STRAT.roll(u.id))
+  weaponCreator(s.weapon,weapon or squad.STRAT.roll(u.id))
   return s
 end
 
-function squad.VC.spawn(x, y, id)
+function squad.VC.spawn(x, y, id, weapon)
   local p = currentPlayer()
   if not p or type(spawnAxisTroops) ~= 'function' or type(p.deployedTroops) ~= 'table' then
     return false, 'The game cannot spawn soldiers here.'
@@ -238,7 +238,7 @@ function squad.VC.spawn(x, y, id)
   local before = #p.deployedTroops
   spawnAxisTroops(x, y, '')
   if #p.deployedTroops <= before then return false, 'No soldier was made.' end
-  squad.VC.make(p.deployedTroops[#p.deployedTroops],id)
+  squad.VC.make(p.deployedTroops[#p.deployedTroops],id,weapon)
   return true
 end
 

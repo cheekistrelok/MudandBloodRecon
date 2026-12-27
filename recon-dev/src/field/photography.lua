@@ -73,6 +73,8 @@ function Photo.count(p,x,y)
   for _,s in ipairs(squad.STRUCT.live) do
     if s.spotted and not s.destroyed and Photo.asset(s) then count(s) end
   end
+  local truck=squad.BTR.visible()
+  if truck then count(truck) end
   local z=squad.HVT.zsu
   if z and not z.dead and num(z.seenT,0)>0 then count(z) end
   local q=squad.OPS.main

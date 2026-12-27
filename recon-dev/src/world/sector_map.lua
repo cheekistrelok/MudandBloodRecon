@@ -186,6 +186,8 @@ local function collectMapObjects(p)
   for _, t in ipairs(p.forest or {}) do
     if onGrid(t.x, t.y) then green[#green + 1] = t end
   end
+  local truck=squad.BTR.visible()
+  if truck and onGrid(truck.x,truck.y) then addStructure(truck,'BTR','BTR-152') end
   local okHm, hl = pcall(function() return squad.HVT.mapList() end)
   for _, s in ipairs(okHm and hl or {}) do
     if onGrid(s.x, s.y) then addStructure(s, s.abbr, s.full) end

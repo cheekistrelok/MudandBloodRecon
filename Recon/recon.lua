@@ -3592,6 +3592,8 @@ local function collectMapObjects(p)
   for _, t in ipairs(p.forest or {}) do
     if onGrid(t.x, t.y) then green[#green + 1] = t end
   end
+  local truck=squad.BTR.visible()
+  if truck and onGrid(truck.x,truck.y) then addStructure(truck,'BTR','BTR-152') end
   local okHm, hl = pcall(function() return squad.HVT.mapList() end)
   for _, s in ipairs(okHm and hl or {}) do
     if onGrid(s.x, s.y) then addStructure(s, s.abbr, s.full) end
@@ -6072,7 +6074,7 @@ local situationRules={
   {'vcWeaponStatus','Weapon quality','Positive values improve enemy equipment rolls. Negative values favor older equipment.','A shipment of new equipment crossed the border.'},
   {'vcCommsStatus','Communications','Changes how often enemy commanders issue orders.','New relay stations are on the air.'},
   {'vcRoadStatus','HCM trail','Changes how quickly enemy reinforcements arrive after a call.','Crews have reopened sections of the trail.'},
-  {'vcVehicleStatus','Vehicle fleet','Adds to the chance of vehicles and fixed positions. These units are not yet in the mission pool.','Fuel deliveries have increased across the district.'}
+  {'vcVehicleStatus','Vehicle fleet','Raises the chance of another BTR-152 on later QRF calls. A road and eight available troops are required.','Fuel deliveries have increased across the district.'}
 }
 squad.STRAT=situationRules
 function situationRules.value(key,p)
@@ -13291,7 +13293,7 @@ function squad.VC.install()
   return true
 end
 
-function squad.VC.make(s,id)
+function squad.VC.make(s,id,weapon)
   local u = squad.VC.byId[id] or squad.VC.units[1]
   s.tag,s.name,s.reconUnit=squad.VC.lookTag(u,squad.VC.dealLook(u)),u.name,u.id
   s.trackName=(u.id=='nva' and 'an ' or 'a ')..u.name
@@ -13302,11 +13304,11 @@ function squad.VC.make(s,id)
   s.skill=math.max(1,u.combat+math.floor(squad.STRAT.value('vcSupplyStatus')))
   s.helmet=0
   if type(s.weapon)~='table' then s.weapon={} end
-  weaponCreator(s.weapon,squad.STRAT.roll(u.id))
+  weaponCreator(s.weapon,weapon or squad.STRAT.roll(u.id))
   return s
 end
 
-function squad.VC.spawn(x, y, id)
+function squad.VC.spawn(x, y, id, weapon)
   local p = currentPlayer()
   if not p or type(spawnAxisTroops) ~= 'function' or type(p.deployedTroops) ~= 'table' then
     return false, 'The game cannot spawn soldiers here.'
@@ -13314,7 +13316,7 @@ function squad.VC.spawn(x, y, id)
   local before = #p.deployedTroops
   spawnAxisTroops(x, y, '')
   if #p.deployedTroops <= before then return false, 'No soldier was made.' end
-  squad.VC.make(p.deployedTroops[#p.deployedTroops],id)
+  squad.VC.make(p.deployedTroops[#p.deployedTroops],id,weapon)
   return true
 end
 
@@ -13730,20 +13732,23 @@ function squad.VC.spawnGroup(x, y, n, guard, goal, spread, ids, stations, guardP
   local members = ids or squad.VC.composition(n)
   local made = {}
   squad.VC.deals = {}
-  for _, id in ipairs(members) do
+  for _, member in ipairs(members) do
+    -- Mounted troops already have a weapon when they enter the map.
+    local id,weapon=member,nil
+    if type(member)=='table' then id,weapon=member.id,member.weapon end
     local station=stations and stations[#made+1]
     local sx,sy
     if guardPost then sx,sy=guardPost(#made+1)
     elseif station then sx,sy=station.x,station.y
     else sx,sy=squad.VC.clampX(x+rnd(-spread,spread)),squad.VC.clampY(y+rnd(-spread,spread)) end
-    local ok = squad.VC.spawn(sx, sy,id)
+    local ok = squad.VC.spawn(sx, sy,id,weapon)
     local s = ok and p.deployedTroops[#p.deployedTroops]
     if s then
       made[#made + 1] = s
       R.vcSpawned=num(R.vcSpawned,0)+1
       s.vc = { group = gid, ox = rnd(-160, 160), oy = rnd(-160, 160), mode = guard and 'guard' or 'patrol',
         t = 0, morale = rnd(70, 100), lastHealth = num(s.health, 50) }
-      if guardPost then s.vc.post={sx,sy,x,y} end
+      if guard and guardPost then s.vc.post={sx,sy,x,y} end
       if goal then s.vc.mode, s.vc.t, s.vc.gx, s.vc.gy = 'go', 120, wx, wy end
       if id=='counter' then
         local q=R.qrf or {}
@@ -13819,6 +13824,216 @@ function squad.VC.reinforce(x, y)
 end
 
 end
+do  -- src/field/btr.lua
+-- Road-borne QRF. Only dismounted men belong in deployedTroops. The carrier
+-- follows the actual road (including culverts), never the game's free-roaming AI.
+local B = {}
+squad.BTR = B
+local CAPACITY, SPEED, ARMOUR = 8, 180, 100
+local SCALE = .163  -- 288 x 94 visible hull on a 128 px road
+
+-- Arc lengths make a change in road direction independent of speed and dt.
+local function path(road)
+  local nodes=road.pts
+  local dist={0}
+  for i=2,#nodes do
+    local a,b=nodes[i-1],nodes[i]
+    dist[i]=dist[i-1]+math.sqrt((b[1]-a[1])^2+(b[2]-a[2])^2)
+  end
+  return {nodes=nodes,axis=road.axis,dist=dist,length=dist[#dist]}
+end
+
+-- Project the last report onto every segment. Keep the unloading area in
+-- bounds even when the sound came from a corner or outside the map.
+local function retarget(v,q)
+  local k=v.axis
+  local limit=(k==1 and R.mapW or R.mapH)-160
+  local best=math.huge
+  for i=2,#v.nodes do
+    local a,b=v.nodes[i-1],v.nodes[i]
+    if b[k]>=160 and a[k]<=limit then
+      local dx,dy=b[1]-a[1],b[2]-a[2]
+      local t=((q.x-a[1])*dx+(q.y-a[2])*dy)/(dx*dx+dy*dy)
+      t=clamp(t,math.max(0,(160-a[k])/(b[k]-a[k])),math.min(1,(limit-a[k])/(b[k]-a[k])))
+      local d=(a[1]+dx*t-q.x)^2+(a[2]+dy*t-q.y)^2
+      if d<best then
+        best=d
+        v.goal=v.dist[i-1]+t*(v.dist[i]-v.dist[i-1])
+      end
+    end
+  end
+  v.tx,v.ty=q.x,q.y
+end
+
+local function position(v,s)
+  local i=v.segment
+  while i<#v.nodes and s>v.dist[i] do i=i+1 end
+  while i>2 and s<v.dist[i-1] do i=i-1 end
+  local a,b=v.nodes[i-1],v.nodes[i]
+  local t=(s-v.dist[i-1])/(v.dist[i]-v.dist[i-1])
+  v.segment,v.s=i,s
+  v.x,v.y=a[1]+(b[1]-a[1])*t,a[2]+(b[2]-a[2])*t
+  -- The sprite faces left. Back up if a new report is behind us.
+  v.rot=math.atan2((a[2]-b[2])*v.dir,(a[1]-b[1])*v.dir)
+end
+
+local function world(v,x,y)
+  local c,s=math.cos(v.rot),math.sin(v.rot)
+  return v.x+x*c-y*s,v.y+x*s+y*c
+end
+
+function B.dispatch(p,q)
+  if q.btr or q.pool<CAPACITY or not R.road then return false end
+  -- First eligible wave rides in. Later calls can draw another carrier.
+  if q.sentBTR and love.math.random(0,99)>=squad.STRAT.vehicleChance(20) then return false end
+  local v=path(R.road)
+  retarget(v,q)
+  if not v.goal then return false end
+  local first=v.goal<=v.length/2
+  v.dir,v.segment=first and 1 or -1,first and 2 or #v.nodes
+  v.exit=first and v.length or 0
+  position(v,first and 0 or v.length)
+  v.men,v.hp,v.seenT,v.scan={},ARMOUR,0,0
+  for row=-1,1,2 do
+    for i=0,3 do
+      v.men[#v.men+1]={id='nva',weapon=squad.STRAT.roll('nva'),
+        x=(8+i*207)*SCALE,y=row*(20+love.math.random(-1,1)),
+        rot=(row==1 and math.pi or 0)+love.math.random()*.26-.13}
+    end
+  end
+  q.btr,q.sentBTR,q.pool=v,true,q.pool-CAPACITY
+  local side=v.axis==1 and (first and 'west' or 'east') or (first and 'north' or 'south')
+  log('QRF: BTR-152 from the '..side..', eight NVA aboard. Pool: '..q.pool)
+  RADIO.incoming(p,'TOC: Recon, heads up. BTR-152 inbound on the road from the '..side..'. Eight NVA in back, over.')
+  return true
+end
+
+local function unload(v)
+  local function door(i)
+    local side=i<=4 and -1 or 1
+    local along=((i-1)%4)*56-84
+    local x,y=world(v,along,side*79)
+    -- On a culvert keep the men on the deck instead of in the river.
+    if JUNGLE.wet and JUNGLE.wet(x,y,12) then x,y=world(v,along,side*26) end
+    return x,y
+  end
+  local men=v.men
+  v.men,v.goal=nil,v.exit
+  squad.QRF.deploy(v.x,v.y,#men,v.tx,v.ty,men,door)
+end
+
+function B.update(p,dt,q)
+  local v=q.btr
+  if v.men and (q.x~=v.tx or q.y~=v.ty) then retarget(v,q) end
+  local step=SPEED*dt
+  position(v,v.s+clamp(v.goal-v.s,-step,step))
+  if math.abs(v.s-v.goal)<.001 then
+    if v.men then unload(v) else q.btr=nil return end
+  end
+  -- Short visibility memory as on the Shilka. Never use observers for routing.
+  v.seenT=math.max(0,v.seenT-dt)
+  v.scan=v.scan-dt
+  if v.scan<=0 then
+    v.scan=.25
+    for _,a in ipairs(squad.VC.alive(p)) do
+      local d=(a.x-v.x)^2+(a.y-v.y)^2
+      if d<300^2 or (d<squad.SPOT.range(a,CLOCK.dark()>=.5)^2 and squad.VC.sees(a.x,a.y,v.x,v.y)) then
+        v.seenT=5
+        break
+      end
+    end
+  end
+end
+
+local function destroy(p,v)
+  R.qrf.btr=nil
+  if R.mission then R.mission.assets=num(R.mission.assets,0)+1 end
+  if v.men then
+    squad.VC.countKills(#v.men)
+    R.vcSpawned=num(R.vcSpawned,0)+#v.men
+    for _,seat in ipairs(v.men) do
+      local x,y=world(v,seat.x,seat.y)
+      fakeGib(x,y,'axis')
+    end
+  end
+  -- Use the vanilla half-track debris physics, with the sixteen BTR pieces.
+  -- No vehicle death routine, parked hull, or wreck decal.
+  local copies={[7]=3,[9]=3,[12]=3,[13]=3,[14]=2}
+  for i=1,16 do
+    local name='btr152_debris'..i
+    local image=rawget(_G,name)
+    if image then
+      for j=1,copies[i] or 1 do
+        local part={}
+        local x,y=world(v,love.math.random(-100,100),love.math.random(-32,32))
+        addParticle(part,'halfTrack_debris'..i,x,y,math.rad(love.math.random(360)))
+        part.sprite,part.xoffset,part.yoffset=name,image:getWidth()/2,image:getHeight()/2
+        p.particles[#p.particles+1]=part
+      end
+    end
+  end
+end
+
+-- Distance to the rotated hull, not the centre of a long vehicle.
+local function distance2(v,x,y)
+  local c,s=math.cos(v.rot),math.sin(v.rot)
+  local dx,dy=x-v.x,y-v.y
+  return math.max(0,math.abs(c*dx+s*dy)-144)^2+math.max(0,math.abs(c*dy-s*dx)-47)^2
+end
+
+function B.blast(p,e)
+  local v=R.qrf.btr
+  local d=distance2(v,e.x,e.y)
+  local dmg=0
+  if d<=num(e.atRadius,0)^2 then dmg=num(e.atDamage,0) end
+  if d<=num(e.blastRadius,0)^2 then dmg=dmg+num(e.blastDamage,0)*.5 end
+  if dmg<=0 then return end
+  v.hp,v.seenT=v.hp-dmg,5
+  if v.hp<=0 then destroy(p,v) end
+end
+
+function B.visible()
+  local v=R.qrf and R.qrf.btr
+  if v and (v.seenT>0 or rawget(_G,'showEnemy')==1) then return v end
+end
+
+function B.drawWorld()
+  local v=B.visible()
+  if not v then return end
+  local g=love.graphics
+  local truck,body=reconBTR152,reconNVA_idle
+  local w,h=truck:getWidth()/2,truck:getHeight()/2
+  g.push('all')
+  g.translate(v.x,v.y)
+  g.rotate(v.rot)
+  g.setColor(0,0,0,.36)
+  g.draw(truck,4,5,0,SCALE,SCALE,w,h)
+  g.setColor(1,1,1)
+  g.draw(truck,0,0,0,SCALE,SCALE,w,h)
+  if v.men then
+    local bx,by=body:getWidth()/2,body:getHeight()/2
+    for _,m in ipairs(v.men) do
+      local gun=rawget(_G,'top_'..m.weapon) or top_ak47
+      g.setColor(0,0,0,.42)
+      g.draw(body,m.x+2,m.y+3,m.rot,.52,.52,bx,by)
+      g.setColor(1,1,1)
+      g.draw(gun,m.x,m.y,m.rot-1.1,1,1,gun:getWidth()/2+2,gun:getHeight()/2)
+      g.draw(body,m.x,m.y,m.rot,.5,.5,bx,by)
+    end
+  end
+  g.pop()
+end
+
+function B.hud(g,p,mx,my)
+  local v=B.visible()
+  if not v or distance2(v,squad.VC.mouseWorld(p,mx,my))>0 then return false end
+  g.setFont(font(13))
+  local cargo=v.men and '8 NVA aboard' or 'Empty'
+  outlinedText(g,string.format('BTR-152  /  %s  /  Armour %d of %d\nUse explosives or air support.',cargo,v.hp,ARMOUR),
+    clamp(mx+16,4,942),clamp(my-40,4,600),330,'left',.98,.88,.57,1)
+  return true
+end
+end
 do  -- src/field/qrf.lua
 -- ---------------------------------------------------------------------------
 -- QRF (quick reaction force), as in the old Recon flash game:
@@ -13836,6 +14051,7 @@ do  -- src/field/qrf.lua
 --   * it comes from a random map edge (north, west, east or south, in line
 --     with the spot): 1-3 men x the QRF size step (Det 1-3 .. Regiment 5-15),
 --     taken from the pool; once the pool is empty, 1 man each time
+--   * a BTR wave instead spends eight men on mounted NVA (field/btr.lua)
 --   * on the TOC channel (radio on, the call gets through) you hear about it
 --   * any of these events also alerts every VC for 100 s (2000 flash frames):
 --     no stealth roll, a VC who sees you spots you
@@ -13948,16 +14164,28 @@ function squad.QRF.watchShots(p)
   end
 end
 
+-- Foot patrols and dismounts take the same orders and timeout.
+function squad.QRF.deploy(sx,sy,n,tx,ty,men,place)
+  local count,made=squad.VC.spawnGroup(sx,sy,n,false,{tx,ty},nil,men,nil,place)
+  for _,s in ipairs(made) do
+    s.vc.qrf=true
+    s.vc.t=math.sqrt((tx-s.x)^2+(ty-s.y)^2)/40+30
+  end
+  return count
+end
+
 function squad.QRF.update(p, dt)
   R.tension = math.max(0, num(R.tension, 0) - dt)
   squad.STEALTH.update()
   pcall(squad.QRF.watchShots, p)
   pcall(squad.AMMO.update, p)
   local q = R.qrf
+  if q and q.btr then squad.BTR.update(p,dt,q) end
   if not q or q.timer <= 0 then return end
   q.timer = q.timer - dt * squad.QRF.FPS
   if q.timer > 0 then return end
   q.timer = -10
+  if squad.BTR.dispatch(p,q) then return end
   local rnd = love.math.random
   local n
   if q.pool > 0 then
@@ -13969,14 +14197,7 @@ function squad.QRF.update(p, dt)
   local side = rnd(1, 4)
   local sx, sy = q.x, q.y
   if side == 1 then sy = 0 elseif side == 2 then sx = 0 elseif side == 3 then sx = R.mapW else sy = R.mapH end
-  n = squad.VC.spawnGroup(sx, sy, n, false, { q.x, q.y }) or n
-  local gid = #R.vcGroups
-  for _, s in ipairs(p.deployedTroops or {}) do
-    if s.vc and s.vc.group == gid then
-      s.vc.qrf = true
-      s.vc.t = math.sqrt((q.x - s.x) ^ 2 + (q.y - s.y) ^ 2) / 40 + 30
-    end
-  end
+  n = squad.QRF.deploy(sx,sy,n,q.x,q.y)
   log(string.format('QRF: %d VC from the %s (%d left in the pool).', n, squad.QRF.SIDES[side], math.max(0, q.pool)))
   -- the TOC tells you (any channel, as long as the radio is on)
   local list = q.pool <= 0 and n == 1 and squad.QRF.WARN.lone or squad.QRF.WARN[q.size] or squad.QRF.WARN[1]
@@ -14982,13 +15203,17 @@ function squad.VC.steer(p, dt)
   end
 end
 
+-- Includes passengers killed before they ever enter the infantry simulation.
+function squad.VC.countKills(n)
+  if R.mission then
+    R.mission.vcKills = num(R.mission.vcKills, 0) + n
+    if CLOCK.dark()>=.5 then R.mission.nightKills=num(R.mission.nightKills,0)+n end
+  end
+end
+
 -- a VC died: friends near him lose heart; a Company or Regiment replaces him
 function squad.VC.died(p, s)
-  -- every dead VC counts for the mission's kills, whoever (or whatever) killed him
-  if R.mission then
-    R.mission.vcKills = num(R.mission.vcKills, 0) + 1
-    if CLOCK.dark()>=.5 then R.mission.nightKills=num(R.mission.nightKills,0)+1 end
-  end
+  squad.VC.countKills(1)
   for _, o in ipairs(p.deployedTroops or {}) do
     if o ~= s and o.vc and num(o.dead, 0) == 0 and (o.x - s.x) ^ 2 + (o.y - s.y) ^ 2 < 600 * 600 then
       o.vc.morale = o.vc.morale - 30
@@ -16132,6 +16357,7 @@ function ST.blast(p, x, y)
   local e = p.explosions and p.explosions[#p.explosions]
   if type(e) ~= 'table' or e.x ~= x or e.y ~= y then return end
   local reach = math.max(num(e.blastRadius, 0), num(e.demoRadius, 0), num(e.atRadius, 0))
+  if R.qrf and R.qrf.btr then squad.BTR.blast(p,e) end
   if reach < 20 then return end
   local dmg = num(e.blastDamage, 0) + num(e.atDamage, 0) * 0.5
   squad.OPS.blast(x,y,reach,dmg)
@@ -17261,6 +17487,8 @@ function Photo.count(p,x,y)
   for _,s in ipairs(squad.STRUCT.live) do
     if s.spotted and not s.destroyed and Photo.asset(s) then count(s) end
   end
+  local truck=squad.BTR.visible()
+  if truck then count(truck) end
   local z=squad.HVT.zsu
   if z and not z.dead and num(z.seenT,0)>0 then count(z) end
   local q=squad.OPS.main
@@ -19496,6 +19724,7 @@ function install()
         pcall(squad.AMMO.drawPistols, p)
         pcall(squad.VC.drawPinned, p)
         pcall(squad.VC.drawWorld)
+        pcall(squad.BTR.drawWorld)
         pcall(squad.HVT.drawWorld)
         pcall(squad.TRAPS.drawWorld)
         pcall(squad.SPOT.drawWorld)
@@ -20498,6 +20727,7 @@ love.run = function(...)
       elseif not squad.EnemyTracks.hud(g, p) then
         local okHh, overH = pcall(squad.HVT.hud, g, p, love.mouse.getPosition())
         local okSh, overStruct = true, okHh and overH
+        if not overStruct then okSh, overStruct = pcall(squad.BTR.hud,g,p,love.mouse.getPosition()) end
         if not overStruct then okSh, overStruct = pcall(squad.STRUCT.hud, g, p) end
         if not (okSh and overStruct) then pcall(squad.VC.drawHud, g, p) end
       end

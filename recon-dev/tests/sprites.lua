@@ -14,6 +14,8 @@ for _,d in pairs(S.STRUCT.KINDS) do
 end
 for _,item in ipairs(S.ITEMS) do check(item.sprite) end
 check('reconC4Charge')
+check('reconBTR152')
+for i=1,16 do check('btr152_debris'..i) end
 for k,w in pairs(W) do
  if w.vanilla then check('top_'..k) check('side_'..k) end
 end

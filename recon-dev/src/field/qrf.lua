@@ -15,6 +15,7 @@
 --   * it comes from a random map edge (north, west, east or south, in line
 --     with the spot): 1-3 men x the QRF size step (Det 1-3 .. Regiment 5-15),
 --     taken from the pool; once the pool is empty, 1 man each time
+--   * a BTR wave instead spends eight men on mounted NVA (field/btr.lua)
 --   * on the TOC channel (radio on, the call gets through) you hear about it
 --   * any of these events also alerts every VC for 100 s (2000 flash frames):
 --     no stealth roll, a VC who sees you spots you
@@ -127,16 +128,28 @@ function squad.QRF.watchShots(p)
   end
 end
 
+-- Foot patrols and dismounts take the same orders and timeout.
+function squad.QRF.deploy(sx,sy,n,tx,ty,men,place)
+  local count,made=squad.VC.spawnGroup(sx,sy,n,false,{tx,ty},nil,men,nil,place)
+  for _,s in ipairs(made) do
+    s.vc.qrf=true
+    s.vc.t=math.sqrt((tx-s.x)^2+(ty-s.y)^2)/40+30
+  end
+  return count
+end
+
 function squad.QRF.update(p, dt)
   R.tension = math.max(0, num(R.tension, 0) - dt)
   squad.STEALTH.update()
   pcall(squad.QRF.watchShots, p)
   pcall(squad.AMMO.update, p)
   local q = R.qrf
+  if q and q.btr then squad.BTR.update(p,dt,q) end
   if not q or q.timer <= 0 then return end
   q.timer = q.timer - dt * squad.QRF.FPS
   if q.timer > 0 then return end
   q.timer = -10
+  if squad.BTR.dispatch(p,q) then return end
   local rnd = love.math.random
   local n
   if q.pool > 0 then
@@ -148,14 +161,7 @@ function squad.QRF.update(p, dt)
   local side = rnd(1, 4)
   local sx, sy = q.x, q.y
   if side == 1 then sy = 0 elseif side == 2 then sx = 0 elseif side == 3 then sx = R.mapW else sy = R.mapH end
-  n = squad.VC.spawnGroup(sx, sy, n, false, { q.x, q.y }) or n
-  local gid = #R.vcGroups
-  for _, s in ipairs(p.deployedTroops or {}) do
-    if s.vc and s.vc.group == gid then
-      s.vc.qrf = true
-      s.vc.t = math.sqrt((q.x - s.x) ^ 2 + (q.y - s.y) ^ 2) / 40 + 30
-    end
-  end
+  n = squad.QRF.deploy(sx,sy,n,q.x,q.y)
   log(string.format('QRF: %d VC from the %s (%d left in the pool).', n, squad.QRF.SIDES[side], math.max(0, q.pool)))
   -- the TOC tells you (any channel, as long as the radio is on)
   local list = q.pool <= 0 and n == 1 and squad.QRF.WARN.lone or squad.QRF.WARN[q.size] or squad.QRF.WARN[1]

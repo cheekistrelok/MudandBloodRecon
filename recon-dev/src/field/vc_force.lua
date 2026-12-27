@@ -108,20 +108,23 @@ function squad.VC.spawnGroup(x, y, n, guard, goal, spread, ids, stations, guardP
   local members = ids or squad.VC.composition(n)
   local made = {}
   squad.VC.deals = {}
-  for _, id in ipairs(members) do
+  for _, member in ipairs(members) do
+    -- Mounted troops already have a weapon when they enter the map.
+    local id,weapon=member,nil
+    if type(member)=='table' then id,weapon=member.id,member.weapon end
     local station=stations and stations[#made+1]
     local sx,sy
     if guardPost then sx,sy=guardPost(#made+1)
     elseif station then sx,sy=station.x,station.y
     else sx,sy=squad.VC.clampX(x+rnd(-spread,spread)),squad.VC.clampY(y+rnd(-spread,spread)) end
-    local ok = squad.VC.spawn(sx, sy,id)
+    local ok = squad.VC.spawn(sx, sy,id,weapon)
     local s = ok and p.deployedTroops[#p.deployedTroops]
     if s then
       made[#made + 1] = s
       R.vcSpawned=num(R.vcSpawned,0)+1
       s.vc = { group = gid, ox = rnd(-160, 160), oy = rnd(-160, 160), mode = guard and 'guard' or 'patrol',
         t = 0, morale = rnd(70, 100), lastHealth = num(s.health, 50) }
-      if guardPost then s.vc.post={sx,sy,x,y} end
+      if guard and guardPost then s.vc.post={sx,sy,x,y} end
       if goal then s.vc.mode, s.vc.t, s.vc.gx, s.vc.gy = 'go', 120, wx, wy end
       if id=='counter' then
         local q=R.qrf or {}

@@ -530,6 +530,7 @@ function ST.blast(p, x, y)
   local e = p.explosions and p.explosions[#p.explosions]
   if type(e) ~= 'table' or e.x ~= x or e.y ~= y then return end
   local reach = math.max(num(e.blastRadius, 0), num(e.demoRadius, 0), num(e.atRadius, 0))
+  if R.qrf and R.qrf.btr then squad.BTR.blast(p,e) end
   if reach < 20 then return end
   local dmg = num(e.blastDamage, 0) + num(e.atDamage, 0) * 0.5
   squad.OPS.blast(x,y,reach,dmg)

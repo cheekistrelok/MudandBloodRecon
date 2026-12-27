@@ -273,13 +273,17 @@ function squad.VC.steer(p, dt)
   end
 end
 
+-- Includes passengers killed before they ever enter the infantry simulation.
+function squad.VC.countKills(n)
+  if R.mission then
+    R.mission.vcKills = num(R.mission.vcKills, 0) + n
+    if CLOCK.dark()>=.5 then R.mission.nightKills=num(R.mission.nightKills,0)+n end
+  end
+end
+
 -- a VC died: friends near him lose heart; a Company or Regiment replaces him
 function squad.VC.died(p, s)
-  -- every dead VC counts for the mission's kills, whoever (or whatever) killed him
-  if R.mission then
-    R.mission.vcKills = num(R.mission.vcKills, 0) + 1
-    if CLOCK.dark()>=.5 then R.mission.nightKills=num(R.mission.nightKills,0)+1 end
-  end
+  squad.VC.countKills(1)
   for _, o in ipairs(p.deployedTroops or {}) do
     if o ~= s and o.vc and num(o.dead, 0) == 0 and (o.x - s.x) ^ 2 + (o.y - s.y) ^ 2 < 600 * 600 then
       o.vc.morale = o.vc.morale - 30
