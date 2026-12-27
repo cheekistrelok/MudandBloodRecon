@@ -30,7 +30,7 @@ JUNGLE = {
     { img = 'reconJungle_palm2', w = 54, scale = { 2.0, 2.8 }, los = 0.11, weight = 25 },
     { img = 'reconJungle_palm3', w = 55, scale = { 2.0, 2.8 }, los = 0.11, weight = 25 },
     { img = 'reconJungle_palm3', w = 54, scale = { 1.8, 2.4 }, los = 0.11, weight = 6, debris = 'reconJungle_palm4' },
-    { img = 'reconJungle_bush1', w = 89, scale = { 1.5, 2.1 }, los = 0.09, weight = 20 },
+    { img = 'reconJungle_bush1', bush = true, w = 89, scale = { 1.5, 2.1 }, los = 0.09, weight = 20 },
   },
   groundKinds = {
     fern = {
@@ -186,12 +186,13 @@ function JUNGLE.generate()
         local k = pick(JUNGLE.canopyKinds)
         local img = image(k.img)
         local s = k.scale[1] + rnd() * (k.scale[2] - k.scale[1])
-        local drawScale = 2 * s / (k.scale[1] + k.scale[2])
+        local opacity = k.bush and 1 or 0.8
+        local drawScale = (k.bush and 1 or 0.9) * 2 * s / (k.scale[1] + k.scale[2])
         if img and not wet(x, y, k.w * s * 0.35) and not middle(x, y, k.w * s * 0.5) then
           local o = { x = x, y = y, img = img, s = s, rot = rnd() * math.pi * 2,
             ox = img:getWidth() / 2, oy = img:getHeight() / 2, drawScale = drawScale,
             fadeRadius = math.max(img:getWidth(), img:getHeight()) * drawScale * 0.5,
-            vis = k.w * s * 0.5, fade = 1 }
+            vis = k.w * s * 0.5, opacity = opacity, fade = opacity }
           o.kindName = k.debris or k.img
           blocker(o, 'tree', k, s)
           JUNGLE.canopy[#JUNGLE.canopy + 1] = o
@@ -400,7 +401,7 @@ function JUNGLE.draw(p, carried)
   end
   local step = math.min(1, (love.timer.getDelta() or 0.016) * 6)
   for _, o in ipairs(list) do
-    local target = 1
+    local target = o.opacity
     local reach = o.fadeRadius * JUNGLE.FADE
     for _, s in ipairs(troops) do
       if (s.x - o.x) ^ 2 + (s.y - o.y) ^ 2 < reach * reach then target = 0.35 break end
