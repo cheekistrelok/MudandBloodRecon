@@ -117,14 +117,15 @@ end
 -- ---- carrying ------------------------------------------------------------------
 function MED.pickUp(p, a, b)
   if a.reconCarry or b.reconCarriedBy then return false end
-  if MED.dead(b) then MED.removeCorpse(p, b) end
+  if not b.reconSurvivor and MED.dead(b) then MED.removeCorpse(p, b) end
   a.reconCarry, b.reconCarriedBy = b, a
   a.reconGait = {x=a.x,y=a.y,angle=a.rotation,distance=0}
   b.reconStepX, b.reconStepY = nil, nil
   a.reconSpeed0 = num(a.speed, 1)
   a.speed = a.reconSpeed0 * MED.SLOW
   b.selected = false
-  b.x, b.y, b.targetx, b.targety = -9000, -9000, -9000, -9000
+  if b.reconSurvivor then b.leader,b.x,b.y=a,a.x,a.y
+  else b.x, b.y, b.targetx, b.targety = -9000, -9000, -9000, -9000 end
   sound('reconMedPickup', nil, a.x, a.y)
   note(string.format('%s picks up %s.', tostring(a.name or 'A Ranger'), tostring(b.name or 'the body')))
   return true
@@ -139,7 +140,11 @@ function MED.release(p, a, onGround)
   if a.reconSpeed0 then a.speed, a.reconSpeed0 = a.reconSpeed0, nil end
   if onGround then
     local ang = love.math.random() * math.pi * 2
-    MED.placeBody(p, b, a.x + math.cos(ang) * 22, a.y + math.sin(ang) * 22)
+    if b.reconSurvivor then
+      b.x,b.y=a.x+math.cos(ang)*36,a.y+math.sin(ang)*36
+    else
+      MED.placeBody(p, b, a.x + math.cos(ang) * 22, a.y + math.sin(ang) * 22)
+    end
     sound('reconMedDrop', nil, a.x, a.y)
   end
   return b
@@ -262,6 +267,7 @@ function MED.click(p, mx, my)
   local c = rangerAt(p, x, y, function(s) return s.reconCarry ~= nil and s.selected end)
   if c then MED.release(p, c, true) return true end
   local b = rangerAt(p, x, y, function(s) return MED.dead(s) or MED.downed(s) end)
+  b=b or squad.OPS.survivorAt(x,y)
   if not b then return false end
   local best, bd
   for _, a in ipairs(p.deployedTroops or {}) do
@@ -290,7 +296,8 @@ function MED.update(p, dt)
           MED.release(p, s, true)
         else
           MED.advanceCarry(s,dt)
-          b.x, b.y, b.targetx, b.targety = -9000, -9000, -9000, -9000
+          if b.reconSurvivor then b.x,b.y=s.x,s.y
+          else b.x, b.y, b.targetx, b.targety = -9000, -9000, -9000, -9000 end
         end
       end
       if MED.downed(s) and not s.reconAboard then
@@ -388,6 +395,11 @@ function MED.carryFrame(s)
   return 'idle'
 end
 -- before the world is drawn; the result goes to showCarriers after it
+local function carryImage(s,frame)
+  local pow=s.reconCarry and s.reconCarry.reconSurvivor
+  return rawget(_G,(pow and 'reconPOW_carry_' or 'reconCarry_')..frame)
+end
+
 function MED.hideCarriers(p)
   local held = {}
   for _, s in ipairs(p and p.deployedTroops or {}) do
@@ -402,13 +414,13 @@ function MED.hideCarriers(p)
     elseif s.reconCarry and type(s.x) == 'number' and type(st) == 'string' and num(s.dead, 0) == 0
       and num(s.onFire, 0) == 0 then
       local f = MED.carryFrame(s)
-      local img = rawget(_G, 'reconCarry_' .. f)
+      local img=carryImage(s,f)
       if type(img) == 'userdata' then
         held[#held + 1] = {s,s.tag,st,s.rotation,s.radio,s.spec}
         if s.reconGait then s.rotation=s.reconGait.angle or s.rotation end
         s.radio,s.spec=0,''
         s.reconCarryDrawn = f
-        s.tag = 'reconC' .. f
+        s.tag = (s.reconCarry.reconSurvivor and 'reconPC' or 'reconC') .. f
         rawset(_G, s.tag .. '_' .. st, img)
       end
     end
@@ -427,7 +439,7 @@ function MED.drawWorld(p)
   local g = love.graphics
   local hidden = rawget(_G, 'hasBuffByTag')
   for _, s in ipairs(p.deployedTroops or {}) do
-    local i = s.reconCarryDrawn and rawget(_G, 'reconCarry_' .. s.reconCarryDrawn)
+    local i = s.reconCarryDrawn and carryImage(s,s.reconCarryDrawn)
     if type(i) == 'userdata' and s.reconPistolMode and s.reconCarryDrawn=='aim' then
       local a, rot = 1, num(s.rotation, 0)
       if type(hidden) == 'function' then
@@ -473,9 +485,11 @@ function MED.hud(g, p)
     return true
   end
   local b = rangerAt(p, x, y, function(s) return MED.dead(s) or MED.downed(s) end)
+  b=b or squad.OPS.survivorAt(x,y)
   if not b then return false end
   local text
-  if MED.dead(b) then text = tostring(b.name) .. ' (dead). Select a Ranger next to him and click to carry him.'
+  if b.reconSurvivor then text=b.name..'. Select a nearby Ranger and click to carry.'
+  elseif MED.dead(b) then text = tostring(b.name) .. ' (dead). Select a Ranger next to him and click to carry him.'
   elseif num(b.reconStab, 0) > 0 then text = string.format('%s: down, stabilized (%d s), %d health. Click to carry; F / I / N to treat.',
     tostring(b.name), math.ceil(b.reconStab), math.floor(num(b.health, 0)))
   else text = string.format('%s: down and bleeding, %d health. Click to carry; F / I / N to treat.', tostring(b.name),

@@ -38,7 +38,7 @@ import json
 keys=dict((k,'reconreleases/'+root+'assets/sprites/'+k+'.png') for k in sprites)
 for k,v in paths.items():
  path=v.split(')')[0].strip().strip('"')
- if k in tokens or k in 'potatoPot1_post antena_destroyed'.split() or re.match(r'^(?:rain|trenchProp|mudSpot|dirt|spark|flame|blackSmokeBall|muzzleFlash|playerRank)\d+$|^(?:top|side)_',k):
+ if k in tokens or k in 'potatoPot1_post antena_destroyed camNet_roof camNet_destroyed barrelDebris5 crate2_destroyed'.split() or re.match(r'^(?:rain|trenchProp|mudSpot|dirt|spark|flame|blackSmokeBall|muzzleFlash|playerRank)\d+$|^(?:top|side)_',k):
   if os.path.isfile('../mnb/'+path):keys.setdefault(k,'mnb/'+path)
 for prefix,count in [('reconHuey_dust',30),('reconHuey_rotor',12),('reconRank',6),('rain',16),('muzzleFlash',5),('trenchProp',27),('spark',3),('blackSmokeBall',3),('flame',7)]:
  for i in range(1,count+1):assert prefix+str(i) in keys,prefix+str(i)

@@ -271,12 +271,13 @@ local function site(field, def, lzx, lzy)
 end
 
 function H.spawn_cache(field, lzx, lzy, h)
-  site(field, { kind = 'hvtCache', img = 'reconStruct_cache', dead = 'reconStruct_cache_dead', size = 26, r = 140,
+  local parts=squad.STRUCT.cacheParts(false,1.45)
+  parts[#parts+1]={'sandBags',0,-130,10,0}
+  parts[#parts+1]={'sandBags',0,140,10,0}
+  site(field, { kind = 'hvtCache', img = 'reconAmmoCrates', dead = 'crate1_destroyed', size = 6.4*1.45, r = 140,
     name = h.name:gsub('^%u', string.lower), abbr = 'AC', hp = 120, cover = { 90, 40 }, rubble = 20, range = 1400,
     clearR = 220, intel = 3,
-    extras = { { 'ammoCrateLargeClosed', -90, -40, 10, .3, 'crate1_destroyed' }, { 'ammoCrateLargeClosed', 80, 30, 10, -.4, 'crate1_destroyed' },
-      { 'ammoCrateMedClosed', 20, 90, 10, 1.2, 'barrelDebris3' }, { 'ammoCrateMedClosed', -40, 80, 10, .7, 'barrelDebris1' },
-      { 'gunCrate', 100, -70, 4, .2, 'crate1_destroyed' }, { 'sandBags', 0, -130, 10, 0 }, { 'sandBags', 0, 140, 10, 0 } },
+    extras = parts,
     onDestroy = function(p, s)
       for i = 1, 3 do
         squad.STRUCT.queue[#squad.STRUCT.queue + 1] = { tag = i == 1 and 'bombExplosion' or 'tntExplosion',

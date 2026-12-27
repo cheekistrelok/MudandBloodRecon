@@ -91,8 +91,12 @@ local function drawSite(o,g)
   if k=='phoenix' or (k=='pow' or k=='pilot') and not o.searched then
     for i=1,(k=='pilot' and 1 or k=='phoenix' and 2 or 3) do
       local key=k=='phoenix' and i==2 and 'reconVillager_1' or 'reconGreen_idle'
-      if k=='phoenix' and o.task.contacts[i].hp<=0 then key='reconGreen_dead' end
-      image(g,key,x-50+26*i,y+36,45,i)
+      if k=='phoenix' then
+        if o.task.contacts[i].hp<=0 then key='reconGreen_dead' end
+        image(g,key,x-50+26*i,y+36,45,i)
+      else
+        image(g,'reconPOW_idle',x+(k=='pilot' and 0 or (i-2)*37),y+36,36,.3*i)
+      end
     end
   end
   g.setColor(.98,.83,.32,.94) g.setLineWidth(2)
@@ -108,9 +112,10 @@ end
 local function rescue(q,a,o)
   q.escorts={}
   for i=1,q.kind=='pilot' and 1 or 3 do
-    q.escorts[i]={x=o.x+18*i,y=o.y,leader=a,hp=100}
+    q.escorts[i]={x=o.x+(q.kind=='pilot' and 0 or (i-2)*37),y=o.y+36,leader=a,hp=100,
+      reconSurvivor=true,name=q.kind=='pilot' and 'Pilot' or 'POW '..i,angle=.3*i}
   end
-  R.topNote('Escort survivors to the pickup zone.')
+  R.topNote('Escort survivors to the LZ. Select a nearby Ranger and click a survivor to carry him.')
 end
 local function inspect(o,a)
   local q=o.task
@@ -293,7 +298,8 @@ function O.blast(x,y,r,dmg)
   local q=O.main
   if not q or q.done then return end
   for _,b in ipairs(q.contacts or q.escorts or {}) do
-    if not b.safe and (b.x-x)^2+(b.y-y)^2<r*r then b.hp=b.hp-dmg end
+    local pos=b.reconCarriedBy or b
+    if not b.safe and (pos.x-x)^2+(pos.y-y)^2<r*r then b.hp=b.hp-dmg end
   end
 end
 local function hostiles(p,o,r,includePerimeter)
@@ -303,24 +309,52 @@ local function hostiles(p,o,r,includePerimeter)
   end
   return count
 end
+function O.survivorAt(x,y)
+  local best,d=nil,17^2
+  for _,b in ipairs(O.main and O.main.escorts or {}) do
+    local r=(x-b.x)^2+(y-b.y)^2
+    if b.hp>0 and not b.safe and not b.reconCarriedBy and r<d then best,d=b,r end
+  end
+  return best
+end
+
+function O.secure(p,b)
+  if b.reconCarriedBy then squad.MED.release(p,b.reconCarriedBy,false) end
+  if b.hp>0 and not b.safe then
+    b.safe=true
+    O.main.saved=O.main.saved+1
+  end
+end
+
+local walkFrames={'moving','idle','moving2','idle'}
 local function escort(p,q,allies,dt)
   local survivors=0
   for i,b in ipairs(q.escorts) do
+    local carrier=b.reconCarriedBy
+    if carrier and b.hp<=0 then squad.MED.release(p,carrier,true) end
     if b.hp>0 and not b.safe then
-      survivors=survivors+1
-      local a=b.leader
-      if not present(a) then a=nearest(allies,b,600) b.leader=a end
-      if a then
-        local d=math.sqrt(dist(a,b))
-        if d>22+i*9 then
-          local step=math.min(1,dt*180/d)
-          b.x,b.y=b.x+(a.x-b.x)*step,b.y+(a.y-b.y)*step
+      b.frame='idle'
+      if carrier then
+        b.x,b.y=carrier.x,carrier.y
+      else
+        local a=b.leader
+        if not present(a) then a=nearest(allies,b,600) b.leader=a end
+        if a then
+          local d=math.sqrt(dist(a,b))
+          local travel=math.min(dt*180,d-i*38)
+          if travel>0 then
+            b.angle=math.atan2(b.y-a.y,a.x-b.x)
+            b.stride=((b.stride or 0)+travel)%32
+            b.frame=walkFrames[1+math.floor(b.stride/8)]
+            b.x,b.y=b.x+(a.x-b.x)*travel/d,b.y+(a.y-b.y)*travel/d
+          end
         end
       end
       if hostiles(p,b,95)>0 then b.hp=b.hp-12*dt end
       if b.hp>0 and (dist(b,R.mainLZ)<220^2 or HELI.active and HELI.phase=='wait' and HELI.mission=='extract' and dist(b,HELI)<220^2) then
-        b.safe=true q.saved=q.saved+1
-      end
+        O.secure(p,b)
+      elseif b.hp>0 then survivors=survivors+1
+      elseif carrier then squad.MED.release(p,carrier,true) end
     end
   end
   if survivors==0 then finish(q,q.saved==0) end
@@ -337,8 +371,8 @@ function O.draw()
       g.print('EXIT',R.mainLZ.x-18,R.mainLZ.y-14)
     end
     for _,b in ipairs(q.escorts or {}) do
-      if not b.safe then
-        image(g,b.hp>0 and 'reconGreen_idle' or 'reconGreen_dead',b.x,b.y,42)
+      if not b.safe and not b.reconCarriedBy then
+        image(g,'reconPOW_'..(b.hp>0 and (b.frame or 'idle') or 'dead'),b.x,b.y,b.hp>0 and 36 or 47,b.angle)
         if b.hp>0 then g.setColor(.9,.84,.51,1) g.rectangle('fill',b.x-9,b.y-16,18*b.hp/100,2) end
       end
     end

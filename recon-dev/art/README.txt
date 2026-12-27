@@ -12,3 +12,8 @@ the infiltrator one, the rest on the axis one.
 The Ranger is one too (lrrp_parts.png, the frie template):
   WHO=lrrp python3 ranger.py     his frames, boxes (MEN.RANGER), pistol pose and the carry (lrrpcarry.py)
 pack.py, one.py, carry.py and the older painted looks are retired. Do not run pack.py: it would write them back over these.
+
+Rescue missions
+  Run LOVE on the rescue directory to bake the eight reconPOW_* frames.
+  The survivor uses rescue/parts_POW.png. The carrier uses lrrp_parts.png.
+  The bake writes only the rescue frames to Recon/assets/sprites.

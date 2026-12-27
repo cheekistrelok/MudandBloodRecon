@@ -85,6 +85,33 @@ for _,k in ipairs(BOARD.types) do
     O.update(p,1) O.update(p,45) O.update(p,45) assert(q.waves==2)
   else O.update(p,1) end
   if q.escorts then
+    local b=q.escorts[1]
+    local M=squad.MED
+    local mouse,sound=squad.VC.mouseWorld,HELI.soundAt
+    squad.VC.mouseWorld=function(_,x,y) return x,y end
+    HELI.soundAt=function() end
+    a.selected,a.speed,a.state=true,60,'idle'
+    a.x,a.y=b.x-42,b.y
+    assert(b.reconSurvivor and O.survivorAt(b.x,b.y)==b)
+    assert(M.click(p,b.x,b.y) and a.reconCarry==b and a.speed<60)
+    assert(not O.survivorAt(b.x,b.y))
+    assert(M.click(p,a.x,a.y) and not b.reconCarriedBy and a.speed==60)
+    assert(M.pickUp(p,a,b))
+    a.pinned=1
+    M.update(p,.016)
+    assert(not a.reconCarry and not b.reconCarriedBy and a.speed==60)
+    a.pinned=0
+    assert(M.pickUp(p,a,b))
+    local hp=b.hp
+    O.blast(a.x,a.y,2,5)
+    assert(b.hp==hp-5,k..' '..hp..' '..b.hp)
+    a.x,a.y=900,11000
+    O.update(p,.1)
+    assert(not a.reconCarry and b.safe and q.saved==1 and a.speed==60)
+    O.secure(p,b)
+    assert(q.saved==1)
+    a.selected=false
+    squad.VC.mouseWorld,HELI.soundAt=mouse,sound
     for _,b in ipairs(q.escorts) do b.x,b.y=900,11000 end
     a.x,a.y=900,11000
     O.update(p,.1) O.update(p,.1)

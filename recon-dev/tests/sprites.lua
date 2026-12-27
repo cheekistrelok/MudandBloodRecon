@@ -14,6 +14,9 @@ for _,d in pairs(S.STRUCT.KINDS) do
 end
 for _,item in ipairs(S.ITEMS) do check(item.sprite) end
 check('reconC4Charge')
+for _,frame in ipairs({'idle','moving','moving2','dead','carry_idle','carry_moving','carry_moving2','carry_aim'}) do
+ check('reconPOW_'..frame)
+end
 check('reconBTR152')
 for i=1,16 do check('btr152_debris'..i) end
 for k,w in pairs(W) do
@@ -71,6 +74,26 @@ for _,spawn in ipairs({S.HVT.spawn_radio,S.HVT.spawn_cache}) do
  p.explosions={{x=a.x,y=a.y,blastRadius=200,blastDamage=300}}
  st.blast(p,a.x,a.y)
  assert(a.destroyed)
+ validate(p)
+end
+for _,kind in ipairs({'gas','cache'}) do
+ local p={deco={},groundType={},particles={}}
+ local def=st.KINDS[kind]
+ st.live={}
+ local site=st.addSite(p,def,1000,1000,.7)
+ st.showGroup(p,{site})
+ assert(#p.deco==4 and p.deco[4].name=='camNet_roof')
+ for i=1,3 do assert(p.deco[i].name==def.img) end
+ validate(p)
+ local effects={}
+ addParticle=function(t,tag) effects[tag]=(effects[tag] or 0)+1 end
+ p.explosions={{x=1000,y=1000,blastRadius=100,blastDamage=80}}
+ st.blast(p,1000,1000)
+ st.blast(p,1000,1000)
+ assert(site.destroyed and #p.deco==4 and p.deco[4].name=='camNet_destroyed')
+ assert(effects.plant_debris==12 and effects.smallPlank==(kind=='gas' and 6 or 18))
+ assert((effects.barrelDebris or 0)==(kind=='gas' and 20 or 0))
+ for i=1,3 do assert(p.deco[i].name~=def.img) end
  validate(p)
 end
 assert(seen.antena_roof and seen.antena_destroyed)

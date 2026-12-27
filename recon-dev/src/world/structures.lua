@@ -39,11 +39,11 @@ ST.KINDS = {
   bunker = { img = 'reconStruct_bunker', dead = 'reconStruct_bunker_dead', chance = 10, r = 80, clear = 'foot',
     cover = { 55, 80 }, rubble = 45, hp = 140, garrison = { 50, 1, 4 }, intel = 5, range = 480,
     name = 'VC bunker', abbr = 'B' },
-  cache = { img = 'reconStruct_cache', dead = 'reconStruct_cache_dead', chance = 10, r = 55, clear = 'foot',
+  cache = { img = 'reconAmmoCrates', dead = 'crate1_destroyed', size = 6.4, chance = 10, r = 55, clear = 'foot',
     cover = { 40, 25 }, hp = 30, garrison = { 75, 1, 3 }, intel = 2, range = 1600, name = 'weapons cache', abbr = 'WC' },
   food = { img = 'reconStruct_food', dead = 'reconStruct_food_dead', chance = 10, r = 60, clear = 'foot',
     cover = { 40, 20 }, hp = 25, garrison = { 50, 1, 3 }, intel = 3, range = 1600, name = 'rice cache', abbr = 'RC' },
-  gas = { img = 'reconStruct_gas', dead = 'reconStruct_gas_dead', chance = 10, r = 65, clear = 'foot',
+  gas = { img = 'reconFuelDrums', dead = 'barrelDebris3', size = 6.4, chance = 10, r = 65, clear = 'foot',
     cover = { 45, 20 }, hp = 20, garrison = { 75, 1, 3 }, intel = 2, range = 1600, boom = 'mineExplosion',
     name = 'fuel drum cache', abbr = 'FD' },
   -- a downed Huey (your sprite) on a black blast crater (Steam deepCrater)
@@ -86,6 +86,20 @@ ST.KINDS = {
   trench = { img = 'trench', r = 110, size = 10, cover = 'trench', garrison = { 100, 2, 2 }, intel = 2,
     range = 1600, name = 'trench line', abbr = 'T', nomap = true },
 }
+-- Three stacks under the Steam camouflage net. The outer stakes sit
+-- beyond the load. Each stack and the net have their own destroyed state.
+function ST.cacheParts(fuel,scale)
+  local name=fuel and 'reconFuelDrums' or 'reconAmmoCrates'
+  local gap=(fuel and 39 or 44)*scale
+  return {
+    {name,-gap,5*scale,6.4*scale,-.09,fuel and 'barrelDebris1' or 'crate2_destroyed'},
+    {name,gap,-3*scale,6.4*scale,.08,fuel and 'barrelDebris5' or 'crate1_destroyed'},
+    {'camNet_roof',0,11*scale,10*scale,0,'camNet_destroyed'}
+  }
+end
+ST.KINDS.cache.extras=ST.cacheParts(false,1)
+ST.KINDS.gas.extras=ST.cacheParts(true,1)
+
 ST.ORDER = { 'crash', 'temple', 'ruins', 'statue', 'mound', 'culvert', 'defpos', 'camp', 'grave', 'crater',
   'pond', 'bunker', 'relay', 'junk', 'cache', 'food', 'gas', 'woodpile', 'uxo' }
 
@@ -358,9 +372,12 @@ local function show(p, s)
     local name = decoName(s)
     local i = img(name)
     if i and name:match('^reconStruct_') then pcall(function() i:setFilter('linear', 'linear') end) end
-    s.deco = { name = name, x = s.x, y = s.y, size = sizeOf(def),
-      rotation = s.rot, imunity = 1, cheeseID = s.cheeseID, reconStruct = true }
-    p.deco[#p.deco + 1] = s.deco
+    if s.deco then s.deco.name=name
+    else
+      s.deco = { name = name, x = s.x, y = s.y, size = sizeOf(def),
+        rotation = s.rot, imunity = 1, cheeseID = s.cheeseID, reconStruct = true }
+      p.deco[#p.deco + 1] = s.deco
+    end
   end
   if s.kind == 'trench' then
     for _ = 1, 3 do
@@ -501,6 +518,22 @@ function ST.garrisons(total, lzx, lzy, heat)
 end
 
 -- ---- damage -----------------------------------------------------------------
+local function cacheDebris(p,s)
+  if not (p.particles and type(addParticle)=='function') then return end
+  local fuel=s.def.img=='reconFuelDrums'
+  local function scatter(kind,count)
+    for i=1,count do
+      local t={}
+      local origin=i%3==0 and s or s.extraDecos and s.extraDecos[i%3] or s
+      addParticle(t,kind,origin.x+rnd(-12,12),origin.y+rnd(-30,30),math.rad(rnd(1,360)))
+      p.particles[#p.particles+1]=t
+    end
+  end
+  if fuel then scatter('barrelDebris',20) end
+  scatter('smallPlank',fuel and 6 or 18)
+  scatter('plant_debris',12)
+end
+
 local function destroy(p, s)
   if s.destroyed then return end
   s.destroyed = true
@@ -510,6 +543,7 @@ local function destroy(p, s)
   if s.blocker then s.blocker.dead = true end
   if def.onDestroy then pcall(def.onDestroy, p, s) end
   if def.boom then ST.queue[#ST.queue + 1] = { tag = def.boom, x = s.x, y = s.y, t = def.gone and 0 or 0.15 } end
+  if def.img=='reconFuelDrums' or def.img=='reconAmmoCrates' then cacheDebris(p,s) end
   -- what is on the ground now (if it has been seen)
   if s.spotted then
     if s.canopy then s.canopy.dead = true s.canopy = nil JUNGLE.lastWin = nil end

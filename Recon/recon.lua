@@ -2486,8 +2486,12 @@ function HELI.boardCheck(p, dt)
       -- a man carried in: he goes aboard (extraction: the carrier too;
       -- medevac: only the wounded or dead man)
       if near and s.reconCarry then
-        local b = squad.MED.release(p, s, false)
-        if b then HELI.board(b) end
+        if s.reconCarry.reconSurvivor then
+          if HELI.mission=='extract' then squad.OPS.secure(p,s.reconCarry) end
+        else
+          local b = squad.MED.release(p, s, false)
+          if b then HELI.board(b) end
+        end
       end
       if near and may then
         HELI.board(s)
@@ -15976,11 +15980,11 @@ ST.KINDS = {
   bunker = { img = 'reconStruct_bunker', dead = 'reconStruct_bunker_dead', chance = 10, r = 80, clear = 'foot',
     cover = { 55, 80 }, rubble = 45, hp = 140, garrison = { 50, 1, 4 }, intel = 5, range = 480,
     name = 'VC bunker', abbr = 'B' },
-  cache = { img = 'reconStruct_cache', dead = 'reconStruct_cache_dead', chance = 10, r = 55, clear = 'foot',
+  cache = { img = 'reconAmmoCrates', dead = 'crate1_destroyed', size = 6.4, chance = 10, r = 55, clear = 'foot',
     cover = { 40, 25 }, hp = 30, garrison = { 75, 1, 3 }, intel = 2, range = 1600, name = 'weapons cache', abbr = 'WC' },
   food = { img = 'reconStruct_food', dead = 'reconStruct_food_dead', chance = 10, r = 60, clear = 'foot',
     cover = { 40, 20 }, hp = 25, garrison = { 50, 1, 3 }, intel = 3, range = 1600, name = 'rice cache', abbr = 'RC' },
-  gas = { img = 'reconStruct_gas', dead = 'reconStruct_gas_dead', chance = 10, r = 65, clear = 'foot',
+  gas = { img = 'reconFuelDrums', dead = 'barrelDebris3', size = 6.4, chance = 10, r = 65, clear = 'foot',
     cover = { 45, 20 }, hp = 20, garrison = { 75, 1, 3 }, intel = 2, range = 1600, boom = 'mineExplosion',
     name = 'fuel drum cache', abbr = 'FD' },
   -- a downed Huey (your sprite) on a black blast crater (Steam deepCrater)
@@ -16023,6 +16027,20 @@ ST.KINDS = {
   trench = { img = 'trench', r = 110, size = 10, cover = 'trench', garrison = { 100, 2, 2 }, intel = 2,
     range = 1600, name = 'trench line', abbr = 'T', nomap = true },
 }
+-- Three stacks under the Steam camouflage net. The outer stakes sit
+-- beyond the load. Each stack and the net have their own destroyed state.
+function ST.cacheParts(fuel,scale)
+  local name=fuel and 'reconFuelDrums' or 'reconAmmoCrates'
+  local gap=(fuel and 39 or 44)*scale
+  return {
+    {name,-gap,5*scale,6.4*scale,-.09,fuel and 'barrelDebris1' or 'crate2_destroyed'},
+    {name,gap,-3*scale,6.4*scale,.08,fuel and 'barrelDebris5' or 'crate1_destroyed'},
+    {'camNet_roof',0,11*scale,10*scale,0,'camNet_destroyed'}
+  }
+end
+ST.KINDS.cache.extras=ST.cacheParts(false,1)
+ST.KINDS.gas.extras=ST.cacheParts(true,1)
+
 ST.ORDER = { 'crash', 'temple', 'ruins', 'statue', 'mound', 'culvert', 'defpos', 'camp', 'grave', 'crater',
   'pond', 'bunker', 'relay', 'junk', 'cache', 'food', 'gas', 'woodpile', 'uxo' }
 
@@ -16295,9 +16313,12 @@ local function show(p, s)
     local name = decoName(s)
     local i = img(name)
     if i and name:match('^reconStruct_') then pcall(function() i:setFilter('linear', 'linear') end) end
-    s.deco = { name = name, x = s.x, y = s.y, size = sizeOf(def),
-      rotation = s.rot, imunity = 1, cheeseID = s.cheeseID, reconStruct = true }
-    p.deco[#p.deco + 1] = s.deco
+    if s.deco then s.deco.name=name
+    else
+      s.deco = { name = name, x = s.x, y = s.y, size = sizeOf(def),
+        rotation = s.rot, imunity = 1, cheeseID = s.cheeseID, reconStruct = true }
+      p.deco[#p.deco + 1] = s.deco
+    end
   end
   if s.kind == 'trench' then
     for _ = 1, 3 do
@@ -16438,6 +16459,22 @@ function ST.garrisons(total, lzx, lzy, heat)
 end
 
 -- ---- damage -----------------------------------------------------------------
+local function cacheDebris(p,s)
+  if not (p.particles and type(addParticle)=='function') then return end
+  local fuel=s.def.img=='reconFuelDrums'
+  local function scatter(kind,count)
+    for i=1,count do
+      local t={}
+      local origin=i%3==0 and s or s.extraDecos and s.extraDecos[i%3] or s
+      addParticle(t,kind,origin.x+rnd(-12,12),origin.y+rnd(-30,30),math.rad(rnd(1,360)))
+      p.particles[#p.particles+1]=t
+    end
+  end
+  if fuel then scatter('barrelDebris',20) end
+  scatter('smallPlank',fuel and 6 or 18)
+  scatter('plant_debris',12)
+end
+
 local function destroy(p, s)
   if s.destroyed then return end
   s.destroyed = true
@@ -16447,6 +16484,7 @@ local function destroy(p, s)
   if s.blocker then s.blocker.dead = true end
   if def.onDestroy then pcall(def.onDestroy, p, s) end
   if def.boom then ST.queue[#ST.queue + 1] = { tag = def.boom, x = s.x, y = s.y, t = def.gone and 0 or 0.15 } end
+  if def.img=='reconFuelDrums' or def.img=='reconAmmoCrates' then cacheDebris(p,s) end
   -- what is on the ground now (if it has been seen)
   if s.spotted then
     if s.canopy then s.canopy.dead = true s.canopy = nil JUNGLE.lastWin = nil end
@@ -17154,14 +17192,15 @@ end
 -- ---- carrying ------------------------------------------------------------------
 function MED.pickUp(p, a, b)
   if a.reconCarry or b.reconCarriedBy then return false end
-  if MED.dead(b) then MED.removeCorpse(p, b) end
+  if not b.reconSurvivor and MED.dead(b) then MED.removeCorpse(p, b) end
   a.reconCarry, b.reconCarriedBy = b, a
   a.reconGait = {x=a.x,y=a.y,angle=a.rotation,distance=0}
   b.reconStepX, b.reconStepY = nil, nil
   a.reconSpeed0 = num(a.speed, 1)
   a.speed = a.reconSpeed0 * MED.SLOW
   b.selected = false
-  b.x, b.y, b.targetx, b.targety = -9000, -9000, -9000, -9000
+  if b.reconSurvivor then b.leader,b.x,b.y=a,a.x,a.y
+  else b.x, b.y, b.targetx, b.targety = -9000, -9000, -9000, -9000 end
   sound('reconMedPickup', nil, a.x, a.y)
   note(string.format('%s picks up %s.', tostring(a.name or 'A Ranger'), tostring(b.name or 'the body')))
   return true
@@ -17176,7 +17215,11 @@ function MED.release(p, a, onGround)
   if a.reconSpeed0 then a.speed, a.reconSpeed0 = a.reconSpeed0, nil end
   if onGround then
     local ang = love.math.random() * math.pi * 2
-    MED.placeBody(p, b, a.x + math.cos(ang) * 22, a.y + math.sin(ang) * 22)
+    if b.reconSurvivor then
+      b.x,b.y=a.x+math.cos(ang)*36,a.y+math.sin(ang)*36
+    else
+      MED.placeBody(p, b, a.x + math.cos(ang) * 22, a.y + math.sin(ang) * 22)
+    end
     sound('reconMedDrop', nil, a.x, a.y)
   end
   return b
@@ -17299,6 +17342,7 @@ function MED.click(p, mx, my)
   local c = rangerAt(p, x, y, function(s) return s.reconCarry ~= nil and s.selected end)
   if c then MED.release(p, c, true) return true end
   local b = rangerAt(p, x, y, function(s) return MED.dead(s) or MED.downed(s) end)
+  b=b or squad.OPS.survivorAt(x,y)
   if not b then return false end
   local best, bd
   for _, a in ipairs(p.deployedTroops or {}) do
@@ -17327,7 +17371,8 @@ function MED.update(p, dt)
           MED.release(p, s, true)
         else
           MED.advanceCarry(s,dt)
-          b.x, b.y, b.targetx, b.targety = -9000, -9000, -9000, -9000
+          if b.reconSurvivor then b.x,b.y=s.x,s.y
+          else b.x, b.y, b.targetx, b.targety = -9000, -9000, -9000, -9000 end
         end
       end
       if MED.downed(s) and not s.reconAboard then
@@ -17425,6 +17470,11 @@ function MED.carryFrame(s)
   return 'idle'
 end
 -- before the world is drawn; the result goes to showCarriers after it
+local function carryImage(s,frame)
+  local pow=s.reconCarry and s.reconCarry.reconSurvivor
+  return rawget(_G,(pow and 'reconPOW_carry_' or 'reconCarry_')..frame)
+end
+
 function MED.hideCarriers(p)
   local held = {}
   for _, s in ipairs(p and p.deployedTroops or {}) do
@@ -17439,13 +17489,13 @@ function MED.hideCarriers(p)
     elseif s.reconCarry and type(s.x) == 'number' and type(st) == 'string' and num(s.dead, 0) == 0
       and num(s.onFire, 0) == 0 then
       local f = MED.carryFrame(s)
-      local img = rawget(_G, 'reconCarry_' .. f)
+      local img=carryImage(s,f)
       if type(img) == 'userdata' then
         held[#held + 1] = {s,s.tag,st,s.rotation,s.radio,s.spec}
         if s.reconGait then s.rotation=s.reconGait.angle or s.rotation end
         s.radio,s.spec=0,''
         s.reconCarryDrawn = f
-        s.tag = 'reconC' .. f
+        s.tag = (s.reconCarry.reconSurvivor and 'reconPC' or 'reconC') .. f
         rawset(_G, s.tag .. '_' .. st, img)
       end
     end
@@ -17464,7 +17514,7 @@ function MED.drawWorld(p)
   local g = love.graphics
   local hidden = rawget(_G, 'hasBuffByTag')
   for _, s in ipairs(p.deployedTroops or {}) do
-    local i = s.reconCarryDrawn and rawget(_G, 'reconCarry_' .. s.reconCarryDrawn)
+    local i = s.reconCarryDrawn and carryImage(s,s.reconCarryDrawn)
     if type(i) == 'userdata' and s.reconPistolMode and s.reconCarryDrawn=='aim' then
       local a, rot = 1, num(s.rotation, 0)
       if type(hidden) == 'function' then
@@ -17510,9 +17560,11 @@ function MED.hud(g, p)
     return true
   end
   local b = rangerAt(p, x, y, function(s) return MED.dead(s) or MED.downed(s) end)
+  b=b or squad.OPS.survivorAt(x,y)
   if not b then return false end
   local text
-  if MED.dead(b) then text = tostring(b.name) .. ' (dead). Select a Ranger next to him and click to carry him.'
+  if b.reconSurvivor then text=b.name..'. Select a nearby Ranger and click to carry.'
+  elseif MED.dead(b) then text = tostring(b.name) .. ' (dead). Select a Ranger next to him and click to carry him.'
   elseif num(b.reconStab, 0) > 0 then text = string.format('%s: down, stabilized (%d s), %d health. Click to carry; F / I / N to treat.',
     tostring(b.name), math.ceil(b.reconStab), math.floor(num(b.health, 0)))
   else text = string.format('%s: down and bleeding, %d health. Click to carry; F / I / N to treat.', tostring(b.name),
@@ -18243,12 +18295,13 @@ local function site(field, def, lzx, lzy)
 end
 
 function H.spawn_cache(field, lzx, lzy, h)
-  site(field, { kind = 'hvtCache', img = 'reconStruct_cache', dead = 'reconStruct_cache_dead', size = 26, r = 140,
+  local parts=squad.STRUCT.cacheParts(false,1.45)
+  parts[#parts+1]={'sandBags',0,-130,10,0}
+  parts[#parts+1]={'sandBags',0,140,10,0}
+  site(field, { kind = 'hvtCache', img = 'reconAmmoCrates', dead = 'crate1_destroyed', size = 6.4*1.45, r = 140,
     name = h.name:gsub('^%u', string.lower), abbr = 'AC', hp = 120, cover = { 90, 40 }, rubble = 20, range = 1400,
     clearR = 220, intel = 3,
-    extras = { { 'ammoCrateLargeClosed', -90, -40, 10, .3, 'crate1_destroyed' }, { 'ammoCrateLargeClosed', 80, 30, 10, -.4, 'crate1_destroyed' },
-      { 'ammoCrateMedClosed', 20, 90, 10, 1.2, 'barrelDebris3' }, { 'ammoCrateMedClosed', -40, 80, 10, .7, 'barrelDebris1' },
-      { 'gunCrate', 100, -70, 4, .2, 'crate1_destroyed' }, { 'sandBags', 0, -130, 10, 0 }, { 'sandBags', 0, 140, 10, 0 } },
+    extras = parts,
     onDestroy = function(p, s)
       for i = 1, 3 do
         squad.STRUCT.queue[#squad.STRUCT.queue + 1] = { tag = i == 1 and 'bombExplosion' or 'tntExplosion',
@@ -18720,8 +18773,12 @@ local function drawSite(o,g)
   if k=='phoenix' or (k=='pow' or k=='pilot') and not o.searched then
     for i=1,(k=='pilot' and 1 or k=='phoenix' and 2 or 3) do
       local key=k=='phoenix' and i==2 and 'reconVillager_1' or 'reconGreen_idle'
-      if k=='phoenix' and o.task.contacts[i].hp<=0 then key='reconGreen_dead' end
-      image(g,key,x-50+26*i,y+36,45,i)
+      if k=='phoenix' then
+        if o.task.contacts[i].hp<=0 then key='reconGreen_dead' end
+        image(g,key,x-50+26*i,y+36,45,i)
+      else
+        image(g,'reconPOW_idle',x+(k=='pilot' and 0 or (i-2)*37),y+36,36,.3*i)
+      end
     end
   end
   g.setColor(.98,.83,.32,.94) g.setLineWidth(2)
@@ -18737,9 +18794,10 @@ end
 local function rescue(q,a,o)
   q.escorts={}
   for i=1,q.kind=='pilot' and 1 or 3 do
-    q.escorts[i]={x=o.x+18*i,y=o.y,leader=a,hp=100}
+    q.escorts[i]={x=o.x+(q.kind=='pilot' and 0 or (i-2)*37),y=o.y+36,leader=a,hp=100,
+      reconSurvivor=true,name=q.kind=='pilot' and 'Pilot' or 'POW '..i,angle=.3*i}
   end
-  R.topNote('Escort survivors to the pickup zone.')
+  R.topNote('Escort survivors to the LZ. Select a nearby Ranger and click a survivor to carry him.')
 end
 local function inspect(o,a)
   local q=o.task
@@ -18922,7 +18980,8 @@ function O.blast(x,y,r,dmg)
   local q=O.main
   if not q or q.done then return end
   for _,b in ipairs(q.contacts or q.escorts or {}) do
-    if not b.safe and (b.x-x)^2+(b.y-y)^2<r*r then b.hp=b.hp-dmg end
+    local pos=b.reconCarriedBy or b
+    if not b.safe and (pos.x-x)^2+(pos.y-y)^2<r*r then b.hp=b.hp-dmg end
   end
 end
 local function hostiles(p,o,r,includePerimeter)
@@ -18932,24 +18991,52 @@ local function hostiles(p,o,r,includePerimeter)
   end
   return count
 end
+function O.survivorAt(x,y)
+  local best,d=nil,17^2
+  for _,b in ipairs(O.main and O.main.escorts or {}) do
+    local r=(x-b.x)^2+(y-b.y)^2
+    if b.hp>0 and not b.safe and not b.reconCarriedBy and r<d then best,d=b,r end
+  end
+  return best
+end
+
+function O.secure(p,b)
+  if b.reconCarriedBy then squad.MED.release(p,b.reconCarriedBy,false) end
+  if b.hp>0 and not b.safe then
+    b.safe=true
+    O.main.saved=O.main.saved+1
+  end
+end
+
+local walkFrames={'moving','idle','moving2','idle'}
 local function escort(p,q,allies,dt)
   local survivors=0
   for i,b in ipairs(q.escorts) do
+    local carrier=b.reconCarriedBy
+    if carrier and b.hp<=0 then squad.MED.release(p,carrier,true) end
     if b.hp>0 and not b.safe then
-      survivors=survivors+1
-      local a=b.leader
-      if not present(a) then a=nearest(allies,b,600) b.leader=a end
-      if a then
-        local d=math.sqrt(dist(a,b))
-        if d>22+i*9 then
-          local step=math.min(1,dt*180/d)
-          b.x,b.y=b.x+(a.x-b.x)*step,b.y+(a.y-b.y)*step
+      b.frame='idle'
+      if carrier then
+        b.x,b.y=carrier.x,carrier.y
+      else
+        local a=b.leader
+        if not present(a) then a=nearest(allies,b,600) b.leader=a end
+        if a then
+          local d=math.sqrt(dist(a,b))
+          local travel=math.min(dt*180,d-i*38)
+          if travel>0 then
+            b.angle=math.atan2(b.y-a.y,a.x-b.x)
+            b.stride=((b.stride or 0)+travel)%32
+            b.frame=walkFrames[1+math.floor(b.stride/8)]
+            b.x,b.y=b.x+(a.x-b.x)*travel/d,b.y+(a.y-b.y)*travel/d
+          end
         end
       end
       if hostiles(p,b,95)>0 then b.hp=b.hp-12*dt end
       if b.hp>0 and (dist(b,R.mainLZ)<220^2 or HELI.active and HELI.phase=='wait' and HELI.mission=='extract' and dist(b,HELI)<220^2) then
-        b.safe=true q.saved=q.saved+1
-      end
+        O.secure(p,b)
+      elseif b.hp>0 then survivors=survivors+1
+      elseif carrier then squad.MED.release(p,carrier,true) end
     end
   end
   if survivors==0 then finish(q,q.saved==0) end
@@ -18966,8 +19053,8 @@ function O.draw()
       g.print('EXIT',R.mainLZ.x-18,R.mainLZ.y-14)
     end
     for _,b in ipairs(q.escorts or {}) do
-      if not b.safe then
-        image(g,b.hp>0 and 'reconGreen_idle' or 'reconGreen_dead',b.x,b.y,42)
+      if not b.safe and not b.reconCarriedBy then
+        image(g,'reconPOW_'..(b.hp>0 and (b.frame or 'idle') or 'dead'),b.x,b.y,b.hp>0 and 36 or 47,b.angle)
         if b.hp>0 then g.setColor(.9,.84,.51,1) g.rectangle('fill',b.x-9,b.y-16,18*b.hp/100,2) end
       end
     end

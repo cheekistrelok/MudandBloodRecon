@@ -71,6 +71,11 @@ do
   local function look() local h=MED.hideCarriers(p) local i=_G[c.tag..'_'..c.state] drawn={} MED.drawWorld(p) assert(#drawn==0) MED.showCarriers(h)
     assert(c.tag=='allied' and not c.reconCarryDrawn and #h==1) return i.name end
   c.faction,c.playerControlled,c.reconSkills,c.health='allied',1,{},100
+  reconPOW_carry_idle=img('survivor',128,128)
+  c.reconCarry.reconSurvivor=true
+  assert(look()=='survivor')
+  c.reconCarry.reconSurvivor=nil
+  assert(look()=='idle')
   c.radio,c.spec=1,'comms'
   c.targetx=100
   for _=1,60 do MED.update(p,1/60) end

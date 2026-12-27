@@ -362,8 +362,12 @@ function HELI.boardCheck(p, dt)
       -- a man carried in: he goes aboard (extraction: the carrier too;
       -- medevac: only the wounded or dead man)
       if near and s.reconCarry then
-        local b = squad.MED.release(p, s, false)
-        if b then HELI.board(b) end
+        if s.reconCarry.reconSurvivor then
+          if HELI.mission=='extract' then squad.OPS.secure(p,s.reconCarry) end
+        else
+          local b = squad.MED.release(p, s, false)
+          if b then HELI.board(b) end
+        end
       end
       if near and may then
         HELI.board(s)
