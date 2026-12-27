@@ -74,7 +74,34 @@ function JUNGLE.clear()
   JUNGLE.active = false
   JUNGLE.canopy, JUNGLE.ground, JUNGLE.grid, JUNGLE.vgrid, JUNGLE.ggrid = {}, {}, {}, {}, {}
   JUNGLE.lastWin = nil
+  JUNGLE.patchGrid = {}
   JUNGLE.mapPoints = {}
+end
+
+-- Vanilla bgPatch draws beneath roads and all ground objects. Keep its
+-- random stream separate so foliage, objectives and patrols stay on seed.
+local function groundPatches(w,h,seed,density)
+  local kinds={}
+  for i=1,6 do
+    local name='bg'..i
+    if type(rawget(_G,name))=='userdata' then kinds[i]=name end
+  end
+  if not next(kinds) then return end
+  local rng=love.math.newRandomGenerator(seed)
+  local step=190
+  for gy=-2,math.ceil(h/step)+1 do
+    for gx=-2,math.ceil(w/step)+1 do
+      local x,y=(gx+rng:random())*step,(gy+rng:random())*step
+      -- Olive shade under stands of palms, straw and earth in clearings.
+      local shade=density(x,y)+.32*(love.math.noise(x/380,y/380)-.5)
+      local first=shade>.56 and 1 or (shade>.44 and 3 or 5)
+      local name=kinds[first+rng:random(0,1)]
+      if name then
+        local patch={x=x,y=y,name=name,scale=1.35+rng:random()*1.45,rotation=rng:random()*math.pi*2}
+        JUNGLE.jinsert(JUNGLE.patchGrid,JUNGLE.VCELL,patch,0)
+      end
+    end
+  end
 end
 
 function JUNGLE.generate()
@@ -119,6 +146,7 @@ function JUNGLE.generate()
   local function density(x, y)
     return 0.65 * love.math.noise(x / 2300 + s1, y / 2300 + s2) + 0.35 * love.math.noise(x / 650 + s3, y / 650 + s4)
   end
+  groundPatches(W,H,math.floor(s1*1000000),density)
   local function image(name)
     local img = rawget(_G, name)
     if type(img) ~= 'userdata' then return nil end
@@ -326,6 +354,18 @@ function JUNGLE.update(p, dt)
   local keep = {}
   for _, d in ipairs(p.deco) do if not d.reconJungle then keep[#keep + 1] = d end end
   local vx0, vy0, vx1, vy1 = ZOOM.view(p)
+  -- A rotated 300 px patch reaches at most 594 px, plus 200 px of camera travel.
+  if JUNGLE.patchGrid then
+    local patches={}
+    local area={vx0-800,vy0-800,vx1+800,vy1+800}
+    for _,o in ipairs(JUNGLE.jquery({JUNGLE.patchGrid},{area},{})) do
+      local pad=200+213*o.scale
+      if o.x>=vx0-pad and o.x<=vx1+pad and o.y>=vy0-pad and o.y<=vy1+pad then
+        patches[#patches+1]=o
+      end
+    end
+    p.bgPatch=patches
+  end
   local near = JUNGLE.jquery({ JUNGLE.ggrid }, { { vx0 - 700, vy0 - 700, vx1 + 700, vy1 + 700 } }, {})
   for _, o in ipairs(near) do
     if o.shadow and not o.dead then keep[#keep + 1] = o.shadow end
