@@ -186,8 +186,8 @@ function JUNGLE.generate()
         local k = pick(JUNGLE.canopyKinds)
         local img = image(k.img)
         local s = k.scale[1] + rnd() * (k.scale[2] - k.scale[1])
-        local opacity = k.bush and 1 or 0.8
-        local drawScale = (k.bush and 1 or 0.9) * 2 * s / (k.scale[1] + k.scale[2])
+        local opacity = k.bush and 1 or 0.6
+        local drawScale = (k.bush and 1 or 0.72) * 2 * s / (k.scale[1] + k.scale[2])
         if img and not wet(x, y, k.w * s * 0.35) and not middle(x, y, k.w * s * 0.5) then
           local o = { x = x, y = y, img = img, s = s, rot = rnd() * math.pi * 2,
             ox = img:getWidth() / 2, oy = img:getHeight() / 2, drawScale = drawScale,
