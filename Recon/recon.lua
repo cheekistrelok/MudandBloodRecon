@@ -1320,9 +1320,10 @@ JUNGLE = {
     { img = 'reconJungle_bush1', bush = true, w = 89, scale = { 1.5, 2.1 }, los = 0.09, weight = 20 },
   },
   groundKinds = {
+    -- Native ground decals ignore alpha fields, so this sprite has 50% alpha baked in.
     fern = {
-      { img = 'reconJungle_bush1', w = 23, scale = { 2.0, 2.8 }, coverScale = 0.37 },
-      { img = 'reconJungle_bush1', w = 32, scale = { 1.8, 2.5 }, coverScale = 0.49 },
+      { img = 'reconJungle_groundBush', w = 23, scale = { 2.0, 2.8 }, coverScale = 0.37 },
+      { img = 'reconJungle_groundBush', w = 32, scale = { 1.8, 2.5 }, coverScale = 0.49 },
     },
     rock = {
       { img = 'reconJungle_rock1', w = 63, scale = { 1.3, 1.9 }, los = 0.38, shadow = 'reconJungle_rock1_sh' },
@@ -1473,7 +1474,7 @@ function JUNGLE.generate()
         local k = pick(JUNGLE.canopyKinds)
         local img = image(k.img)
         local s = k.scale[1] + rnd() * (k.scale[2] - k.scale[1])
-        local opacity = k.bush and 1 or 0.6
+        local opacity = 0.5
         local drawScale = (k.bush and 1 or 0.72) * 2 * s / (k.scale[1] + k.scale[2])
         if img and not wet(x, y, k.w * s * 0.35) and not middle(x, y, k.w * s * 0.5) then
           local o = { x = x, y = y, img = img, s = s, rot = rnd() * math.pi * 2,
