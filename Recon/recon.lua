@@ -6145,8 +6145,9 @@ function situationRules.memo(p)
     text=row[4]..' Enemy '..row[2]:lower()..' increased by '..delta..'%. Review Tactical situation in the intel folder.',
     options=M.ack()})
 end
--- Chart weights in hundredths of a percent. Omit the RPG, then normalize
--- by the available total. Only Counter-LURPs can draw American weapons.
+-- Named captures have fixed shares per thousand on all ordinary rolls.
+-- Only VC weapons share the remainder after RPG and Local Force exclusions.
+local captures={{'m1Carbine',143},{'tommy',99},{'m1',47}}
 local regular={
   {'vcSks',1000},{'ak47',2590},{'vcMosin',2270}, -- M44
   {'vcMosinPU',126},{'vcSvd',14},
@@ -6180,6 +6181,15 @@ function situationRules.distribution(unit,p)
         end
       end
     end
+    -- Use a common integer denominator to keep both the chart percentages
+    -- and the relative VC weights exact, even when LMGs are excluded.
+    local vcTotal,remaining=pool.total,1000
+    for _,entry in ipairs(captures) do remaining=remaining-entry[2] end
+    for _,entry in ipairs(pool) do entry[2]=entry[2]*remaining end
+    for _,entry in ipairs(captures) do
+      pool[#pool+1]={entry[1],entry[2]*vcTotal}
+    end
+    pool.total=vcTotal*1000
     cache[group]=pool
   end
   return pool,pool.total

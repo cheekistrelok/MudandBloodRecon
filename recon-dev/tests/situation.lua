@@ -37,42 +37,36 @@ do
    assert(#seq==0)
    return tag
  end
- -- Exhaust every roll, including the boundaries between categories.
+ -- Exhaust specialist rolls and check both boundaries of each ordinary interval.
  for i=1,100 do
    assert(roll('sniper',i)==(i<=90 and 'vcMosinPU' or 'vcSvd'))
    if i<=70 then assert(roll('counter',i)=='vcMat49s')
    else assert(roll('counter',i,0)=='m16') end
  end
  for i=1,#RECON_WEAPONS.extra do assert(roll('counter',71,i)==RECON_WEAPONS.extra[i].tag) end
- local function check(unit,total)
-   local counts={}
-   local n=0
-   love.math.random=function(a,b)
-     assert(a==1 and b==total)
-     n=n+1
-     return n
-   end
-   for i=1,total do
-     local tag=T.roll(unit)
-     local vc=false
-     for _,w in ipairs(RECON_WEAPONS.enemy) do if w.tag==tag then vc=true break end end
-     assert(vc,tag)
-     counts[tag]=(counts[tag] or 0)+1
-   end
-   local dossier={}
+ local function check(unit,vcTotal)
+   local counts,dossier={},{}
+   local pool,total=T.distribution(unit,p)
+   assert(total==vcTotal*1000)
    for _,row in ipairs(I.weaponTable(unit,p)) do dossier[row[1]]=row[2] end
-   for tag,count in pairs(counts) do
+   local offset=0
+   for _,entry in ipairs(pool) do
+     local tag,n=entry[1],entry[2]
+     assert(not counts[tag] and roll(unit,offset+1)==tag and roll(unit,offset+n)==tag)
+     offset=offset+n
      local name=reconWeaponByTag[tag].name
-     assert(math.abs(dossier[name]-100*count/total)<.0001)
+     assert(math.abs(dossier[name]-100*n/total)<.0001)
      dossier[name]=nil
+     counts[tag]=n
    end
-   assert(not next(dossier))
+   assert(not next(dossier) and offset==total)
+   assert(counts.m1Carbine==143*vcTotal and counts.tommy==99*vcTotal and counts.m1==47*vcTotal)
    return counts
  end
  R.vcHeat=100
  local localForce=check('lfvc',6710)
  assert(not localForce.vcRpd and not localForce.vcDp and not localForce.vcRp46)
- assert(not localForce.vcMusket and localForce.vcMosin==2760)
+ assert(not localForce.vcMusket and localForce.vcMosin==2760*711)
  T.change(p,'vcWeaponStatus',-300)
  assert(T.value('vcWeaponStatus')==0)
  local expected={vcSks=1000,ak47=2590,vcMosin=2270,vcMosinPU=126,vcSvd=14,
@@ -82,7 +76,7 @@ do
    local counts=check(unit,unit=='lfvc' and 6710 or 6980)
    for tag,n in pairs(expected) do
      local excluded=unit=='lfvc' and (tag=='vcRpd' or tag=='vcDp' or tag=='vcRp46')
-     assert((counts[tag] or 0)==(excluded and 0 or n))
+     assert((counts[tag] or 0)==(excluded and 0 or n*711))
    end
  end
  love.math.random=function(a,b) return b end
