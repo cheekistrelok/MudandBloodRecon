@@ -22,7 +22,16 @@ end
 for tag,v in pairs(V) do
  if not S.PISTOL[tag] then check('top_'..tag) else check('reconPTop_'..tag) end
  check('side_'..tag)
- check('reconArt_'..tag)
+ check((v.base.artPrefix or 'reconArt_')..tag)
+end
+-- The side sprite also supplies the armory crop on these captured weapons.
+for _,tag in ipairs({'vcDp','vcRp46','vcMosinPU'}) do
+ local w=W[tag]
+ local img=assert(registry['side_'..tag])
+ for _,rest in ipairs(w.rests) do
+   local x,y=w.crop[1]+rest[1],w.crop[2]+rest[2]
+   assert(select(4,img:getPixel(x,y-1))>.5 and select(4,img:getPixel(x,y))<=.5,tag..' hook')
+ end
 end
 local seen={}
 local function validate(p)

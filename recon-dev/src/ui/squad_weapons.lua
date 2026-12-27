@@ -32,7 +32,8 @@ end
 
 function SQ.cardRect(i)
   if squadModal=='weapons' and #RECON_WEAPONS>8 then
-    return 302+((i-1)%3)*108,180+math.floor((i-1)/3)*58,103,55
+    local step=math.min(58,math.floor(414/math.ceil(#RECON_WEAPONS/3)))
+    return 302+((i-1)%3)*108,180+math.floor((i-1)/3)*step,103,step-3
   end
   return 305 + ((i - 1) % 2) * 165, 180 + math.floor((i - 1) / 2) * 102, 150, 96
 end
@@ -282,10 +283,13 @@ function drawModal(g)
       end
       g.setColor(hot and 0.70 or 0.45, hot and 0.55 or 0.42, hot and 0.20 or 0.35, 1)
       g.rectangle('line', x + 0.5, y + 0.5, cw - 1, ch - 1)
-      SQ.drawWeaponSprite(g, w, w.tag, x + cw / 2, y + (ch==55 and 19 or 38), ch==55 and math.min(1.2,97/w.crop[3]) or 2)
+      local compact=ch<=55
+      local area=ch-(compact and 17 or 24)
+      local scale=math.min(compact and 1.2 or 2,(cw-6)/w.crop[3],(area-2)/w.crop[4])
+      SQ.drawWeaponSprite(g,w,w.tag,x+cw/2,y+area/2,scale)
       g.setColor(INK2[1], INK2[2], INK2[3], 1)
-      g.setFont(typeFont(ch==55 and 12 or 18))
-      g.printf(w.name, x, y + ch - (ch==55 and 16 or 24), cw, 'center')
+      g.setFont(typeFont(compact and 12 or 18))
+      g.printf(w.name, x, y + ch - (compact and 16 or 24), cw, 'center')
     end
     -- right page: the soldier's weapon's stats
     g.setColor(INK2[1], INK2[2], INK2[3], 1)

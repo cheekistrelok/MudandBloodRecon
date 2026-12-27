@@ -92,7 +92,8 @@ squad.CARDS = {
 }
 for _,w in ipairs(RECON_WEAPONS.enemy) do
   if w.tag~='ak47' then
-    table.insert(squad.CARDS,{id=w.tag,title=w.name,text='Captured equipment added to the armory.',once=true})
+    local art=w.artPrefix=='side_' and {'side_'..w.tag,unpack(w.crop)} or nil
+    table.insert(squad.CARDS,{id=w.tag,title=w.name,text='Captured equipment added to the armory.',once=true,art=art})
   end
 end
 -- Shared permissions, independent of the weapon currently selected.

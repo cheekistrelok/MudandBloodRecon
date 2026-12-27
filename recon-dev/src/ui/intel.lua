@@ -191,12 +191,14 @@ end
 
 -- the unit's weapons and their chances (as squad.STRAT.roll, which it mirrors)
 function I.weaponTable(id, p)
-  local T, ids = squad.STRAT, RECON_WEAPONS.flash
+  local T, ids = squad.STRAT, squad.STRAT.issued
   local odds, order = {}, {}
-  local function add(tag, pr)
+  local function add(choices, pr)
     if pr <= 0 then return end
-    if not odds[tag] then odds[tag] = 0 order[#order + 1] = tag end
-    odds[tag] = odds[tag] + pr
+    for _,tag in ipairs(choices) do
+      if not odds[tag] then odds[tag] = 0 order[#order + 1] = tag end
+      odds[tag] = odds[tag] + pr/#choices
+    end
   end
   local rest = 0.99
   if id == 'sniper' then add(ids[93], rest)
@@ -355,11 +357,12 @@ function I.drawDossier(g, p, hot)
   else
     section(g, x, y, '4', 'WEAPONS ISSUED', open >= 4, function(yy)
       local list = I.weaponTable(u.id, p)
+      local step=math.min(26,math.floor(330/#list))
       for _, row in ipairs(list) do
         intelLabel(g, row[1], x + 10, yy, 380, 15, ink, 'left', true)
         intelLabel(g, string.format('%.1f%%', row[2]), x + 400, yy, 160, 15, red, 'right', true)
-        rect(g, faint, x + 10, yy + 20, 550, 1, .35)
-        yy = yy + 26
+        rect(g, faint, x + 10, yy + step - 3, 550, 1, .35)
+        yy = yy + step
       end
       local note = u.id == 'lfvc' and ('At heat ' .. math.floor(num(p.reconHeat, 0)) .. '; Weapon quality ') or 'Weapon quality '
       intelLabel(g, note .. '+' .. math.floor(squad.STRAT.value('vcWeaponStatus', p)) .. '%.', x + 10, yy + 6, 560, 12, faint, 'left', true)

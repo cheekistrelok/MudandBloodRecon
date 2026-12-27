@@ -70,7 +70,7 @@ Call Bird Dog for reconnaissance, Spectre for fire support or Fast Air for a Mk 
 
 ### Kill cards
 
-Open the deck below the mission map to play cards, check permanent unlocks or return queued cards before deployment. Equipment unlocks apply automatically. Other cards roll Bronze, Silver, Gold, Ruby or Skull rarity. Multiple cards can apply to one mission.
+Open the deck below the mission map to play cards, check permanent unlocks or return queued cards before deployment. Equipment unlocks apply automatically. Captured weapons include the DP-27, RP-46 and PU-scoped Mosin-Nagant. Each has its own permanent unlock card and armory briefing. Other cards roll Bronze, Silver, Gold, Ruby or Skull rarity. Multiple cards can apply to one mission.
 
 | Card | Bronze through Skull | Timing |
 | --- | --- | --- |

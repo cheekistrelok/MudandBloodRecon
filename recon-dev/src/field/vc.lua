@@ -38,7 +38,7 @@ end
 
 -- Rotate the equipped top sprite across the pinned character's hands.
 squad.VC.topCentre={bar={45,60},shotgun={45,59},m1Carbine={44,54}}
-for _,w in ipairs(RECON_WEAPONS.enemy) do squad.VC.topCentre[w.tag]={46.5,56.5} end
+for _,w in ipairs(RECON_WEAPONS.enemy) do squad.VC.topCentre[w.tag]=w.topCentre or {46.5,56.5} end
 function squad.VC.drawPinned(p)
   if not squad.VC.pinnedImg then return end
   local g = love.graphics

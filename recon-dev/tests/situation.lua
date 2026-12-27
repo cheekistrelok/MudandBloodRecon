@@ -38,15 +38,39 @@ do
    return tag
  end
  R.vcHeat=0
- assert(roll('nva',1,99,2)=='vcSvd')
+ assert(roll('nva',1,99,2,1)=='vcSvd')
+ assert(roll('nva',1,99,2,2)=='vcMosinPU')
  assert(roll('lfvc',1,99,99,1)=='ak47')
  assert(roll('counter',1,49)=='vcMat49s')
- assert(roll('sniper',1)=='vcSvd')
+ assert(roll('sniper',1,1)=='vcSvd' and roll('sniper',1,2)=='vcMosinPU')
  T.change(p,'vcWeaponStatus',-300)
  assert(T.value('vcWeaponStatus')==0 and roll('lfvc',1,99,1)=='vcMusket')
  assert(roll('mfvc',1,2)==RECON_WEAPONS.flash[99])
+ for i,tag in ipairs({'vcRpd','vcDp','vcRp46'}) do
+   assert(roll('mfvc',1,4,i)==tag and roll('counter',1,50,97,i)==tag)
+   assert(roll('nva',1,4,i)==tag)
+ end
+ local function chances(unit,heat)
+   local odds,total={},0
+   for _,row in ipairs(I.weaponTable(unit,{reconHeat=heat})) do
+     odds[row[1]]=row[2]
+     total=total+row[2]
+   end
+   assert(math.abs(total-100)<.001 and odds['Captured US weapon (any)']==1)
+   return odds
+ end
+ local sniper=chances('sniper',0)
+ assert(sniper.SVD==49.5 and sniper['Mosin PU']==49.5)
+ local regular=chances('nva',0)
+ for _,name in ipairs({'RPD','DP-27','RP-46'}) do assert(math.abs(regular[name]-6.6)<.001) end
  R.vcHeat=100
- for id=91,100 do assert(roll('lfvc',1,99,id)==RECON_WEAPONS.flash[id]) end
+ local all=chances('lfvc',100)
+ for id=91,100 do
+   for i,tag in ipairs(T.issued[id]) do
+     local selectGun=#T.issued[id]>1 and i or nil
+     assert(roll('lfvc',1,99,id,selectGun)==tag and all[reconWeaponByTag[tag].name])
+   end
+ end
  for i=0,#RECON_WEAPONS.extra do assert(roll('nva',0,i)==(i==0 and 'm16' or RECON_WEAPONS.extra[i].tag)) end
  love.math.random=function(a,b) return b end
  local setup={base='m16',rounds=30,muzzle='supp',under='m203'}
@@ -59,12 +83,18 @@ do
    assert(#RECON_WEAPONS==size and RECON_WEAPONS[2].tag=='m1Carbine')
  end
  local unlocks={}
- for i=1,12 do
+ for i=1,15 do
    local card=squad.drawCard(p)
    assert(card.once and not unlocks[card.id])
    unlocks[card.id]=true
  end
  assert(unlocks.suppressor and unlocks.extendedMags and unlocks.m203)
+ for tag,n in pairs({vcRp46=250,vcDp=47,vcMosinPU=5}) do
+   local w=reconWeaponByTag[tag]
+   local c=squad.CARD[tag]
+   assert(unlocks[tag] and c.once and c.art[1]=='side_'..tag and not c.rarity)
+   assert(w.defaultMag==n and w.title and #w.brief>120 and w.rests[2])
+ end
  assert(reconBuild(RECON_WEAPONS.base,{rounds=30,muzzle='supp',under='m203'})=='m16_30_supp_m203')
  local oldSession=session
  do
@@ -101,9 +131,10 @@ do
  assert(QM_ReconFxCount(200,16)==200 and QM_ReconMoraleLoss({faction='allied'},11)==11)
  love.math.random=function(a,b) return a end
  assert(squad.drawCard(p).id=='ak47' and squad.drawCard(p).hand)
- assert(#RECON_WEAPONS==20)
+ assert(#RECON_WEAPONS==23)
  weaponCreator=function(w,t) w.tag=t w.range=10 end
  installWeapons()
+ assert(weaponStats('vcDp').magSprite=='ammoPan')
  assert(weaponStats('xm177').range==325 and weaponStats('stoner63').range==350)
  local d={}
  squad.roster=function() return {d} end

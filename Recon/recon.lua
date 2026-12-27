@@ -5803,6 +5803,39 @@ do
       crop={16,34,68,32},rests={{info[1],info[2]},{info[3],info[4]}}
     })
   end
+  -- Additional captures use their full-size side art in the folder and on
+  -- the rack. Coordinates are measured from the cropped sprite's top left.
+  local additions={
+    {tag='vcRp46',name='RP-46',like='m1919',defaultMag=250,feed='belt',
+      crop={2,32,93,24},rests={{28,16},{78,16}},topCentre={44,59},grip={50,43},
+      title='Machine gun, 7.62mm, RP-46',
+      text='RP-46 belt-fed machine gun. Heavy, with a long burst and a large ammunition supply.',
+      brief='Look for the raised feed unit above the receiver. It takes the place of the round pan '
+        ..'on the DP and feeds a belt of 7.62mm ammunition. A full box holds 250 rounds. The gun '
+        ..'and its ammunition make a heavy load for one ranger, but the gunner can keep firing '
+        ..'long after a man with a pan-fed gun has had to reload.'},
+    {tag='vcDp',name='DP-27',like='bren',defaultMag=47,feed='pan',magSprite='ammoPan',
+      crop={2,38,97,17},rests={{30,12},{83,13}},topCentre={44,59},grip={50,43},
+      title='Light machine gun, 7.62mm, DP-27',
+      text='DP-27 light machine gun. Pan-fed and lighter than the RP-46.',
+      brief='The flat pan on top gives the Degtyaryov away even from a distance. Each pan carries '
+        ..'47 rounds of the same 7.62mm ammunition as the Mosin rifle. The gun is lighter than '
+        ..'the belt-fed RP-46 and easier to carry on a long patrol. A gunner who fires in short '
+        ..'bursts can make a pan last through several contacts.'},
+    {tag='vcMosinPU',name='Mosin PU',like='scopedK98',defaultMag=5,
+      crop={3,33,95,27},rests={{27,12},{77,20}},topCentre={44,60},grip={50,43},
+      title='Sniper rifle, 7.62mm, Mosin-Nagant PU',
+      text='Mosin-Nagant with a PU scope. Long range, bolt action.',
+      brief='The short PU telescope sits above the receiver of this Mosin-Nagant. A turned-down '
+        ..'bolt handle clears the sight as the rifleman works the action. The scope gives a '
+        ..'marksman a better view down a trail or across a clearing. The magazine holds five '
+        ..'rounds and the bolt must be worked after every shot.'},
+  }
+  for _,w in ipairs(additions) do
+    w.artPrefix,w.rackScale='side_',4
+    w.mags={{tag=w.tag,rounds=w.defaultMag}}
+    RECON_WEAPONS.enemy[#RECON_WEAPONS.enemy+1]=w
+  end
 end
 for _, list in ipairs({ RECON_WEAPONS, RECON_WEAPONS.enemy, RECON_WEAPONS.extra }) do
   for _, w in ipairs(list) do
@@ -5924,7 +5957,7 @@ end
 
 function registerVariant(tag, v)
   local txt = v.base.text
-  if v.rounds then txt = txt .. ' ' .. v.rounds .. '-round magazine.' end
+  if v.rounds then txt = txt .. ' ' .. v.rounds .. '-round '..(v.base.feed or 'magazine')..'.' end
   for _, o in ipairs(v.opts) do txt = txt .. ' ' .. o.name .. '.' end
   rawset(_G, 'weaponText_' .. tag, txt)
   local QW = _G.QM and _G.QM.Weapons
@@ -6016,6 +6049,7 @@ function installWeapons()
         local ret = native(weapon, v.base.like, ...)     -- the vanilla weapon's stats
         weapon.tag = tag
         if v.base.range then weapon.range = v.base.range end
+        if v.base.magSprite then weapon.magSprite = v.base.magSprite end
         if v.rounds then weapon.ammo, weapon.maxAmmo = v.rounds, v.rounds end
         local snd = v.base.sound
         for i = #v.opts, 1, -1 do                        -- muzzle first, then underbarrel
@@ -6103,27 +6137,38 @@ function situationRules.memo(p)
     text=row[4]..' Enemy '..row[2]:lower()..' increased by '..delta..'%. Review Tactical situation in the intel folder.',
     options=M.ack()})
 end
+-- Keep Flash's chance of rolling each type of weapon. Split only the
+-- sniper and machine gun slots, including heat, quality and counter-LURP rolls.
+local issued={}
+for id,tag in pairs(RECON_WEAPONS.flash) do issued[id]={tag} end
+issued[93][2]='vcMosinPU'
+issued[97][2],issued[97][3]='vcDp','vcRp46'
+situationRules.issued=issued
+local function issue(id)
+  local choices=issued[id]
+  return choices[#choices==1 and 1 or love.math.random(1,#choices)]
+end
+
 local basic={94,95,96,99}
 local regular={100,99,98,97,91}
 local elite={92,93}
 function situationRules.roll(unit)
   local rnd=love.math.random
-  local ids=RECON_WEAPONS.flash
   if rnd(0,99)==0 then
     local i=rnd(0,#RECON_WEAPONS.extra)
     return i==0 and RECON_WEAPONS.base.tag or RECON_WEAPONS.extra[i].tag
   end
-  if unit=='sniper' then return ids[93] end
-  if unit=='counter' then return ids[rnd(0,99)<50 and 92 or rnd(96,100)] end
+  if unit=='sniper' then return issue(93) end
+  if unit=='counter' then return issue(rnd(0,99)<50 and 92 or rnd(96,100)) end
   local localForce=unit=='lfvc'
-  if localForce and rnd(0,99)<num(R.vcHeat,0) then return ids[rnd(91,100)] end
+  if localForce and rnd(0,99)<num(R.vcHeat,0) then return issue(rnd(91,100)) end
   local status=situationRules.value('vcWeaponStatus')
   local pool=localForce and basic or regular
   if status~=0 and rnd(0,99)<math.abs(status) then
-    if status<0 and localForce then return ids[94] end
+    if status<0 and localForce then return issue(94) end
     pool=status<0 and basic or (localForce and regular or elite)
   end
-  return ids[pool[rnd(1,#pool)]]
+  return issue(pool[rnd(1,#pool)])
 end
 end
 local SCENE_H, TABLE, DESK_MAP, DESK, SCREEN_TITLES, BACK_BTN, desk, image, deskReady, rollDesk, buildDeskMap, itemImage, drawProp, deskItemAt, drawWood, drawTitle; do  -- src/ui/desk.lua
@@ -6928,7 +6973,8 @@ squad.CARDS = {
 }
 for _,w in ipairs(RECON_WEAPONS.enemy) do
   if w.tag~='ak47' then
-    table.insert(squad.CARDS,{id=w.tag,title=w.name,text='Captured equipment added to the armory.',once=true})
+    local art=w.artPrefix=='side_' and {'side_'..w.tag,unpack(w.crop)} or nil
+    table.insert(squad.CARDS,{id=w.tag,title=w.name,text='Captured equipment added to the armory.',once=true,art=art})
   end
 end
 -- Shared permissions, independent of the weapon currently selected.
@@ -7545,7 +7591,7 @@ local function drawBrief(g, w)
   -- picture of the weapon
   local img, quad, ww, wh = weaponArt(w)
   if img then
-    local s = 5
+    local s = math.min(5, w.rackScale or 5)
     g.setColor(1, 1, 1, 1)
     g.draw(img, quad, px + pw / 2, py + 142, 0, w.tag=='stoner63' and -s or s, s, ww / 2, wh / 2)
   end
@@ -9265,7 +9311,7 @@ squad.AMMO.RIGHT, squad.AMMO.LEFT, squad.AMMO.SIDE_SCALE = { -6, 20 }, { 16, -4 
 -- canvas): by the middle of the weapon, not the grip (it is empty)
 squad.AMMO.GRIP = { bar={51,48},shotgun={54,48},m1Carbine={58,48},m16 = { 50, 47 }, ak47 = { 50, 49 }, tommy = { 62, 48 }, m3 = { 64, 52 }, m60 = { 50, 56 },
   m14 = { 50, 49 }, xm177 = { 50, 49 }, stoner63 = { 50, 48 } }
-for _,w in ipairs(RECON_WEAPONS.enemy) do squad.AMMO.GRIP[w.tag]={50,49} end
+for _,w in ipairs(RECON_WEAPONS.enemy) do squad.AMMO.GRIP[w.tag]=w.grip or {50,49} end
 squad.AMMO.SHOOT = { aim = true, fire = true }         -- states drawn in the pistol pose
 squad.AMMO.holds = {}
 function squad.AMMO.holdTag(pistolTag, primaryTag)
@@ -9392,7 +9438,8 @@ end
 
 function SQ.cardRect(i)
   if squadModal=='weapons' and #RECON_WEAPONS>8 then
-    return 302+((i-1)%3)*108,180+math.floor((i-1)/3)*58,103,55
+    local step=math.min(58,math.floor(414/math.ceil(#RECON_WEAPONS/3)))
+    return 302+((i-1)%3)*108,180+math.floor((i-1)/3)*step,103,step-3
   end
   return 305 + ((i - 1) % 2) * 165, 180 + math.floor((i - 1) / 2) * 102, 150, 96
 end
@@ -9642,10 +9689,13 @@ function drawModal(g)
       end
       g.setColor(hot and 0.70 or 0.45, hot and 0.55 or 0.42, hot and 0.20 or 0.35, 1)
       g.rectangle('line', x + 0.5, y + 0.5, cw - 1, ch - 1)
-      SQ.drawWeaponSprite(g, w, w.tag, x + cw / 2, y + (ch==55 and 19 or 38), ch==55 and math.min(1.2,97/w.crop[3]) or 2)
+      local compact=ch<=55
+      local area=ch-(compact and 17 or 24)
+      local scale=math.min(compact and 1.2 or 2,(cw-6)/w.crop[3],(area-2)/w.crop[4])
+      SQ.drawWeaponSprite(g,w,w.tag,x+cw/2,y+area/2,scale)
       g.setColor(INK2[1], INK2[2], INK2[3], 1)
-      g.setFont(typeFont(ch==55 and 12 or 18))
-      g.printf(w.name, x, y + ch - (ch==55 and 16 or 24), cw, 'center')
+      g.setFont(typeFont(compact and 12 or 18))
+      g.printf(w.name, x, y + ch - (compact and 16 or 24), cw, 'center')
     end
     -- right page: the soldier's weapon's stats
     g.setColor(INK2[1], INK2[2], INK2[3], 1)
@@ -10064,6 +10114,7 @@ end
 
 -- Visible bounds of the Steam icons, excluding transparent padding.
 local magBounds = {
+  ammoPan={17,17,15,16}, ammoBox={16,14,15,20},
   genericMag={19,20,8,9}, barMag={21,17,6,8}, brenMag={20,15,10,19},
   g43Mag={21,17,5,6}, m1CarbineMag={22,17,4,6}, m3Mag={23,18,3,14},
   mg15Mag={12,21,26,12}, mp40Mag={22,18,4,14}, ppshMag={18,17,14,15},
@@ -12436,12 +12487,14 @@ end
 
 -- the unit's weapons and their chances (as squad.STRAT.roll, which it mirrors)
 function I.weaponTable(id, p)
-  local T, ids = squad.STRAT, RECON_WEAPONS.flash
+  local T, ids = squad.STRAT, squad.STRAT.issued
   local odds, order = {}, {}
-  local function add(tag, pr)
+  local function add(choices, pr)
     if pr <= 0 then return end
-    if not odds[tag] then odds[tag] = 0 order[#order + 1] = tag end
-    odds[tag] = odds[tag] + pr
+    for _,tag in ipairs(choices) do
+      if not odds[tag] then odds[tag] = 0 order[#order + 1] = tag end
+      odds[tag] = odds[tag] + pr/#choices
+    end
   end
   local rest = 0.99
   if id == 'sniper' then add(ids[93], rest)
@@ -12600,11 +12653,12 @@ function I.drawDossier(g, p, hot)
   else
     section(g, x, y, '4', 'WEAPONS ISSUED', open >= 4, function(yy)
       local list = I.weaponTable(u.id, p)
+      local step=math.min(26,math.floor(330/#list))
       for _, row in ipairs(list) do
         intelLabel(g, row[1], x + 10, yy, 380, 15, ink, 'left', true)
         intelLabel(g, string.format('%.1f%%', row[2]), x + 400, yy, 160, 15, red, 'right', true)
-        rect(g, faint, x + 10, yy + 20, 550, 1, .35)
-        yy = yy + 26
+        rect(g, faint, x + 10, yy + step - 3, 550, 1, .35)
+        yy = yy + step
       end
       local note = u.id == 'lfvc' and ('At heat ' .. math.floor(num(p.reconHeat, 0)) .. '; Weapon quality ') or 'Weapon quality '
       intelLabel(g, note .. '+' .. math.floor(squad.STRAT.value('vcWeaponStatus', p)) .. '%.', x + 10, yy + 6, 560, 12, faint, 'left', true)
@@ -13116,7 +13170,7 @@ end
 
 -- Rotate the equipped top sprite across the pinned character's hands.
 squad.VC.topCentre={bar={45,60},shotgun={45,59},m1Carbine={44,54}}
-for _,w in ipairs(RECON_WEAPONS.enemy) do squad.VC.topCentre[w.tag]={46.5,56.5} end
+for _,w in ipairs(RECON_WEAPONS.enemy) do squad.VC.topCentre[w.tag]=w.topCentre or {46.5,56.5} end
 function squad.VC.drawPinned(p)
   if not squad.VC.pinnedImg then return end
   local g = love.graphics

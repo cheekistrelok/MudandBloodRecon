@@ -34,25 +34,36 @@ function situationRules.memo(p)
     text=row[4]..' Enemy '..row[2]:lower()..' increased by '..delta..'%. Review Tactical situation in the intel folder.',
     options=M.ack()})
 end
+-- Keep Flash's chance of rolling each type of weapon. Split only the
+-- sniper and machine gun slots, including heat, quality and counter-LURP rolls.
+local issued={}
+for id,tag in pairs(RECON_WEAPONS.flash) do issued[id]={tag} end
+issued[93][2]='vcMosinPU'
+issued[97][2],issued[97][3]='vcDp','vcRp46'
+situationRules.issued=issued
+local function issue(id)
+  local choices=issued[id]
+  return choices[#choices==1 and 1 or love.math.random(1,#choices)]
+end
+
 local basic={94,95,96,99}
 local regular={100,99,98,97,91}
 local elite={92,93}
 function situationRules.roll(unit)
   local rnd=love.math.random
-  local ids=RECON_WEAPONS.flash
   if rnd(0,99)==0 then
     local i=rnd(0,#RECON_WEAPONS.extra)
     return i==0 and RECON_WEAPONS.base.tag or RECON_WEAPONS.extra[i].tag
   end
-  if unit=='sniper' then return ids[93] end
-  if unit=='counter' then return ids[rnd(0,99)<50 and 92 or rnd(96,100)] end
+  if unit=='sniper' then return issue(93) end
+  if unit=='counter' then return issue(rnd(0,99)<50 and 92 or rnd(96,100)) end
   local localForce=unit=='lfvc'
-  if localForce and rnd(0,99)<num(R.vcHeat,0) then return ids[rnd(91,100)] end
+  if localForce and rnd(0,99)<num(R.vcHeat,0) then return issue(rnd(91,100)) end
   local status=situationRules.value('vcWeaponStatus')
   local pool=localForce and basic or regular
   if status~=0 and rnd(0,99)<math.abs(status) then
-    if status<0 and localForce then return ids[94] end
+    if status<0 and localForce then return issue(94) end
     pool=status<0 and basic or (localForce and regular or elite)
   end
-  return ids[pool[rnd(1,#pool)]]
+  return issue(pool[rnd(1,#pool)])
 end

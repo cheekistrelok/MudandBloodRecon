@@ -217,6 +217,7 @@ end
 
 -- Visible bounds of the Steam icons, excluding transparent padding.
 local magBounds = {
+  ammoPan={17,17,15,16}, ammoBox={16,14,15,20},
   genericMag={19,20,8,9}, barMag={21,17,6,8}, brenMag={20,15,10,19},
   g43Mag={21,17,5,6}, m1CarbineMag={22,17,4,6}, m3Mag={23,18,3,14},
   mg15Mag={12,21,26,12}, mp40Mag={22,18,4,14}, ppshMag={18,17,14,15},

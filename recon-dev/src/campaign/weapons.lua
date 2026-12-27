@@ -253,6 +253,39 @@ do
       crop={16,34,68,32},rests={{info[1],info[2]},{info[3],info[4]}}
     })
   end
+  -- Additional captures use their full-size side art in the folder and on
+  -- the rack. Coordinates are measured from the cropped sprite's top left.
+  local additions={
+    {tag='vcRp46',name='RP-46',like='m1919',defaultMag=250,feed='belt',
+      crop={2,32,93,24},rests={{28,16},{78,16}},topCentre={44,59},grip={50,43},
+      title='Machine gun, 7.62mm, RP-46',
+      text='RP-46 belt-fed machine gun. Heavy, with a long burst and a large ammunition supply.',
+      brief='Look for the raised feed unit above the receiver. It takes the place of the round pan '
+        ..'on the DP and feeds a belt of 7.62mm ammunition. A full box holds 250 rounds. The gun '
+        ..'and its ammunition make a heavy load for one ranger, but the gunner can keep firing '
+        ..'long after a man with a pan-fed gun has had to reload.'},
+    {tag='vcDp',name='DP-27',like='bren',defaultMag=47,feed='pan',magSprite='ammoPan',
+      crop={2,38,97,17},rests={{30,12},{83,13}},topCentre={44,59},grip={50,43},
+      title='Light machine gun, 7.62mm, DP-27',
+      text='DP-27 light machine gun. Pan-fed and lighter than the RP-46.',
+      brief='The flat pan on top gives the Degtyaryov away even from a distance. Each pan carries '
+        ..'47 rounds of the same 7.62mm ammunition as the Mosin rifle. The gun is lighter than '
+        ..'the belt-fed RP-46 and easier to carry on a long patrol. A gunner who fires in short '
+        ..'bursts can make a pan last through several contacts.'},
+    {tag='vcMosinPU',name='Mosin PU',like='scopedK98',defaultMag=5,
+      crop={3,33,95,27},rests={{27,12},{77,20}},topCentre={44,60},grip={50,43},
+      title='Sniper rifle, 7.62mm, Mosin-Nagant PU',
+      text='Mosin-Nagant with a PU scope. Long range, bolt action.',
+      brief='The short PU telescope sits above the receiver of this Mosin-Nagant. A turned-down '
+        ..'bolt handle clears the sight as the rifleman works the action. The scope gives a '
+        ..'marksman a better view down a trail or across a clearing. The magazine holds five '
+        ..'rounds and the bolt must be worked after every shot.'},
+  }
+  for _,w in ipairs(additions) do
+    w.artPrefix,w.rackScale='side_',4
+    w.mags={{tag=w.tag,rounds=w.defaultMag}}
+    RECON_WEAPONS.enemy[#RECON_WEAPONS.enemy+1]=w
+  end
 end
 for _, list in ipairs({ RECON_WEAPONS, RECON_WEAPONS.enemy, RECON_WEAPONS.extra }) do
   for _, w in ipairs(list) do
@@ -374,7 +407,7 @@ end
 
 function registerVariant(tag, v)
   local txt = v.base.text
-  if v.rounds then txt = txt .. ' ' .. v.rounds .. '-round magazine.' end
+  if v.rounds then txt = txt .. ' ' .. v.rounds .. '-round '..(v.base.feed or 'magazine')..'.' end
   for _, o in ipairs(v.opts) do txt = txt .. ' ' .. o.name .. '.' end
   rawset(_G, 'weaponText_' .. tag, txt)
   local QW = _G.QM and _G.QM.Weapons
@@ -466,6 +499,7 @@ function installWeapons()
         local ret = native(weapon, v.base.like, ...)     -- the vanilla weapon's stats
         weapon.tag = tag
         if v.base.range then weapon.range = v.base.range end
+        if v.base.magSprite then weapon.magSprite = v.base.magSprite end
         if v.rounds then weapon.ammo, weapon.maxAmmo = v.rounds, v.rounds end
         local snd = v.base.sound
         for i = #v.opts, 1, -1 do                        -- muzzle first, then underbarrel
