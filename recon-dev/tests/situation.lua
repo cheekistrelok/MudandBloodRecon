@@ -78,8 +78,10 @@ do
  assert(setup.rounds==20 and setup.muzzle=='none' and setup.under=='none')
  local memo=squad.MEMO
  assert(memo.promotion(p,2).text:find('BAR') and memo.promotion(p,3).text:find('Shotgun'))
- for rank,size in ipairs({4,6,8}) do
+ for rank,size in ipairs({5,7,9}) do
    squad.syncWeapons({reconCareer={rank=rank}})
+   assert(RECON_WEAPONS[1].tag=='m16' and RECON_WEAPONS[3].tag=='m1')
+   assert(reconWeaponByTag.m1.vanilla and not squad.CARD.m1)
    assert(#RECON_WEAPONS==size and RECON_WEAPONS[2].tag=='m1Carbine')
  end
  local unlocks={}
@@ -131,7 +133,7 @@ do
  assert(QM_ReconFxCount(200,16)==200 and QM_ReconMoraleLoss({faction='allied'},11)==11)
  love.math.random=function(a,b) return a end
  assert(squad.drawCard(p).id=='ak47' and squad.drawCard(p).hand)
- assert(#RECON_WEAPONS==23)
+ assert(#RECON_WEAPONS==24)
  weaponCreator=function(w,t) w.tag=t w.range=10 end
  installWeapons()
  assert(weaponStats('vcDp').magSprite=='ammoPan')

@@ -5631,6 +5631,14 @@ RECON_WEAPONS.extra = {
      ..'Special Forces camps, the ARVN and the CIDG irregulars, and its small size and light '
      ..'weight suited the Vietnamese soldiers who carried it. The .30 Carbine round lacks the '
      ..'reach and stopping power of a rifle cartridge.'},
+  {tag='m1',name='M1 Garand',vanilla=true,unlock=1,artPrefix='side_',rackScale=5,
+   crop={10,41,80,18},rests={{30,9},{65,12}},
+   title='Rifle, cal .30, M1 Garand',
+   text='M1 Garand, .30-06 semi-automatic rifle. Eight rounds in an en bloc clip.',
+   brief='The Garand fires the same .30-06 cartridge as the BAR. It has the reach to cover a '
+     ..'clearing and the weight to make a long day on the trail feel longer. The eight-round '
+     ..'clip goes into the rifle with the ammunition. When the last round goes downrange, '
+     ..'the bolt locks open and the empty clip flies out with a sharp ping.'},
   {tag='bar',name='BAR',vanilla=true,unlock=2,artPrefix='side_',rackScale=5,
    crop={12,41,79,19},rests={{20,8},{63,12}},
    title='Rifle, automatic, cal .30, M1918A2',
@@ -13169,7 +13177,7 @@ function squad.VC.hidePinnedGuns(p)
 end
 
 -- Rotate the equipped top sprite across the pinned character's hands.
-squad.VC.topCentre={bar={45,60},shotgun={45,59},m1Carbine={44,54}}
+squad.VC.topCentre={m1={45,58},bar={45,60},shotgun={45,59},m1Carbine={44,54}}
 for _,w in ipairs(RECON_WEAPONS.enemy) do squad.VC.topCentre[w.tag]=w.topCentre or {46.5,56.5} end
 function squad.VC.drawPinned(p)
   if not squad.VC.pinnedImg then return end

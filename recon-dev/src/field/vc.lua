@@ -37,7 +37,7 @@ function squad.VC.hidePinnedGuns(p)
 end
 
 -- Rotate the equipped top sprite across the pinned character's hands.
-squad.VC.topCentre={bar={45,60},shotgun={45,59},m1Carbine={44,54}}
+squad.VC.topCentre={m1={45,58},bar={45,60},shotgun={45,59},m1Carbine={44,54}}
 for _,w in ipairs(RECON_WEAPONS.enemy) do squad.VC.topCentre[w.tag]=w.topCentre or {46.5,56.5} end
 function squad.VC.drawPinned(p)
   if not squad.VC.pinnedImg then return end

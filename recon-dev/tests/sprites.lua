@@ -24,8 +24,8 @@ for tag,v in pairs(V) do
  check('side_'..tag)
  check((v.base.artPrefix or 'reconArt_')..tag)
 end
--- The side sprite also supplies the armory crop on these captured weapons.
-for _,tag in ipairs({'vcDp','vcRp46','vcMosinPU'}) do
+-- These weapons use the side sprite for the armory crop.
+for _,tag in ipairs({'m1','vcDp','vcRp46','vcMosinPU'}) do
  local w=W[tag]
  local img=assert(registry['side_'..tag])
  for _,rest in ipairs(w.rests) do
