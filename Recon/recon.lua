@@ -15989,7 +15989,7 @@ ST.KINDS = {
     cover = { 55, 45 }, coverShape = { { 0, -130, 55 }, { 0, -45, 55 }, { 0, 40, 55 }, { 0, 125, 55 } }, garrison = { 50, 1, 3 }, intel = 4, range = 1000, name = 'crashed helicopter', abbr = 'CR' },
   camp = { img = 'reconStruct_camp', dead = 'reconStruct_camp_dead', chance = 10, r = 75, clear = 240,
     hp = 20, garrison = { 100, 1, 6 }, intel = 3, range = 1600, name = 'minor camp site', abbr = 'CP' },
-  relay = { img = 'reconStruct_relay', dead = 'reconStruct_relay_dead', chance = 10, r = 60, clear = 170,
+  relay = { img = 'reconStruct_relay', size = 10, dead = 'reconStruct_relay_dead', chance = 10, r = 60, clear = 170,
     hp = 20, garrison = { 100, 1, 3 }, intel = 5, range = 1600, name = 'radio antenna', abbr = 'RA' },
   defpos = { img = 'reconStruct_defpos', size = 11, chance = 10, r = 110, clear = 'lane',
     cover = { 70, 60 }, garrison = { 100, 1, 6 }, intel = 3, range = 1600, name = 'fighting position', abbr = 'FP' },
@@ -18262,7 +18262,7 @@ function H.spawn_radio(field, lzx, lzy, h)
   site(field, { kind = 'hvtRadio', img = 'antena_roof', dead = 'antena_destroyed', size = 26, r = 130,
     name = h.name:gsub('^%u', string.lower), abbr = 'RS', hp = 100, cover = { 60, 30 }, rubble = 10, range = 1600,
     clearR = 240, intel = 3,
-    extras = { { 'antena_floor', 0, 0, 14, 0 }, { 'reconStruct_relay', 110, 40, 18, .5, 'reconStruct_relay_dead' },
+    extras = { { 'antena_floor', 0, 0, 14, 0 }, { 'reconStruct_relay', 110, 40, 10, .5, 'reconStruct_relay_dead' },
       { 'reconStruct_bunker', -100, 70, 18, -.3, 'reconStruct_bunker_dead' }, { 'sandBags', 60, -110, 10, .2 },
       { 'sandBags', -70, -100, 10, -.4 } },
     onDestroy = function(p, s) H.complete('(the station is off the air)') end }, lzx, lzy)

@@ -290,7 +290,7 @@ function H.spawn_radio(field, lzx, lzy, h)
   site(field, { kind = 'hvtRadio', img = 'antena_roof', dead = 'antena_destroyed', size = 26, r = 130,
     name = h.name:gsub('^%u', string.lower), abbr = 'RS', hp = 100, cover = { 60, 30 }, rubble = 10, range = 1600,
     clearR = 240, intel = 3,
-    extras = { { 'antena_floor', 0, 0, 14, 0 }, { 'reconStruct_relay', 110, 40, 18, .5, 'reconStruct_relay_dead' },
+    extras = { { 'antena_floor', 0, 0, 14, 0 }, { 'reconStruct_relay', 110, 40, 10, .5, 'reconStruct_relay_dead' },
       { 'reconStruct_bunker', -100, 70, 18, -.3, 'reconStruct_bunker_dead' }, { 'sandBags', 60, -110, 10, .2 },
       { 'sandBags', -70, -100, 10, -.4 } },
     onDestroy = function(p, s) H.complete('(the station is off the air)') end }, lzx, lzy)

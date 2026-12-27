@@ -52,7 +52,7 @@ ST.KINDS = {
     cover = { 55, 45 }, coverShape = { { 0, -130, 55 }, { 0, -45, 55 }, { 0, 40, 55 }, { 0, 125, 55 } }, garrison = { 50, 1, 3 }, intel = 4, range = 1000, name = 'crashed helicopter', abbr = 'CR' },
   camp = { img = 'reconStruct_camp', dead = 'reconStruct_camp_dead', chance = 10, r = 75, clear = 240,
     hp = 20, garrison = { 100, 1, 6 }, intel = 3, range = 1600, name = 'minor camp site', abbr = 'CP' },
-  relay = { img = 'reconStruct_relay', dead = 'reconStruct_relay_dead', chance = 10, r = 60, clear = 170,
+  relay = { img = 'reconStruct_relay', size = 10, dead = 'reconStruct_relay_dead', chance = 10, r = 60, clear = 170,
     hp = 20, garrison = { 100, 1, 3 }, intel = 5, range = 1600, name = 'radio antenna', abbr = 'RA' },
   defpos = { img = 'reconStruct_defpos', size = 11, chance = 10, r = 110, clear = 'lane',
     cover = { 70, 60 }, garrison = { 100, 1, 6 }, intel = 3, range = 1600, name = 'fighting position', abbr = 'FP' },

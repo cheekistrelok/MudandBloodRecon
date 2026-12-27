@@ -74,6 +74,7 @@ for _,spawn in ipairs({S.HVT.spawn_radio,S.HVT.spawn_cache}) do
  validate(p)
 end
 assert(seen.antena_roof and seen.antena_destroyed)
+assert(seen.reconStruct_relay and seen.reconStruct_relay_dead)
 local bad={}
 for k in pairs(missing) do bad[#bad+1]=k end
 table.sort(bad)
