@@ -1289,7 +1289,7 @@ local JUNGLE; do  -- src/world/jungle.lua
 -- ---------------------------------------------------------------------------
 -- Jungle
 --
--- Vegetation and rocks from the old Recon flash game (assets/sprites/
+-- Custom crowns and ground cover with Flash Recon rocks (assets/sprites/
 -- reconJungle_*), plus the vanilla rocks, spread over the test map by two
 -- octaves of noise: thick patches, sparse scrub and open clearings. None in
 -- the rivers. The middle of the map is always a clearing big enough for a
@@ -1311,19 +1311,18 @@ JUNGLE = {
   LZR = R.LZR,            -- clear radius a helicopter needs to land
   FADE = 1.7,             -- canopy turns see-through within this x its radius of a soldier
   canopyKinds = {
-    -- crown: where the fronds meet, in sprite pixels (the art's shadow sits
-    -- down-right, so it is up-left of the image centre); los: blocker radius
-    -- as a share of the sprite width (about the trunk)
-    { img = 'reconJungle_palm1', w = 55, crown = { 22.6, 24.3 }, scale = { 2.0, 2.8 }, los = 0.11, weight = 30 },
-    { img = 'reconJungle_palm2', w = 54, crown = { 23.1, 25.8 }, scale = { 2.0, 2.8 }, los = 0.11, weight = 25 },
-    { img = 'reconJungle_palm3', w = 55, crown = { 22.6, 24.1 }, scale = { 2.0, 2.8 }, los = 0.11, weight = 25 },
-    { img = 'reconJungle_palm4', w = 54, crown = { 22.1, 25.9 }, scale = { 1.8, 2.4 }, los = 0.11, weight = 6 },   -- dead palm
-    { img = 'reconJungle_bush1', w = 89, crown = { 39.1, 45.9 }, scale = { 1.5, 2.1 }, los = 0.09, weight = 20 },
+    -- Keep original placement, LOS and debris scales. The new textures
+    -- are already sized for normal zoom and use a separate draw scale.
+    { img = 'reconJungle_palm1', w = 55, scale = { 2.0, 2.8 }, los = 0.11, weight = 30 },
+    { img = 'reconJungle_palm2', w = 54, scale = { 2.0, 2.8 }, los = 0.11, weight = 25 },
+    { img = 'reconJungle_palm3', w = 55, scale = { 2.0, 2.8 }, los = 0.11, weight = 25 },
+    { img = 'reconJungle_palm3', w = 54, scale = { 1.8, 2.4 }, los = 0.11, weight = 6, debris = 'reconJungle_palm4' },
+    { img = 'reconJungle_bush1', w = 89, scale = { 1.5, 2.1 }, los = 0.09, weight = 20 },
   },
   groundKinds = {
     fern = {
-      { img = 'reconJungle_fern1', w = 23, scale = { 2.0, 2.8 }, los = 0.30 },
-      { img = 'reconJungle_fern2', w = 32, scale = { 1.8, 2.5 }, los = 0.30 },
+      { img = 'reconJungle_bush1', w = 23, scale = { 2.0, 2.8 }, coverScale = 0.37 },
+      { img = 'reconJungle_bush1', w = 32, scale = { 1.8, 2.5 }, coverScale = 0.49 },
     },
     rock = {
       { img = 'reconJungle_rock1', w = 63, scale = { 1.3, 1.9 }, los = 0.38, shadow = 'reconJungle_rock1_sh' },
@@ -1474,11 +1473,13 @@ function JUNGLE.generate()
         local k = pick(JUNGLE.canopyKinds)
         local img = image(k.img)
         local s = k.scale[1] + rnd() * (k.scale[2] - k.scale[1])
+        local drawScale = 2 * s / (k.scale[1] + k.scale[2])
         if img and not wet(x, y, k.w * s * 0.35) and not middle(x, y, k.w * s * 0.5) then
           local o = { x = x, y = y, img = img, s = s, rot = rnd() * math.pi * 2,
-            ox = k.crown and k.crown[1] or img:getWidth() / 2, oy = k.crown and k.crown[2] or img:getHeight() / 2,
+            ox = img:getWidth() / 2, oy = img:getHeight() / 2, drawScale = drawScale,
+            fadeRadius = math.max(img:getWidth(), img:getHeight()) * drawScale * 0.5,
             vis = k.w * s * 0.5, fade = 1 }
-          o.kindName = k.img
+          o.kindName = k.debris or k.img
           blocker(o, 'tree', k, s)
           JUNGLE.canopy[#JUNGLE.canopy + 1] = o
           JUNGLE.jinsert(JUNGLE.vgrid, JUNGLE.VCELL, o, 0)
@@ -1504,7 +1505,7 @@ function JUNGLE.generate()
         if img and not wet(x, y, k.w * s * 0.5) and not (kind == 'rock' and middle(x, y, k.w * s * 0.5)) then
           local rot = rnd() * math.pi * 2
           local o = { x = x, y = y, vis = k.w * s * 0.5 }
-          o.deco = { name = k.img, x = x, y = y, size = s * 10, rotation = rot, imunity = 1,
+          o.deco = { name = k.img, x = x, y = y, size = s * (k.coverScale or 1) * 10, rotation = rot, imunity = 1,
             cheeseID = rnd(1, 2147483646), reconJungle = true }
           if k.shadow and type(rawget(_G, k.shadow)) == 'userdata' then
             o.shadow = { name = k.shadow, x = x + 5, y = y + 5, size = s * 10, rotation = rot, imunity = 1,
@@ -1669,7 +1670,7 @@ function JUNGLE.update(p, dt)
 end
 
 -- canopy, in world space, after everything else in the world
-JUNGLE.CANOPY_TINT = 0.93
+JUNGLE.CANOPY_TINT = 1
 function JUNGLE.draw(p, carried)
   if not JUNGLE.active then return end
   local g = love.graphics
@@ -1687,7 +1688,7 @@ function JUNGLE.draw(p, carried)
   local step = math.min(1, (love.timer.getDelta() or 0.016) * 6)
   for _, o in ipairs(list) do
     local target = 1
-    local reach = o.vis * JUNGLE.FADE
+    local reach = o.fadeRadius * JUNGLE.FADE
     for _, s in ipairs(troops) do
       if (s.x - o.x) ^ 2 + (s.y - o.y) ^ 2 < reach * reach then target = 0.35 break end
     end
@@ -1696,11 +1697,11 @@ function JUNGLE.draw(p, carried)
   g.push('all')
   for _, o in ipairs(list) do
     g.setColor(0, 0, 0, 0.12 * o.fade)
-    g.draw(o.img, o.x + 15, o.y + 15, o.rot, o.s, o.s, o.ox, o.oy)
+    g.draw(o.img, o.x + 15, o.y + 15, o.rot, o.drawScale, o.drawScale, o.ox, o.oy)
   end
   for _, o in ipairs(list) do
     g.setColor(JUNGLE.CANOPY_TINT, JUNGLE.CANOPY_TINT, JUNGLE.CANOPY_TINT, o.fade)
-    g.draw(o.img, o.x, o.y, o.rot, o.s, o.s, o.ox, o.oy)
+    g.draw(o.img, o.x, o.y, o.rot, o.drawScale, o.drawScale, o.ox, o.oy)
   end
   g.pop()
 end
