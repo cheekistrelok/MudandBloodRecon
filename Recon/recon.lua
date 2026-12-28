@@ -13195,6 +13195,14 @@ function D.setRank(p, r)
   log('Debug: career rank set to ' .. D.rankName(r) .. '.')
 end
 
+function D.spawnVehicle(kind,x,y)
+  if not session or not squad.BTR then return false,'Start a Recon patrol first.' end
+  if kind~='btr152' and kind~='zil151' and kind~='zil151dshk' then
+    return false,'Unknown Recon carrier.'
+  end
+  return squad.BTR.debugSpawn(currentPlayer(),kind,x,y)
+end
+
 rawset(_G, 'ReconDebug', D)
 end
 local guard; do  -- src/core/guards.lua
@@ -13244,12 +13252,18 @@ function squad.VC.hidePinnedGuns(p)
   if not squad.VC.pinnedImg then return swapped end
   for _, s in ipairs(p and p.deployedTroops or {}) do
     local w = s.weapon
+    -- Suppress only the native pack during rendering. The AI owns the charge.
+    if s.reconRPG and s.improvedFaust>0 and top_reconRPG2 and alive(s) then
+      swapped[#swapped+1]={s,'improvedFaust',s.improvedFaust}
+      s.improvedFaust=0
+      s.reconDrawRPG=true
+    end
     if s.reconGunner and alive(s) then
       -- Draw only the mounted pose above the truck, never a rifle underneath.
       swapped[#swapped+1]={s,'flagged',s.flagged}
       s.flagged=0
     elseif squad.VC.flat[s.tag] and squad.VC.PINNED[s.state] and type(w) == 'table' and type(w.tag) == 'string' then
-      swapped[#swapped + 1] = { w, w.tag }
+      swapped[#swapped + 1] = { w, 'tag', w.tag }
       w.tag = squad.VC.pinTag(w.tag)
     end
   end
@@ -13282,6 +13296,20 @@ function squad.VC.drawPinned(p)
         g.draw(top,s.x-15*sn,s.y+15*c,rot+math.pi/2,1,1,mid[1],mid[2])
       end
       g.draw(body,s.x,s.y,rot,.5,.5,bw/2,bh/2)
+    end
+    if s.reconDrawRPG and (showAll or s.flagged>0) and s.onFire==0 then
+      g.setColor(1,1,1,showAll and 1 or math.min(1,s.flagged*100/255))
+      g.push()
+      g.translate(s.x,s.y)
+      g.rotate(s.rotation)
+      if s.state=='bazooka1' then
+        -- Align the tube with the two grips on the modular aim frame.
+        g.draw(top_reconRPG2,-6,4,math.rad(166),1,1,44.5,64)
+      else
+        local back=squad.VC.PINNED[s.state] and -15 or -10
+        g.draw(top_reconRPG2,0,back,-math.pi/2,.6,.6,44.5,59)
+      end
+      g.pop()
     end
   end
   g.setColor(1,1,1,1)
@@ -13442,6 +13470,7 @@ function squad.VC.issueSupport(s)
   if id~='nva' and id~='mfvc' then return end
   local rnd=love.math.random
   s.improvedFaust=rnd(1,100)<=2 and 1 or 0
+  s.reconRPG=s.improvedFaust==1
   s.mortar=rnd(1,100)==1 and 6 or 0
   s.rifleGrenade=0
   s.weapon.rgCapable=0
@@ -14127,7 +14156,31 @@ function B.dispatch(p,q)
   v.dir,v.segment=first and 1 or -1,first and 2 or #v.nodes
   v.exit=first and v.length or 0
   position(v,first and 0 or v.length)
-  v.zil,v.armed=B.rollVehicle()
+  return B.launch(p,q,v,first,B.rollVehicle())
+end
+
+-- F7 uses the real carrier slot, but supplies its own passengers and orders.
+function B.debugSpawn(p,kind,x,y)
+  local q=R.qrf
+  if not q then return false,'Start a Recon patrol first.' end
+  if q.btr then return false,'A carrier is already on the map.' end
+  local road=R.road or {axis=1,pts={{0,y},{R.mapW,y}}}
+  local v=path(road)
+  retarget(v,{x=x,y=y})
+  local start=v.goal
+  if not start then return false,'No usable route here.' end
+  local target=squad.VC.alive(p)[1] or {x=x,y=y}
+  retarget(v,target)
+  local first=start<=v.goal
+  v.dir,v.segment=first and 1 or -1,2
+  v.exit=first and v.length or 0
+  position(v,start)
+  v.debugSpawn=true
+  return B.launch(p,q,v,first,kind~='btr152',kind=='zil151dshk')
+end
+
+function B.launch(p,q,v,first,zil,armed)
+  v.zil,v.armed=zil,armed
   v.name=v.armed and 'ZIL-151 DShK' or v.zil and 'ZIL-151' or 'BTR-152'
   v.maxHp=v.zil and 60 or ARMOUR
   v.men,v.hp,v.seenT={},v.maxHp,0
@@ -14147,7 +14200,12 @@ function B.dispatch(p,q)
         rot=(row==1 and math.pi or 0)+love.math.random()*.26-.13}
     end
   end
-  q.btr,q.sentBTR,q.pool=v,true,q.pool-CAPACITY
+  q.btr=v
+  if v.debugSpawn then
+    v.seenT=5
+    return true
+  end
+  q.sentBTR,q.pool=true,q.pool-CAPACITY
   local side=v.axis==1 and (first and 'west' or 'east') or (first and 'north' or 'south')
   local cargo=v.armed and 'Eight NVA plus a gunner' or 'Eight NVA in back'
   log('QRF: '..v.name..' from the '..side..', '..cargo..'. Pool: '..q.pool)
@@ -14204,7 +14262,7 @@ end
 
 function B.update(p,dt,q)
   local v=q.btr
-  if v.men and (q.x~=v.tx or q.y~=v.ty) then retarget(v,q) end
+  if v.men and not v.debugSpawn and (q.x~=v.tx or q.y~=v.ty) then retarget(v,q) end
   local step=SPEED*dt
   position(v,v.s+clamp(v.goal-v.s,-step,step))
   if math.abs(v.s-v.goal)<.001 then
@@ -20491,7 +20549,10 @@ function install()
     if zoomed then selecting = false end           -- the box is drawn by the mod, at the real mouse
     local ok, err = pcall(ZOOM.inWorld, native, ...)
     if okPin and type(pinSwap) == 'table' then
-      for _, sw in ipairs(pinSwap) do sw[1].tag = sw[2] end
+      for _, sw in ipairs(pinSwap) do
+        sw[1][sw[2]] = sw[3]
+        if sw[2]=='improvedFaust' then sw[1].reconDrawRPG=nil end
+      end
     end
     if squad.MED.renderSwap then
       squad.MED.showCarriers(squad.MED.renderSwap)

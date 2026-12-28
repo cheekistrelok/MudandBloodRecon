@@ -33,4 +33,12 @@ function D.setRank(p, r)
   log('Debug: career rank set to ' .. D.rankName(r) .. '.')
 end
 
+function D.spawnVehicle(kind,x,y)
+  if not session or not squad.BTR then return false,'Start a Recon patrol first.' end
+  if kind~='btr152' and kind~='zil151' and kind~='zil151dshk' then
+    return false,'Unknown Recon carrier.'
+  end
+  return squad.BTR.debugSpawn(currentPlayer(),kind,x,y)
+end
+
 rawset(_G, 'ReconDebug', D)

@@ -28,12 +28,18 @@ function squad.VC.hidePinnedGuns(p)
   if not squad.VC.pinnedImg then return swapped end
   for _, s in ipairs(p and p.deployedTroops or {}) do
     local w = s.weapon
+    -- Suppress only the native pack during rendering. The AI owns the charge.
+    if s.reconRPG and s.improvedFaust>0 and top_reconRPG2 and alive(s) then
+      swapped[#swapped+1]={s,'improvedFaust',s.improvedFaust}
+      s.improvedFaust=0
+      s.reconDrawRPG=true
+    end
     if s.reconGunner and alive(s) then
       -- Draw only the mounted pose above the truck, never a rifle underneath.
       swapped[#swapped+1]={s,'flagged',s.flagged}
       s.flagged=0
     elseif squad.VC.flat[s.tag] and squad.VC.PINNED[s.state] and type(w) == 'table' and type(w.tag) == 'string' then
-      swapped[#swapped + 1] = { w, w.tag }
+      swapped[#swapped + 1] = { w, 'tag', w.tag }
       w.tag = squad.VC.pinTag(w.tag)
     end
   end
@@ -66,6 +72,20 @@ function squad.VC.drawPinned(p)
         g.draw(top,s.x-15*sn,s.y+15*c,rot+math.pi/2,1,1,mid[1],mid[2])
       end
       g.draw(body,s.x,s.y,rot,.5,.5,bw/2,bh/2)
+    end
+    if s.reconDrawRPG and (showAll or s.flagged>0) and s.onFire==0 then
+      g.setColor(1,1,1,showAll and 1 or math.min(1,s.flagged*100/255))
+      g.push()
+      g.translate(s.x,s.y)
+      g.rotate(s.rotation)
+      if s.state=='bazooka1' then
+        -- Align the tube with the two grips on the modular aim frame.
+        g.draw(top_reconRPG2,-6,4,math.rad(166),1,1,44.5,64)
+      else
+        local back=squad.VC.PINNED[s.state] and -15 or -10
+        g.draw(top_reconRPG2,0,back,-math.pi/2,.6,.6,44.5,59)
+      end
+      g.pop()
     end
   end
   g.setColor(1,1,1,1)
@@ -226,6 +246,7 @@ function squad.VC.issueSupport(s)
   if id~='nva' and id~='mfvc' then return end
   local rnd=love.math.random
   s.improvedFaust=rnd(1,100)<=2 and 1 or 0
+  s.reconRPG=s.improvedFaust==1
   s.mortar=rnd(1,100)==1 and 6 or 0
   s.rifleGrenade=0
   s.weapon.rgCapable=0

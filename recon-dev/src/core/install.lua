@@ -446,7 +446,10 @@ function install()
     if zoomed then selecting = false end           -- the box is drawn by the mod, at the real mouse
     local ok, err = pcall(ZOOM.inWorld, native, ...)
     if okPin and type(pinSwap) == 'table' then
-      for _, sw in ipairs(pinSwap) do sw[1].tag = sw[2] end
+      for _, sw in ipairs(pinSwap) do
+        sw[1][sw[2]] = sw[3]
+        if sw[2]=='improvedFaust' then sw[1].reconDrawRPG=nil end
+      end
     end
     if squad.MED.renderSwap then
       squad.MED.showCarriers(squad.MED.renderSwap)

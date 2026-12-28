@@ -104,7 +104,31 @@ function B.dispatch(p,q)
   v.dir,v.segment=first and 1 or -1,first and 2 or #v.nodes
   v.exit=first and v.length or 0
   position(v,first and 0 or v.length)
-  v.zil,v.armed=B.rollVehicle()
+  return B.launch(p,q,v,first,B.rollVehicle())
+end
+
+-- F7 uses the real carrier slot, but supplies its own passengers and orders.
+function B.debugSpawn(p,kind,x,y)
+  local q=R.qrf
+  if not q then return false,'Start a Recon patrol first.' end
+  if q.btr then return false,'A carrier is already on the map.' end
+  local road=R.road or {axis=1,pts={{0,y},{R.mapW,y}}}
+  local v=path(road)
+  retarget(v,{x=x,y=y})
+  local start=v.goal
+  if not start then return false,'No usable route here.' end
+  local target=squad.VC.alive(p)[1] or {x=x,y=y}
+  retarget(v,target)
+  local first=start<=v.goal
+  v.dir,v.segment=first and 1 or -1,2
+  v.exit=first and v.length or 0
+  position(v,start)
+  v.debugSpawn=true
+  return B.launch(p,q,v,first,kind~='btr152',kind=='zil151dshk')
+end
+
+function B.launch(p,q,v,first,zil,armed)
+  v.zil,v.armed=zil,armed
   v.name=v.armed and 'ZIL-151 DShK' or v.zil and 'ZIL-151' or 'BTR-152'
   v.maxHp=v.zil and 60 or ARMOUR
   v.men,v.hp,v.seenT={},v.maxHp,0
@@ -124,7 +148,12 @@ function B.dispatch(p,q)
         rot=(row==1 and math.pi or 0)+love.math.random()*.26-.13}
     end
   end
-  q.btr,q.sentBTR,q.pool=v,true,q.pool-CAPACITY
+  q.btr=v
+  if v.debugSpawn then
+    v.seenT=5
+    return true
+  end
+  q.sentBTR,q.pool=true,q.pool-CAPACITY
   local side=v.axis==1 and (first and 'west' or 'east') or (first and 'north' or 'south')
   local cargo=v.armed and 'Eight NVA plus a gunner' or 'Eight NVA in back'
   log('QRF: '..v.name..' from the '..side..', '..cargo..'. Pool: '..q.pool)
@@ -181,7 +210,7 @@ end
 
 function B.update(p,dt,q)
   local v=q.btr
-  if v.men and (q.x~=v.tx or q.y~=v.ty) then retarget(v,q) end
+  if v.men and not v.debugSpawn and (q.x~=v.tx or q.y~=v.ty) then retarget(v,q) end
   local step=SPEED*dt
   position(v,v.s+clamp(v.goal-v.s,-step,step))
   if math.abs(v.s-v.goal)<.001 then
