@@ -102,6 +102,34 @@ local function launcher(s)
   return false
 end
 
+function O.fireLAW(p)
+  if pause==1 or not session.started or RADIO.FAST.aiming() then return end
+  local x,y=squad.VC.mouseWorld(p,love.mouse.getPosition())
+  local reason='Select a Ranger carrying an unused M72.'
+  for _,s in ipairs(p.deployedTroops) do
+    if s.selected and ready(s) and num(s.bazooka,0)>0 and (s.reconBarKit or {}).m72 then
+      local range2=(x-s.x)^2+(y-s.y)^2
+      if num(s.pinned,0)>0 or s.reconCarry then
+        reason='Ranger unavailable.'
+      elseif range2<100 then
+        -- Vanilla rolls random(1, distance / 10) for dispersion.
+        reason='M72 target too close.'
+      elseif range2>=1000^2 or x<0 or y<0 or x>R.mapW or y>R.mapH then
+        reason='M72 target out of range.'
+      elseif ClassicBalance and ClassicBalance.clearATAim and not ClassicBalance.clearATAim(s,x,y) then
+        reason='M72 line of fire blocked.'
+      else
+        zooking(s,x,y)
+        s.bazooka=0
+        R.tension=squad.QRF.TENSION
+        if R.mission then R.mission.engaged=true end
+        return
+      end
+    end
+  end
+  R.topNote(reason)
+end
+
 function O.launch(p)
   if pause==1 or not session.started or RADIO.FAST.aiming() then return end
   local x,y=squad.VC.mouseWorld(p,love.mouse.getPosition())
