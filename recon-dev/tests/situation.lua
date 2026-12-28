@@ -47,7 +47,7 @@ do
  local function check(unit,vcTotal)
    local counts,dossier={},{}
    local pool,total=T.distribution(unit,p)
-   assert(total==vcTotal*1000)
+   assert(total==(unit=="nva" and 172060 or vcTotal*1000))
    for _,row in ipairs(I.weaponTable(unit,p)) do dossier[row[1]]=row[2] end
    local offset=0
    for _,entry in ipairs(pool) do
@@ -60,10 +60,17 @@ do
      counts[tag]=n
    end
    assert(not next(dossier) and offset==total)
+   if unit=='nva' then
+     for tag,n in pairs({ak47=89790,vcSks=69350,vcMosin=2920,vcRpd=8700,vcRp46=830,vcMosinPU=423,vcSvd=47}) do
+       assert(counts[tag]==n,tag)
+     end
+     return counts
+   end
    assert(counts.m1Carbine==143*vcTotal and counts.tommy==99*vcTotal and counts.m1==47*vcTotal)
    return counts
  end
  R.vcHeat=100
+ check('nva')
  local localForce=check('lfvc',6710)
  assert(not localForce.vcRpd and not localForce.vcDp and not localForce.vcRp46)
  assert(not localForce.vcMusket and localForce.vcMosin==2760*711)
@@ -72,10 +79,12 @@ do
  local expected={vcSks=1000,ak47=2590,vcMosin=2270,vcMosinPU=126,vcSvd=14,
     vcRpd=90,vcDp=90,vcRp46=90,
     vcMusket=245,vcBaikal=245,vcPps43=110,vcMat49=110}
- for _,unit in ipairs({'nva','mfvc','rfvc','commander','lfvc'}) do
-   local counts=check(unit,unit=='lfvc' and 6710 or 6980)
+ check('nva')
+ for _,unit in ipairs({'mfvc','rfvc','commander','lfvc','daccong'}) do
+   local localPool=unit=='lfvc' or unit=='daccong'
+   local counts=check(unit,localPool and 6710 or 6980)
    for tag,n in pairs(expected) do
-     local excluded=unit=='lfvc' and (tag=='vcRpd' or tag=='vcDp' or tag=='vcRp46')
+     local excluded=localPool and (tag=='vcRpd' or tag=='vcDp' or tag=='vcRp46')
      assert((counts[tag] or 0)==(excluded and 0 or n*711))
    end
  end

@@ -166,8 +166,8 @@ I.UNITS = {
     .. 'Full-time soldiers with months of formal training, some of it in the North, and leaders schooled in the Viet '
     .. 'Minh war. Uniformed, well armed and disciplined; they move across provinces to mass for major attacks.' },
   nva = { file = '04', history = 'Regulars of the People\'s Army of Vietnam, sent south down the Ho Chi Minh trail. Mostly '
-    .. 'conscripts given several months of infantry training in the North before a march of weeks or months. The best '
-    .. 'equipped enemy in the AO: AK-47s, RPDs, RPGs, and the discipline of a regular army.' },
+    .. 'conscripts given several months of infantry training in the North before a march of weeks or months. Most carry '
+    .. 'an AK-47 or an SKS. RPD and RP-46 crews provide supporting fire. Scoped rifles are rare.' },
   commander = { file = '05', history = 'Military and political cadre: party members who lead the units and answer for them to the '
     .. 'Front. Veterans, often of the war against the French, trained in command and political work. They carry maps, '
     .. 'orders and rosters, and rarely move without guards.' },
@@ -340,11 +340,11 @@ function I.drawDossier(g, p, hot)
       local step=math.min(26,math.floor(330/#list))
       for _, row in ipairs(list) do
         intelLabel(g, row[1], x + 10, yy, 380, 15, ink, 'left', true)
-        intelLabel(g, string.format('%.1f%%', row[2]), x + 400, yy, 160, 15, red, 'right', true)
+        intelLabel(g, string.format(u.id=='nva' and '%.3f%%' or '%.1f%%', row[2]), x + 400, yy, 160, 15, red, 'right', true)
         rect(g, faint, x + 10, yy + step - 3, 550, 1, .35)
         yy = yy + step
       end
-      if u.id~='counter' and u.id~='sniper' then
+      if u.id~='counter' and u.id~='sniper' and u.id~='nva' then
         local quality=math.floor(squad.STRAT.value('vcWeaponStatus',p))
         intelLabel(g,'Weapon quality +'..quality..'%.',x+10,yy+6,560,12,faint,'left',true)
       end

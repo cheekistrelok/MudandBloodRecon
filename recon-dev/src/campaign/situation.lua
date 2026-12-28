@@ -47,10 +47,17 @@ local regular={
 local machineGun={vcRpd=true,vcDp=true,vcRp46=true}
 local sniper={{'vcMosinPU',90},{'vcSvd',10}}
 local counter={{'vcMat49s',70},{'american',30}}
+-- NVA infantry: ten tickets per weapon in the 17,206-weapon sample
+-- so the 47 scoped rifles split exactly 90/10 without rounding.
+local nva={
+  {'ak47',89790},{'vcSks',69350},{'vcMosin',2920},{'vcRpd',8700},
+  {'vcRp46',830},{'vcMosinPU',423},{'vcSvd',47}
+}
 local cache={}
 
 -- Both the dossier and the actual issue roll read these same weights.
 function situationRules.distribution(unit,p)
+  if unit=='nva' then return nva,172060 end
   if unit=='sniper' then return sniper,100 end
   if unit=='counter' then return counter,100 end
   local group=(unit=='lfvc' or unit=='daccong') and 'local' or 'regular'
