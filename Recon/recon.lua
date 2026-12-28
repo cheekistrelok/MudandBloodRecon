@@ -6930,7 +6930,7 @@ BOARD.tasks = {
  pilot={'Pilot Rescue','Recover the downed pilot.','safe','A Phantom went down north of the valley. The pilot saw where Charlie has been hiding his guns. Find the wreck, search it and walk him to the pickup before the enemy gets his story.'},
  drop={'Dead Drop','Collect the documents.','safe','Our man on the trail has hidden the next convoy schedule in a supply box. Walk in from the south and recover the papers. With those timings the Air Force can catch the trucks out in the open.'},
  pow={'POW Rescue','Bring prisoners home.','prisoners','Three of our boys are being held for questioning. One knows the routes our teams use across the border. Search the camp and escort the prisoners to the LZ. Bring back at least one.'},
- defend={'Defend','Hold the firebase.','safe','The gun crews pulled out of Firebase %s at first light. If Charlie takes that ridge he can close the supply road by sundown. Get a man inside the perimeter, hold for 90 seconds and break both attacks.'},
+ defend={'Defend','Hold the firebase.','safe','The gun crews pulled out of Firebase %s at first light. If Charlie takes that ridge he can close the supply road by sundown. Get a man inside the perimeter, hold for 150 seconds and break both attacks.'},
  attack={'Attack','Retake the firebase.','safe','Charlie took Firebase %s last night. From that hill he can see every truck we send up the valley. Kill the garrison and hold the position for 15 seconds so the guns can move back in.'},
  relay={'Radio Relay','Relay %d messages.','quiet','A patrol behind the ridge cannot reach its lift. Find high ground with TOC > Test RTX. Set the radio to Retransmit and pass %d messages, including their pickup request. Switch back to On for your own ride.'},
  wire={'Wire Tap','Bug the field wire.','fast','The local cadre has gone quiet on the air. Walk in from the south, find the field telephone line and plant a tap. A few hours on that wire could tell us where the next attack will fall.'},
@@ -6940,7 +6940,7 @@ BOARD.tasks = {
  deep={'Deep Recon','Survive 24 hours.','deep','Intelligence wants a full day behind the supply line to establish the traffic pattern. Go in at 0600 and stay alive for 24 hours without radio or support. Be at the original LZ at 0600 tomorrow. The pilot gets one pass.'},
  village={'Village Defense','Protect the informant.','safe','The only man in the district willing to name the local cadre has asked for protection. Find his village, hold the perimeter for 90 seconds and defeat both assaults. If the informant dies, every other door in the district closes.'},
  peril={'Rangers in Peril','Relieve the cut-off team.','safe','Four Rangers are cut off and holding a small perimeter. They have the location of a new supply trail and Charlie knows it. Reach their position and wipe out the troops surrounding them while at least one Ranger is still alive.'},
- phoenix={'Operation Phoenix','Cover the CIA meeting.','quiet','A district chief is ready to give the Agency the names of the local underground. Find the meeting site, stay inside the perimeter for 90 seconds and keep both men alive. Stop the patrols before they break up the meeting.'}
+ phoenix={'Operation Phoenix','Cover the CIA meeting.','quiet','A district chief is ready to give the Agency the names of the local underground. Find the meeting site, stay inside the perimeter for 150 seconds and keep both men alive. Stop the patrols before they break up the meeting.'}
 }
 BOARD.bonuses={safe='Take no damage.',quiet='Extract undetected.',passive='Do not engage the enemy.',
  prisoners='Rescue all three POWs.',fast='Extract within five hours.',deep='Kill 25 or map 25%.'}
@@ -19379,13 +19379,19 @@ end
 -- Leave room to deploy before contact. Rotate the approach around the site
 -- instead of letting the map edge clamp an entire squad onto the defenders.
 local bearings={'east','southeast','south','southwest','west','northwest','north','northeast'}
-local function approach(p,o,wave)
+local defense={distance=2400,waves={30,90},duration=150}
+local villageDefense={distance=1600,waves={0,42},duration=90}
+local function schedule(q)
+  return q.kind=='village' and villageDefense or defense
+end
+
+local function approach(p,o,wave,radius)
   local allies=squad.VC.alive(p)
   local best,score
   for _,offset in ipairs({0,-1,1,-2,2,-3,3,4}) do
     local b=(wave*4+offset)%8
     local angle=b*math.pi/4
-    local x,y=o.x+1600*math.cos(angle),o.y+1600*math.sin(angle)
+    local x,y=o.x+radius*math.cos(angle),o.y+radius*math.sin(angle)
     if x>=240 and x<=R.mapW-240 and y>=240 and y<=R.mapH-240 then
       local pos={x=x,y=y,dir=bearings[b+1]}
       local clearance=1200^2
@@ -19403,8 +19409,10 @@ local function hold(p,q,near,dt)
   if not q.active and not near then return end
   q.active=true
   if near then q.held=q.held+dt end
-  if q.waves<2 and q.held>=q.waves*42 then
-    local from=approach(p,o,q.waves)
+  local plan=schedule(q)
+  local nextWave=plan.waves[q.waves+1]
+  if nextWave and q.held>=nextWave then
+    local from=approach(p,o,q.waves,plan.distance)
     local size=q.kind=='defend' and 10 or 5
     local wave=troopGroup(from.x,from.y,size,o,q.kind=='defend' and fixedComposition(size) or nil)
     for _,t in ipairs(wave) do q.men[#q.men+1]=t end
@@ -19426,7 +19434,7 @@ local function hold(p,q,near,dt)
   local close=hostiles(p,o,145)
   q.overrun=math.max(0,(q.overrun or 0)+dt*(close>0 and 1 or -1))
   if q.overrun>=25 then finish(q,true)
-  elseif q.waves==2 and q.held>=90 and near and hostiles(p,o,320,o.firebase)==0 then finish(q) end
+  elseif q.waves==#plan.waves and q.held>=plan.duration and near and hostiles(p,o,320,o.firebase)==0 then finish(q) end
 end
 local function screen(q,near,dt)
   local o=q.site
@@ -19541,10 +19549,11 @@ function O.status(q,p)
   if k=='relay' then return 'Relay at '..grid..', '..q.count..' of '..q.goal..' messages passed' end
   if k=='screen' and q.active then return (q.contact and 'Answer Query ' or 'Watch north ')..math.ceil(q.wait)..'s' end
   if q.active then
-    local warning=q.overrun>0 and ' Overrun in '..math.ceil(25-q.overrun) or q.held>=90 and ' Secure ring' or ''
+    local duration=schedule(q).duration
+    local warning=q.overrun>0 and ' Overrun in '..math.ceil(25-q.overrun) or q.held>=duration and ' Secure ring' or ''
     if q.exposed then warning=' Informant '..math.max(0,math.ceil(100-q.exposed*100/12))..'%' end
     if q.contacts then warning=' Contact '..math.max(0,math.ceil(math.min(q.contacts[1].hp,q.contacts[2].hp)))..'%' end
-    return grid..' Hold '..math.min(90,math.floor(q.held))..'/90s'..warning
+    return grid..' Hold '..math.min(duration,math.floor(q.held))..'/'..duration..'s'..warning
   end
   if k=='peril' and o.spotted then return grid..' Encircling VC '..(q.left or #q.men)..' / reach team' end
   if k=='attack' and o.spotted then return grid..' Guards '..(q.left or #q.men)..' Hold '..math.floor(q.held)..'/15s' end

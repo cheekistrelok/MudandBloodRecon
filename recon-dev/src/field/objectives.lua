@@ -382,13 +382,19 @@ end
 -- Leave room to deploy before contact. Rotate the approach around the site
 -- instead of letting the map edge clamp an entire squad onto the defenders.
 local bearings={'east','southeast','south','southwest','west','northwest','north','northeast'}
-local function approach(p,o,wave)
+local defense={distance=2400,waves={30,90},duration=150}
+local villageDefense={distance=1600,waves={0,42},duration=90}
+local function schedule(q)
+  return q.kind=='village' and villageDefense or defense
+end
+
+local function approach(p,o,wave,radius)
   local allies=squad.VC.alive(p)
   local best,score
   for _,offset in ipairs({0,-1,1,-2,2,-3,3,4}) do
     local b=(wave*4+offset)%8
     local angle=b*math.pi/4
-    local x,y=o.x+1600*math.cos(angle),o.y+1600*math.sin(angle)
+    local x,y=o.x+radius*math.cos(angle),o.y+radius*math.sin(angle)
     if x>=240 and x<=R.mapW-240 and y>=240 and y<=R.mapH-240 then
       local pos={x=x,y=y,dir=bearings[b+1]}
       local clearance=1200^2
@@ -406,8 +412,10 @@ local function hold(p,q,near,dt)
   if not q.active and not near then return end
   q.active=true
   if near then q.held=q.held+dt end
-  if q.waves<2 and q.held>=q.waves*42 then
-    local from=approach(p,o,q.waves)
+  local plan=schedule(q)
+  local nextWave=plan.waves[q.waves+1]
+  if nextWave and q.held>=nextWave then
+    local from=approach(p,o,q.waves,plan.distance)
     local size=q.kind=='defend' and 10 or 5
     local wave=troopGroup(from.x,from.y,size,o,q.kind=='defend' and fixedComposition(size) or nil)
     for _,t in ipairs(wave) do q.men[#q.men+1]=t end
@@ -429,7 +437,7 @@ local function hold(p,q,near,dt)
   local close=hostiles(p,o,145)
   q.overrun=math.max(0,(q.overrun or 0)+dt*(close>0 and 1 or -1))
   if q.overrun>=25 then finish(q,true)
-  elseif q.waves==2 and q.held>=90 and near and hostiles(p,o,320,o.firebase)==0 then finish(q) end
+  elseif q.waves==#plan.waves and q.held>=plan.duration and near and hostiles(p,o,320,o.firebase)==0 then finish(q) end
 end
 local function screen(q,near,dt)
   local o=q.site
@@ -544,10 +552,11 @@ function O.status(q,p)
   if k=='relay' then return 'Relay at '..grid..', '..q.count..' of '..q.goal..' messages passed' end
   if k=='screen' and q.active then return (q.contact and 'Answer Query ' or 'Watch north ')..math.ceil(q.wait)..'s' end
   if q.active then
-    local warning=q.overrun>0 and ' Overrun in '..math.ceil(25-q.overrun) or q.held>=90 and ' Secure ring' or ''
+    local duration=schedule(q).duration
+    local warning=q.overrun>0 and ' Overrun in '..math.ceil(25-q.overrun) or q.held>=duration and ' Secure ring' or ''
     if q.exposed then warning=' Informant '..math.max(0,math.ceil(100-q.exposed*100/12))..'%' end
     if q.contacts then warning=' Contact '..math.max(0,math.ceil(math.min(q.contacts[1].hp,q.contacts[2].hp)))..'%' end
-    return grid..' Hold '..math.min(90,math.floor(q.held))..'/90s'..warning
+    return grid..' Hold '..math.min(duration,math.floor(q.held))..'/'..duration..'s'..warning
   end
   if k=='peril' and o.spotted then return grid..' Encircling VC '..(q.left or #q.men)..' / reach team' end
   if k=='attack' and o.spotted then return grid..' Guards '..(q.left or #q.men)..' Hold '..math.floor(q.held)..'/15s' end
