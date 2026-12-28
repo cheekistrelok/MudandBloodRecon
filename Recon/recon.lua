@@ -1671,6 +1671,17 @@ function JUNGLE.update(p, dt)
   p.deco = keep
 end
 
+-- Roofs share the canopy pass but retain their own footprint, full
+-- opacity and structure scale instead of the foliage adjustments.
+function JUNGLE.addRoof(site,img,scale,radius)
+  local roof={x=site.x,y=site.y,img=img,s=scale,drawScale=scale,rot=site.rot,
+    ox=img:getWidth()/2,oy=img:getHeight()/2,vis=radius,fadeRadius=radius,
+    opacity=1,fade=1,kind='hut',reconStruct=true}
+  site.canopy=roof
+  JUNGLE.jinsert(JUNGLE.vgrid,JUNGLE.VCELL,roof,0)
+  JUNGLE.lastWin=nil
+end
+
 -- canopy, in world space, after everything else in the world
 JUNGLE.CANOPY_TINT = 1
 function JUNGLE.draw(p, carried)
@@ -13578,6 +13589,27 @@ function MEN.frame(men, state)
   return men[state] or men[MEN.SAME[state]] or men[MEN.LIKE[state]] or men.idle
 end
 
+-- drawFiles indexes tag_state even for short-lived transitional poses.
+-- Provide an alias for the mission only. Never change the AI state or tag.
+function MEN.ensureFrame(s,sess)
+  if type(s.tag)~='string' or type(s.state)~='string' then return end
+  local prefix=s.tag..'_'
+  local key=prefix..s.state
+  if rawget(_G,key) then return end
+  local base=s.faction=='axis' and 'axis_' or 'allied_'
+  local pose=MEN.SAME[s.state] or MEN.LIKE[s.state]
+  if s.state:match('^dead') then pose='dead' end
+  local alias=pose and prefix..pose
+  if not alias or not rawget(_G,alias) then alias=base..s.state end
+  if not rawget(_G,alias) then alias=prefix..'idle' end
+  if not rawget(_G,alias) then alias=base..'idle' end
+  local img=rawget(_G,alias)
+  if not img then return end
+  sess.globals[#sess.globals+1]={key=key}
+  rawset(_G,key,img)
+  log('Missing soldier frame '..key..', using '..alias)
+end
+
 -- the squad: the hand-painted Ranger over the recoloured frames (a state he
 -- has no frame for keeps the plain greens). Swapped in for a mission only.
 function MEN.rangers(names)
@@ -16474,10 +16506,7 @@ local function show(p, s)
     local i = img(def.img)
     if i then
       pcall(function() i:setFilter('linear', 'linear') end)
-      s.canopy = { x = s.x, y = s.y, img = i, s = sizeOf(def) / 10, rot = s.rot, ox = i:getWidth() / 2,
-        oy = i:getHeight() / 2, vis = def.r, fade = 1, kind = 'hut', reconStruct = true }
-      JUNGLE.jinsert(JUNGLE.vgrid, JUNGLE.VCELL, s.canopy, 0)
-      JUNGLE.lastWin = nil
+      JUNGLE.addRoof(s, i, sizeOf(def)/10, def.r)
     end
   elseif not (s.destroyed and def.gone) then
     if def.under then
@@ -16977,10 +17006,7 @@ local function showPart(p, pt)
   if pt.roof and not pt.destroyed then
     local i = partImage(pt)
     if not i then return end
-    pt.canopy = { x = pt.x, y = pt.y, img = i, s = pt.size / 10, rot = pt.rot, ox = i:getWidth() / 2,
-      oy = i:getHeight() / 2, vis = pt.r, fade = 1, kind = 'hut', reconStruct = true }
-    JUNGLE.jinsert(JUNGLE.vgrid, JUNGLE.VCELL, pt.canopy, 0)
-    JUNGLE.lastWin = nil
+    JUNGLE.addRoof(pt, i, pt.size/10, pt.r)
   else
     local _, name = partImage(pt)
     pt.deco = { name = name, x = pt.x, y = pt.y, size = pt.size, rotation = pt.rot, imunity = 1, reconStruct = true }
@@ -17676,6 +17702,7 @@ function MED.hideCarriers(p)
         rawset(_G, s.tag .. '_' .. st, img)
       end
     end
+    if session and session.globals then squad.MEN.ensureFrame(s,session) end
   end
   return held
 end

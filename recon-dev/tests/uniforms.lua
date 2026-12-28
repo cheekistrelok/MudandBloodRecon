@@ -41,6 +41,17 @@ do
     for st in pairs(MEN.LF) do assert(boxes[st],u.men..' '..st) end
     for n=1,7 do assert(squad.INTEL.portrait(u,n)==_G[u.tag..'_idle']) end
   end
+  local sess={globals={}}
+  for _,u in ipairs(V.units) do
+    local t={tag=u.tag,state='missingWavePose',faction='axis'}
+    MEN.ensureFrame(t,sess)
+    MEN.ensureFrame(t,sess)
+    assert(t.state=='missingWavePose' and _G[t.tag..'_'..t.state]==_G[t.tag..'_idle'])
+    t.state='aim'
+    MEN.ensureFrame(t,sess)
+  end
+  assert(#sess.globals==#V.units)
+  for _,v in ipairs(sess.globals) do _G[v.key]=nil end
   -- a unit with more looks deals them all before it repeats one
   local many={id='many',tag='many',looks=6}
   local seen={}

@@ -158,10 +158,7 @@ local function showPart(p, pt)
   if pt.roof and not pt.destroyed then
     local i = partImage(pt)
     if not i then return end
-    pt.canopy = { x = pt.x, y = pt.y, img = i, s = pt.size / 10, rot = pt.rot, ox = i:getWidth() / 2,
-      oy = i:getHeight() / 2, vis = pt.r, fade = 1, kind = 'hut', reconStruct = true }
-    JUNGLE.jinsert(JUNGLE.vgrid, JUNGLE.VCELL, pt.canopy, 0)
-    JUNGLE.lastWin = nil
+    JUNGLE.addRoof(pt, i, pt.size/10, pt.r)
   else
     local _, name = partImage(pt)
     pt.deco = { name = name, x = pt.x, y = pt.y, size = pt.size, rotation = pt.rot, imunity = 1, reconStruct = true }

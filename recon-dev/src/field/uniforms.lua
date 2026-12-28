@@ -130,6 +130,27 @@ function MEN.frame(men, state)
   return men[state] or men[MEN.SAME[state]] or men[MEN.LIKE[state]] or men.idle
 end
 
+-- drawFiles indexes tag_state even for short-lived transitional poses.
+-- Provide an alias for the mission only. Never change the AI state or tag.
+function MEN.ensureFrame(s,sess)
+  if type(s.tag)~='string' or type(s.state)~='string' then return end
+  local prefix=s.tag..'_'
+  local key=prefix..s.state
+  if rawget(_G,key) then return end
+  local base=s.faction=='axis' and 'axis_' or 'allied_'
+  local pose=MEN.SAME[s.state] or MEN.LIKE[s.state]
+  if s.state:match('^dead') then pose='dead' end
+  local alias=pose and prefix..pose
+  if not alias or not rawget(_G,alias) then alias=base..s.state end
+  if not rawget(_G,alias) then alias=prefix..'idle' end
+  if not rawget(_G,alias) then alias=base..'idle' end
+  local img=rawget(_G,alias)
+  if not img then return end
+  sess.globals[#sess.globals+1]={key=key}
+  rawset(_G,key,img)
+  log('Missing soldier frame '..key..', using '..alias)
+end
+
 -- the squad: the hand-painted Ranger over the recoloured frames (a state he
 -- has no frame for keeps the plain greens). Swapped in for a mission only.
 function MEN.rangers(names)

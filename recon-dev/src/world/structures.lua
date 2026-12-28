@@ -356,10 +356,7 @@ local function show(p, s)
     local i = img(def.img)
     if i then
       pcall(function() i:setFilter('linear', 'linear') end)
-      s.canopy = { x = s.x, y = s.y, img = i, s = sizeOf(def) / 10, rot = s.rot, ox = i:getWidth() / 2,
-        oy = i:getHeight() / 2, vis = def.r, fade = 1, kind = 'hut', reconStruct = true }
-      JUNGLE.jinsert(JUNGLE.vgrid, JUNGLE.VCELL, s.canopy, 0)
-      JUNGLE.lastWin = nil
+      JUNGLE.addRoof(s, i, sizeOf(def)/10, def.r)
     end
   elseif not (s.destroyed and def.gone) then
     if def.under then

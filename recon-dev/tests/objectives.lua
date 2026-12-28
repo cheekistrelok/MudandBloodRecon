@@ -286,8 +286,26 @@ for _,k in ipairs({'defend','village','phoenix'}) do
   S.reveal(site,a)
   a.x,a.y=site.x,site.y
   O.update(p,1)
+  local function checkWave()
+    if k~='village' then return end
+    local saved,original=session,axis_idle
+    session={globals={}}
+    axis_idle={getDimensions=function() return 66,66 end}
+    for _,t in ipairs(q.men) do t.state='testUnavailablePose' end
+    local held=squad.MED.hideCarriers(p)
+    for _,t in ipairs(q.men) do
+      local frame=_G[t.tag..'_'..t.state]
+      local w,h=frame:getDimensions()
+      assert(w==66 and h==66 and t.state=='testUnavailablePose')
+    end
+    squad.MED.showCarriers(held)
+    for _,entry in ipairs(session.globals) do _G[entry.key]=entry.original end
+    session,axis_idle=saved,original
+  end
+  checkWave()
   local first=#q.men
   O.update(p,42)
+  checkWave()
   if k=='defend' then assert(first==10 and #q.men==20)
   else assert(first>=5 and #q.men>=first+5) end
   for _,t in ipairs(q.men) do

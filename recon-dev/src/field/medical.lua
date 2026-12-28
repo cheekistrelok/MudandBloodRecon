@@ -424,6 +424,7 @@ function MED.hideCarriers(p)
         rawset(_G, s.tag .. '_' .. st, img)
       end
     end
+    if session and session.globals then squad.MEN.ensureFrame(s,session) end
   end
   return held
 end

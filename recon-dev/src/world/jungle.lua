@@ -384,6 +384,17 @@ function JUNGLE.update(p, dt)
   p.deco = keep
 end
 
+-- Roofs share the canopy pass but retain their own footprint, full
+-- opacity and structure scale instead of the foliage adjustments.
+function JUNGLE.addRoof(site,img,scale,radius)
+  local roof={x=site.x,y=site.y,img=img,s=scale,drawScale=scale,rot=site.rot,
+    ox=img:getWidth()/2,oy=img:getHeight()/2,vis=radius,fadeRadius=radius,
+    opacity=1,fade=1,kind='hut',reconStruct=true}
+  site.canopy=roof
+  JUNGLE.jinsert(JUNGLE.vgrid,JUNGLE.VCELL,roof,0)
+  JUNGLE.lastWin=nil
+end
+
 -- canopy, in world space, after everything else in the world
 JUNGLE.CANOPY_TINT = 1
 function JUNGLE.draw(p, carried)

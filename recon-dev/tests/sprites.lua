@@ -44,6 +44,14 @@ local seen={}
 local function validate(p)
  for _,d in ipairs(p.deco) do assert(d.name) check(d.name) seen[d.name]=true end
 end
+-- Exercise the world pass as well as the ground decal registry. Roofs
+-- enter the same spatial index as foliage, with their own fade and scale.
+local roofs=0
+love.timer.getDelta=function() return 1/60 end
+local function noop() end
+love.graphics={push=noop,pop=noop,setColor=function(_,_,_,a) assert(a and a>=0 and a<=1) end,
+  draw=function(img,x,y,rot,sx,sy) assert(img and sx and sx==sy and sx>0) roofs=roofs+1 end}
+J.active=true
 for seed=1,500 do
  math.randomseed(seed)
  J.grid={} J.vgrid={}
@@ -54,10 +62,16 @@ for seed=1,500 do
  local p={deco={},groundType={}}
  vil.spawn(p,site)
  vil.show(p,site)
+ p.screenx,p.screeny=260,540
+ p.deployedTroops={{x=900,y=900}}
+ J.draw(p)
+ p.deployedTroops={}
+ J.draw(p)
  validate(p)
  vil.blast(p,900,900,800,200,800)
  validate(p)
 end
+assert(roofs>0)
 for _,k in ipairs({'wellDestroyed','reconVil_roof_dead','reconVil_basket','reconVil_basket2','potatoPot1_post'}) do assert(seen[k],k) end
 for _,k in ipairs({'antena_destroyed','antena_floor','antena_roof','barrelDebris1','barrelDebris3','crate1_destroyed'}) do check(k) end
 S.VC.spawnGroup=function() end
