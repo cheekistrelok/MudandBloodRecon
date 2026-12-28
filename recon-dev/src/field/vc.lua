@@ -219,7 +219,32 @@ function squad.VC.install()
   return true
 end
 
-function squad.VC.make(s,id,weapon)
+-- Replace the native spawn rolls for these items, leaving the native
+-- infantry AI, weapon animations, projectiles and ammunition use intact.
+function squad.VC.issueSupport(s)
+  local id=s.reconUnit
+  if id~='nva' and id~='mfvc' then return end
+  local rnd=love.math.random
+  s.improvedFaust=rnd(1,100)<=2 and 1 or 0
+  s.mortar=rnd(1,100)==1 and 6 or 0
+  s.rifleGrenade=0
+  s.weapon.rgCapable=0
+  if s.weapon.tag~='ak47' then return end
+  -- Allocate 2% of all soldiers within the existing AK share. This keeps
+  -- the primary weapon table unchanged and avoids unusable grenades.
+  local pool,total=squad.STRAT.distribution(id)
+  for _,entry in ipairs(pool) do
+    if entry[1]=='ak47' then
+      if rnd(1,entry[2]*100)<=2*total then
+        s.rifleGrenade=rnd(1,3)
+        s.weapon.rgCapable=1
+      end
+      return
+    end
+  end
+end
+
+function squad.VC.make(s,id,weapon,mounted)
   local u = squad.VC.byId[id] or squad.VC.units[1]
   s.tag,s.name,s.reconUnit=squad.VC.lookTag(u,squad.VC.dealLook(u)),u.name,u.id
   s.trackName=(u.id=='nva' and 'an ' or 'a ')..u.name
@@ -232,10 +257,11 @@ function squad.VC.make(s,id,weapon)
   if id=='daccong' then s.frags=0 end -- only the scripted volley owns grenades
   if type(s.weapon)~='table' then s.weapon={} end
   weaponCreator(s.weapon,weapon or squad.STRAT.roll(u.id))
+  if not mounted then squad.VC.issueSupport(s) end
   return s
 end
 
-function squad.VC.spawn(x, y, id, weapon)
+function squad.VC.spawn(x, y, id, weapon, mounted)
   local p = currentPlayer()
   if not p or type(spawnAxisTroops) ~= 'function' or type(p.deployedTroops) ~= 'table' then
     return false, 'The game cannot spawn soldiers here.'
@@ -243,7 +269,7 @@ function squad.VC.spawn(x, y, id, weapon)
   local before = #p.deployedTroops
   spawnAxisTroops(x, y, '')
   if #p.deployedTroops <= before then return false, 'No soldier was made.' end
-  squad.VC.make(p.deployedTroops[#p.deployedTroops],id,weapon)
+  squad.VC.make(p.deployedTroops[#p.deployedTroops],id,weapon,mounted)
   return true
 end
 

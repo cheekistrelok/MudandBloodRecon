@@ -73,6 +73,42 @@ do
     throwFrag=throw
     R.tension=0
   end
+  do
+    for _,u in ipairs(V.units) do
+      if u.id=='nva' or u.id=='mfvc' then
+        local pool,total=squad.STRAT.distribution(u.id)
+        local ak
+        for _,row in ipairs(pool) do if row[1]=='ak47' then ak=row[2] end end
+        assert(ak*100>total*2)
+        local t={reconUnit=u.id,weapon={tag='ak47'}}
+        for i=1,100 do
+          forced({i,i,2*total+1})
+          V.issueSupport(t)
+          assert(t.improvedFaust==(i<=2 and 1 or 0))
+          assert(t.mortar==(i==1 and 6 or 0))
+          assert(t.rifleGrenade==0 and t.weapon.rgCapable==0)
+        end
+        for n=1,3 do
+          forced({2,1,2*total,n})
+          V.issueSupport(t)
+          assert(t.rifleGrenade==n and t.weapon.rgCapable==1 and t.mortar==6 and t.improvedFaust==1)
+        end
+        for _,row in ipairs(pool) do
+          if row[1]~='ak47' then
+            t.weapon.tag=row[1]
+            forced({100,100})
+            V.issueSupport(t)
+            assert(t.rifleGrenade==0 and t.weapon.rgCapable==0)
+          end
+        end
+      else
+        local t={reconUnit=u.id,weapon={tag='ak47'}}
+        V.issueSupport(t)
+        assert(not t.rifleGrenade and not t.mortar and not t.improvedFaust)
+      end
+    end
+    love.math.random=rnd
+  end
   R.vcHeat=100
   for i=1,4 do
     R.vcTier=i

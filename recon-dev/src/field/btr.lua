@@ -109,7 +109,7 @@ function B.dispatch(p,q)
   v.maxHp=v.zil and 60 or ARMOUR
   v.men,v.hp,v.seenT={},v.maxHp,0
   if v.armed then
-    if not squad.VC.spawn(v.x,v.y,'nva') then return false end
+    if not squad.VC.spawn(v.x,v.y,'nva',nil,true) then return false end
     v.gun={angle=v.rot+math.pi,cool=1,burst=0,flash=0}
     v.gunner=p.deployedTroops[#p.deployedTroops]
     v.gunner.reconGunner,v.gunner.name=true,'NVA DShK gunner'
