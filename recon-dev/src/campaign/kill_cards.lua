@@ -99,7 +99,7 @@ end
 -- Shared permissions, independent of the weapon currently selected.
 for _,card in ipairs({
   {id='suppressor',title='Suppressor',text='Suppressors unlocked for compatible weapons.',art={'reconArt_reconPart_m16_supp',13,42,13,4}},
-  {id='extendedMags',title='Extended mags',text='Larger magazines unlocked for compatible weapons.',art={'reconArt_m16_30',52,48,7,12}},
+  {id='extendedMags',title='Extended mags',text='Larger magazines unlocked for compatible weapons.',art={'reconArt_m16_30',92,72,15,19}},
   {id='m203',title='M203',text='Underbarrel attachments unlocked for compatible weapons.',art={'reconArt_reconPart_m16_m203',25,41,31,11}}
 }) do
   card.once=true

@@ -5617,22 +5617,23 @@ local RECON_WEAPONS, reconWeaponByTag, reconVariants, attachOption, registerVari
 -- Art: assets/sprites/side_<tag>.png and top_<tag>.png (vanilla 100x100
 -- layout), loaded by QuarterMaster as the globals the game looks up; the
 -- side view is sized like the vanilla rifles (dropped weapon, portrait).
--- The mod's own screens use reconArt_<tag>.png, the same art smaller.
+-- The mod's own screens use reconArt_<tag>.png, with its own crop.
 -- `crop`: where the reconArt sprite's pixels are in its 100x100 canvas.
 -- ---------------------------------------------------------------------------
 RECON_WEAPONS = {
   {
-    tag = 'm16', name = 'M16', like = 'stg44', crop = { 22, 40, 56, 20 },
-    rests = { { 16, 7 }, { 46, 8 } },    -- where it lies on the armory hooks (sprite pixels: x, underside)
+    tag = 'm16', name = 'M16', like = 'stg44', crop = { 28, 43, 131, 48 },
+    rackScale = 3, completeSide = true,
+    rests = { { 37, 20 }, { 112, 24 } },    -- where it lies on the armory hooks (sprite pixels: x, underside)
     -- magazine options: each has its own complete sprites (side_/top_<tag>)
     mags = { { rounds = 20, tag = 'm16' }, { rounds = 30, tag = 'm16_30' } },
     defaultMag = 20,
     sound = 'reconM16Shot',               -- assets/reconM16Shot.wav (old Recon flash game)
-    -- attachments: drawn as layers over the magazine sprite (side_/top_<layer>)
+    -- Only the top view needs layers. Each side view has its own sprite.
     attach = {
       { key = 'muzzle', label = 'Muzzle', options = {
         { id = 'none', name = 'None' },
-        { id = 'supp', name = 'Suppressor', layer = 'reconPart_m16_supp', cropX = 13,
+        { id = 'supp', name = 'Suppressor', layer = 'reconPart_m16_supp', cropX = 3,
           sound = 'reconM16sShot', range = 0.9 },
       } },
       { key = 'under', label = 'Underbarrel', options = {
@@ -6098,7 +6099,7 @@ local function buildArt(tag, v)
   -- Complete side sprites are already loaded under the attachment tag.
   local first = v.opts[1]
   local topRows = first and first.topRows
-  local prefixes = (topRows or (first and first.completeSide)) and {'top_'} or {'side_', 'top_', 'reconArt_'}
+  local prefixes = (v.base.completeSide or topRows or (first and first.completeSide)) and {'top_'} or {'side_', 'top_', 'reconArt_'}
   for _, prefix in ipairs(prefixes) do
     local base = rawget(_G, prefix .. v.magTag)
     if type(base) == 'userdata' then
@@ -6441,7 +6442,7 @@ function rollDesk()
     local w = pool[love.math.random(1, #pool)]
     local img, quad, ww, wh = weaponArt(w)
     desk.weapon = { img = img, quad = quad, w = ww, h = wh, def = w }
-    desk.weaponScale = clamp(math.floor(WEAPON_LENGTH / math.max(ww, 1) + 0.5), 4, 7)
+    desk.weaponScale = clamp(math.floor(WEAPON_LENGTH / math.max(ww, 1) + 0.5), 3, 7)
   end
   desk.bullets = {}
   -- a few loose rounds along the top edge of the map, clear of most of it
@@ -7137,7 +7138,7 @@ end
 -- Shared permissions, independent of the weapon currently selected.
 for _,card in ipairs({
   {id='suppressor',title='Suppressor',text='Suppressors unlocked for compatible weapons.',art={'reconArt_reconPart_m16_supp',13,42,13,4}},
-  {id='extendedMags',title='Extended mags',text='Larger magazines unlocked for compatible weapons.',art={'reconArt_m16_30',52,48,7,12}},
+  {id='extendedMags',title='Extended mags',text='Larger magazines unlocked for compatible weapons.',art={'reconArt_m16_30',92,72,15,19}},
   {id='m203',title='M203',text='Underbarrel attachments unlocked for compatible weapons.',art={'reconArt_reconPart_m16_m203',25,41,31,11}}
 }) do
   card.once=true

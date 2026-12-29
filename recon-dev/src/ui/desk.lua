@@ -111,7 +111,7 @@ function rollDesk()
     local w = pool[love.math.random(1, #pool)]
     local img, quad, ww, wh = weaponArt(w)
     desk.weapon = { img = img, quad = quad, w = ww, h = wh, def = w }
-    desk.weaponScale = clamp(math.floor(WEAPON_LENGTH / math.max(ww, 1) + 0.5), 4, 7)
+    desk.weaponScale = clamp(math.floor(WEAPON_LENGTH / math.max(ww, 1) + 0.5), 3, 7)
   end
   desk.bullets = {}
   -- a few loose rounds along the top edge of the map, clear of most of it

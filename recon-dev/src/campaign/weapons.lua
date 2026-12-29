@@ -8,22 +8,23 @@
 -- Art: assets/sprites/side_<tag>.png and top_<tag>.png (vanilla 100x100
 -- layout), loaded by QuarterMaster as the globals the game looks up; the
 -- side view is sized like the vanilla rifles (dropped weapon, portrait).
--- The mod's own screens use reconArt_<tag>.png, the same art smaller.
+-- The mod's own screens use reconArt_<tag>.png, with its own crop.
 -- `crop`: where the reconArt sprite's pixels are in its 100x100 canvas.
 -- ---------------------------------------------------------------------------
 RECON_WEAPONS = {
   {
-    tag = 'm16', name = 'M16', like = 'stg44', crop = { 22, 40, 56, 20 },
-    rests = { { 16, 7 }, { 46, 8 } },    -- where it lies on the armory hooks (sprite pixels: x, underside)
+    tag = 'm16', name = 'M16', like = 'stg44', crop = { 28, 43, 131, 48 },
+    rackScale = 3, completeSide = true,
+    rests = { { 37, 20 }, { 112, 24 } },    -- where it lies on the armory hooks (sprite pixels: x, underside)
     -- magazine options: each has its own complete sprites (side_/top_<tag>)
     mags = { { rounds = 20, tag = 'm16' }, { rounds = 30, tag = 'm16_30' } },
     defaultMag = 20,
     sound = 'reconM16Shot',               -- assets/reconM16Shot.wav (old Recon flash game)
-    -- attachments: drawn as layers over the magazine sprite (side_/top_<layer>)
+    -- Only the top view needs layers. Each side view has its own sprite.
     attach = {
       { key = 'muzzle', label = 'Muzzle', options = {
         { id = 'none', name = 'None' },
-        { id = 'supp', name = 'Suppressor', layer = 'reconPart_m16_supp', cropX = 13,
+        { id = 'supp', name = 'Suppressor', layer = 'reconPart_m16_supp', cropX = 3,
           sound = 'reconM16sShot', range = 0.9 },
       } },
       { key = 'under', label = 'Underbarrel', options = {
@@ -489,7 +490,7 @@ local function buildArt(tag, v)
   -- Complete side sprites are already loaded under the attachment tag.
   local first = v.opts[1]
   local topRows = first and first.topRows
-  local prefixes = (topRows or (first and first.completeSide)) and {'top_'} or {'side_', 'top_', 'reconArt_'}
+  local prefixes = (v.base.completeSide or topRows or (first and first.completeSide)) and {'top_'} or {'side_', 'top_', 'reconArt_'}
   for _, prefix in ipairs(prefixes) do
     local base = rawget(_G, prefix .. v.magTag)
     if type(base) == 'userdata' then
