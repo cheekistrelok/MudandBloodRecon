@@ -400,8 +400,7 @@ function RADIO.call(p, opt)
   elseif opt.call=='secondary' then
     callText='Hueys, Birch Six. Request alternate pickup. Will mark the clearing with smoke, over.'
   elseif opt.call=='query' then
-    local q=squad.OPS.main
-    callText=q and q.contact and ('TOC, Recon. '..#q.men..' NVA moving south from '..q.contact..', over.') or 'TOC, Recon. No visual yet, over.'
+    callText='TOC, Recon. NVA reinforcements moving south. Alert the main body, over.'
   elseif opt.call == 'check' then
     callText = string.format('%s, this is %s, radio check, over.', ch.name, tostring(op.name))
   elseif opt.call == 'contact' then
@@ -423,6 +422,8 @@ function RADIO.call(p, opt)
   RADIO.popup = { call = tostring(op.name) .. ': ' .. callText, t = 99 }
   playSound('reconRadioCall')
   RADIO.busy = { t = 2.4, opt = opt, ch = ch, ok = love.math.random(1, 100) <= chance, chance = chance }
+  -- Judge the report when transmitted, before the 2.4-second reply delay.
+  if opt.call=='query' and RADIO.busy.ok then RADIO.busy.reply=squad.OPS.radio(p,'query') end
   -- a fire mission with no grid on file is turned down
   if opt.call == 'spectre' and not (RADIO.sp and RADIO.sp.coords) then RADIO.busy.ok, RADIO.busy.noGrid = false, true end
 end
@@ -476,7 +477,7 @@ function RADIO.resolve(p)
       'Birch, Control. Good copy on the SITREP. Plot updated, out.',
       'TOC to Birch. Roger your progress. Keep us advised of changes, out.'
     }))
-  elseif c=='query' then RADIO.answer(squad.OPS.radio(p,c))
+  elseif c=='query' then RADIO.answer(b.reply)
   elseif c == 'check' then
     RADIO.answer(string.format('TOC: %s, TOC, I read you loud and clear, over. (Chance of a call getting through: %d%%)',
       op and tostring(op.name) or 'Recon', RADIO.chance(p)))

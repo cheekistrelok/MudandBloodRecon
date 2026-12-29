@@ -4280,8 +4280,7 @@ function RADIO.call(p, opt)
   elseif opt.call=='secondary' then
     callText='Hueys, Birch Six. Request alternate pickup. Will mark the clearing with smoke, over.'
   elseif opt.call=='query' then
-    local q=squad.OPS.main
-    callText=q and q.contact and ('TOC, Recon. '..#q.men..' NVA moving south from '..q.contact..', over.') or 'TOC, Recon. No visual yet, over.'
+    callText='TOC, Recon. NVA reinforcements moving south. Alert the main body, over.'
   elseif opt.call == 'check' then
     callText = string.format('%s, this is %s, radio check, over.', ch.name, tostring(op.name))
   elseif opt.call == 'contact' then
@@ -4303,6 +4302,8 @@ function RADIO.call(p, opt)
   RADIO.popup = { call = tostring(op.name) .. ': ' .. callText, t = 99 }
   playSound('reconRadioCall')
   RADIO.busy = { t = 2.4, opt = opt, ch = ch, ok = love.math.random(1, 100) <= chance, chance = chance }
+  -- Judge the report when transmitted, before the 2.4-second reply delay.
+  if opt.call=='query' and RADIO.busy.ok then RADIO.busy.reply=squad.OPS.radio(p,'query') end
   -- a fire mission with no grid on file is turned down
   if opt.call == 'spectre' and not (RADIO.sp and RADIO.sp.coords) then RADIO.busy.ok, RADIO.busy.noGrid = false, true end
 end
@@ -4356,7 +4357,7 @@ function RADIO.resolve(p)
       'Birch, Control. Good copy on the SITREP. Plot updated, out.',
       'TOC to Birch. Roger your progress. Keep us advised of changes, out.'
     }))
-  elseif c=='query' then RADIO.answer(squad.OPS.radio(p,c))
+  elseif c=='query' then RADIO.answer(b.reply)
   elseif c == 'check' then
     RADIO.answer(string.format('TOC: %s, TOC, I read you loud and clear, over. (Chance of a call getting through: %d%%)',
       op and tostring(op.name) or 'Recon', RADIO.chance(p)))
@@ -5307,7 +5308,7 @@ dog.ACK = {
 local siteNames = {
   pilot='crash site', pow='POW camp', peril='cut-off patrol', phoenix='meeting site',
   village='village', relay='relay position', wire='field wire', breach='gap in the line',
-  attack='firebase', defend='firebase', screen='observation post',
+  attack='firebase', defend='firebase',
 }
 dog.OBJECTIVE = {
   'Birch Six, possible {SITE} in grid {GRID}. Canopy is thick. Confirm on the ground, over.',
@@ -6936,7 +6937,7 @@ BOARD.tasks = {
  wire={'Wire Tap','Bug the field wire.','fast','The local cadre has gone quiet on the air. Walk in from the south, find the field telephone line and plant a tap. A few hours on that wire could tell us where the next attack will fall.'},
  bda={'Battle Damage Assessment','Inspect %d impacts.','quiet','The pilots claim they knocked out a supply park. Battalion has men moving through there tomorrow and wants proof. Find and inspect all %d bomb craters so we know whether to send the jets back.'},
  breach={'Breach','Cross the line on foot.','fast','The enemy has strung a line of posts across the valley. Come in on foot from the south, locate the gap and pass through to the marked northern exit. The company follows your route tonight. Once the first man exits, the rest have 30 seconds.'},
- screen={'Screen','Report reinforcements.','safe','Our flank is wide open while the battalion crosses the river. Take up the observation post and watch north. Spot the NVA column and use TOC > Answer Query before it passes south or our boys will be caught in the water.'},
+ screen={'Screen','Report reinforcements.','safe','Our flank is wide open while the battalion crosses the river. Stay concealed until NVA reinforcements arrive from the north. Check SITREP for word of their arrival, then use TOC > Answer Query within five minutes. Call too early and the reserves will be out of position.'},
  deep={'Deep Recon','Survive 24 hours.','deep','Intelligence wants a full day behind the supply line to establish the traffic pattern. Go in at 0600 and stay alive for 24 hours without radio or support. Be at the original LZ at 0600 tomorrow. The pilot gets one pass.'},
  village={'Village Defense','Protect the informant.','safe','The only man in the district willing to name the local cadre has asked for protection. Find his village, hold the perimeter for 90 seconds and defeat both assaults. If the informant dies, every other door in the district closes.'},
  peril={'Rangers in Peril','Relieve the cut-off team.','safe','Four Rangers are cut off and holding a small perimeter. They have the location of a new supply trail and Charlie knows it. Reach their position and wipe out the troops surrounding them while at least one Ranger is still alive.'},
@@ -13827,7 +13828,7 @@ function V.orders(p,dt)
   for _,s in ipairs(p.deployedTroops) do
     local v=s.vc
     if v and not v.station and V.isUnit(s) and alive(s) and (v.mode=='patrol' or v.mode=='guard' or v.mode=='go')
-      and (not v.qrf or v.mode~='go') and s.reconUnit~='counter' then
+      and (not (v.qrf or v.screen) or v.mode~='go') and s.reconUnit~='counter' then
       local tx,ty=x+v.ox,y+v.oy
       if order==2 then
         phase=phase+2.4
@@ -13967,8 +13968,8 @@ function squad.VC.spawnGroup(x, y, n, guard, goal, spread, ids, stations, guardP
     -- Mounted troops already have a weapon when they enter the map.
     local id,weapon=member,nil
     if type(member)=='table' then id,weapon=member.id,member.weapon end
-    -- Roll once per field infantryman, including vehicle dismounts.
-    if squad.VC.rollSapper() then id,weapon='daccong',nil end
+    -- The scripted Screen wave is entirely NVA.
+    if not (type(member)=='table' and member.fixed) and squad.VC.rollSapper() then id,weapon='daccong',nil end
     local station=stations and stations[#made+1]
     local sx,sy
     if guardPost then sx,sy=guardPost(#made+1)
@@ -19127,7 +19128,6 @@ local function place(q,k)
   for n=1,250 do
     x,y=rng:random(850,R.mapW-850),rng:random(1100,R.mapH-1100)
     if k=='breach' then y=math.floor(R.mapH*.5) end
-    if k=='screen' then y=rng:random(1800,3500) end
     local pos={x=x,y=y}
     local ok=dist(pos,R.mainLZ)>1250^2 and not (JUNGLE.wet and JUNGLE.wet(x,y,q.layout and radius or 100))
     for _,s in ipairs(O.sites) do if dist(pos,s)<1100^2 then ok=false end end
@@ -19169,7 +19169,6 @@ local function place(q,k)
   end
   if k=='breach' then o.label='Gap' o.zone=320 end
   if k=='scout' then o.label=({'High ground','Firebase site','Staging area','Relay site'})[q.goal] end
-  if k=='screen' then o.label='Observation post' end
   if k=='bda' then o.label='Impact '..(#q.sites+1) end
   O.sites[#O.sites+1]=o
   q.sites[#q.sites+1]=o
@@ -19211,6 +19210,12 @@ local function defendTeam(q)
 end
 local function task(k,goal)
   local q={kind=k,goal=goal,sites={},count=0,held=0,waves=0,men={},saved=0}
+  if k=='screen' then
+    -- Flash checks frame 100 of a 201-frame loop at 20 fps.
+    q.wait=(100+201*(love.math.random(9,28)-1))/20
+    q.strength=15+squad.MEMO.playerRank(session.profile)
+    return q
+  end
   if k=='recon' or k=='headhunter' or k=='deep' or k=='surveillance' then return q end
   if k=='attack' or k=='defend' then q.layout=squad.FIREBASE.layout(O.rng) end
   local o=place(q,k)
@@ -19272,9 +19277,12 @@ function O.radio(p,c)
     return 'RTX signal '..O.signal(p)..'%. Move closer to '..sectorName(q.site.x,q.site.y)..' and set the right switch to Retransmit.'
   end
   if not q or q.kind~='screen' or q.failed or q.done then return 'TOC: No outstanding query.' end
-  if not q.contact then return 'TOC: Observe the column before reporting.' end
+  if not q.arrived then
+    finish(q,true)
+    return 'TOC: Negative, Recon. You called it too early. Reserves are committed. Mission failed, extract.'
+  end
   finish(q)
-  return 'TOC: Copy '..#q.men..' NVA heading south from '..q.contact..'. Reserves moving now.'
+  return 'TOC: Solid copy. Reserves moving to intercept. Engage or extract at your discretion, over.'
 end
 local traffic={'Checking the net','Crossing the trail','Taking fire','Moving to alternate','Objective secure','Moving to pickup'}
 local function relay(p,q,dt)
@@ -19436,28 +19444,30 @@ local function hold(p,q,near,dt)
   if q.overrun>=25 then finish(q,true)
   elseif q.waves==#plan.waves and q.held>=plan.duration and near and hostiles(p,o,320,o.firebase)==0 then finish(q) end
 end
-local function screen(q,near,dt)
-  local o=q.site
-  if not q.active then
-    if not near then return end
-    q.active=true
-    q.men=troopGroup(o.x,o.y-1050,5,{x=o.x,y=o.y+1200},{'nva','nva','nva','nva','nva'})
-    q.wait=150
-    R.topNote('Watch north. Report the column via TOC > Answer Query.')
-  end
+local function screen(q,dt)
+  if q.failed or q.done then return end
   q.wait=q.wait-dt
-  local any=false
-  for _,t in ipairs(q.men) do
-    if t.reconSpotted and not q.contact then
-      q.contact=sectorName(t.x,t.y)
-      R.topNote('Column sighted. TOC > Answer Query now.')
+  if not q.arrived then
+    if q.wait>0 then return end
+    local function entry(i) return R.mapW*.1+(i-1)*100,150 end
+    local ids={}
+    for i=1,q.strength do ids[i]={id='nva',fixed=true} end
+    local south=R.mapH-150
+    local _,men=squad.VC.spawnGroup(R.mapW*.1,150,q.strength,false,{R.mapW*.1,south},0,ids,nil,entry)
+    for _,s in ipairs(men) do
+      -- Each man crosses in his own lane. A regular go order expires mid-map.
+      s.vc.gx,s.vc.t,s.vc.screen=s.x,300,true
     end
-    if live(t) then
-      any=true
-      if t.y>o.y+820 then finish(q,true) return end
+    q.arrived=true
+    q.wait=q.wait+300
+    if R.mission.squadSpotted then
+      finish(q,true)
+      R.topNote('Screen compromised before the reinforcements arrived. Extract.')
     end
+  elseif q.wait<=0 then
+    finish(q,true)
+    R.topNote('TOC: Reinforcements reached the main body. Screen failed. Extract.')
   end
-  if q.wait<=0 or not any and not q.contact then finish(q,true) end
 end
 local function updateTask(p,q,allies,dt)
   local k,o=q.kind,q.site
@@ -19482,7 +19492,6 @@ local function updateTask(p,q,allies,dt)
   elseif o.spotted then near=nearest(allies,o,o.zone) end
   if k=='relay' then relay(p,q,dt)
   elseif k=='scout' and near then finish(q)
-  elseif k=='screen' then screen(q,near,dt)
   elseif k=='breach' then
     if near and not q.crossed then
       q.crossed=true
@@ -19507,7 +19516,9 @@ function O.spots(p)
   return count
 end
 function O.update(p,dt)
-  if not O.main or not R.mission or pause==1 or HELI.mission=='insert' and HELI.aboard() then return end
+  if not O.main or not R.mission or pause==1 then return end
+  if O.main.kind=='screen' then screen(O.main,dt) end
+  if HELI.mission=='insert' and HELI.aboard() then return end
   if O.main.kind=='deep' and O.main.done and not HELI.active then pendingLeave=true return end
   local allies=squad.VC.alive(p)
   if #allies==0 then
@@ -19529,6 +19540,10 @@ function O.status(q,p)
   if q.failed then return 'Failed - extract' end
   if q.exitTime then return 'Foot exit closes in '..math.ceil(q.exitTime)..' seconds' end
   if q.done and not q.escorts then return 'Ready for pickup' end
+  if k=='screen' then
+    if q.arrived then return 'NVA moving south. Answer Query within '..math.ceil(q.wait)..'s' end
+    return 'Watch north. Hold your report and stay concealed'
+  end
   if k=='headhunter' then return 'Confirmed '..R.mission.vcKills..' of '..q.goal..' kills' end
   if k=='recon' then return 'Tasking calls for '..q.goal..' percent' end
   if k=='surveillance' then return O.spots(p)..' of '..q.goal..' still in sight or accounted for' end
@@ -19547,7 +19562,6 @@ function O.status(q,p)
   end
   local grid=sectorName(o.x,o.y)
   if k=='relay' then return 'Relay at '..grid..', '..q.count..' of '..q.goal..' messages passed' end
-  if k=='screen' and q.active then return (q.contact and 'Answer Query ' or 'Watch north ')..math.ceil(q.wait)..'s' end
   if q.active then
     local duration=schedule(q).duration
     local warning=q.overrun>0 and ' Overrun in '..math.ceil(25-q.overrun) or q.held>=duration and ' Secure ring' or ''

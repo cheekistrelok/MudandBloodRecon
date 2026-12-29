@@ -116,8 +116,8 @@ function squad.VC.spawnGroup(x, y, n, guard, goal, spread, ids, stations, guardP
     -- Mounted troops already have a weapon when they enter the map.
     local id,weapon=member,nil
     if type(member)=='table' then id,weapon=member.id,member.weapon end
-    -- Roll once per field infantryman, including vehicle dismounts.
-    if squad.VC.rollSapper() then id,weapon='daccong',nil end
+    -- The scripted Screen wave is entirely NVA.
+    if not (type(member)=='table' and member.fixed) and squad.VC.rollSapper() then id,weapon='daccong',nil end
     local station=stations and stations[#made+1]
     local sx,sy
     if guardPost then sx,sy=guardPost(#made+1)

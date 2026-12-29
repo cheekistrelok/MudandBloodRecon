@@ -32,7 +32,7 @@ dog.ACK = {
 local siteNames = {
   pilot='crash site', pow='POW camp', peril='cut-off patrol', phoenix='meeting site',
   village='village', relay='relay position', wire='field wire', breach='gap in the line',
-  attack='firebase', defend='firebase', screen='observation post',
+  attack='firebase', defend='firebase',
 }
 dog.OBJECTIVE = {
   'Birch Six, possible {SITE} in grid {GRID}. Canopy is thick. Confirm on the ground, over.',

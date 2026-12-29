@@ -134,7 +134,7 @@ function V.orders(p,dt)
   for _,s in ipairs(p.deployedTroops) do
     local v=s.vc
     if v and not v.station and V.isUnit(s) and alive(s) and (v.mode=='patrol' or v.mode=='guard' or v.mode=='go')
-      and (not v.qrf or v.mode~='go') and s.reconUnit~='counter' then
+      and (not (v.qrf or v.screen) or v.mode~='go') and s.reconUnit~='counter' then
       local tx,ty=x+v.ox,y+v.oy
       if order==2 then
         phase=phase+2.4
