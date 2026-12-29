@@ -5707,8 +5707,8 @@ RECON_WEAPONS.extra = {
      ..'clearing and the weight to make a long day on the trail feel longer. The eight-round '
      ..'clip goes into the rifle with the ammunition. When the last round goes downrange, '
      ..'the bolt locks open and the empty clip flies out with a sharp ping.'},
-  {tag='bar',name='BAR',vanilla=true,unlock=2,artPrefix='side_',rackScale=5,
-   crop={12,41,79,19},rests={{20,8},{63,12}},
+  {tag='bar',name='BAR',vanilla=true,unlock=2,rackScale=3,
+   crop={1,4,117,31},rests={{52,16},{96,21}},
    title='Rifle, automatic, cal .30, M1918A2',
    text='Browning Automatic Rifle, .30-06 automatic rifle. Heavy, but it hits hard at any range.',
    brief='John Browning\'s automatic rifle, rushed to France in 1918 and the backbone of the '
