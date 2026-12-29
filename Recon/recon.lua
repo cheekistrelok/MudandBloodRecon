@@ -5735,7 +5735,9 @@ RECON_WEAPONS.extra = {
     attach = { { key = 'muzzle', label = 'Muzzle', options = {
       { id = 'none', name = 'None' },
       { id = 'supp', name = 'Suppressor', sound = 'reconM16sShot', range = 0.9,
-        cropX = 2, completeSide = true, layer = 'reconPart_m16_supp', layerY = -11 },
+        -- Use only the vanilla Sten Mk VI suppressor, aligned to the M3 muzzle.
+        cropX = 2, completeSide = true, layer = 'stenMKVI',
+        region = { x = 44, y = 75, w = 4, h = 10, dx = 43, dy = 65 } },
     } } },
     title = 'Submachine gun, cal .45, M3A1',
     text = 'M3A1 "grease gun", .45 caliber submachine gun. Cheap, light and slow firing.',
@@ -6077,7 +6079,15 @@ local function layered(base, layers, topRows)
     love.graphics.setScissor(0,0,w,topRows)
   end
   love.graphics.draw(base, 0, 0)
-  for _, l in ipairs(layers) do love.graphics.draw(l.image, 0, l.y) end
+  for _, l in ipairs(layers) do
+    local r = l.region
+    if r then
+      local quad = love.graphics.newQuad(r.x, r.y, r.w, r.h, l.image:getDimensions())
+      love.graphics.draw(l.image, quad, r.dx, r.dy)
+    else
+      love.graphics.draw(l.image, 0, 0)
+    end
+  end
   love.graphics.pop()
   local img = love.graphics.newImage(c:newImageData())
   pcall(function() img:setFilter(base:getFilter()) end)
@@ -6095,7 +6105,7 @@ local function buildArt(tag, v)
       local layers = {}
       for _, o in ipairs(v.opts) do
         local l = o.layer and rawget(_G, prefix .. o.layer)
-        if type(l) == 'userdata' then layers[#layers + 1] = { image = l, y = o.layerY or 0 } end
+        if type(l) == 'userdata' then layers[#layers + 1] = { image = l, region = o.region } end
       end
       local ok, img = pcall(layered, base, layers, topRows)
       rawset(_G, prefix .. tag, ok and img or base)
