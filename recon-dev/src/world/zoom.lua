@@ -55,7 +55,7 @@ function R.debugOpen()
 end
 
 function ZOOM.mouseIsWorld(mx, my)
-  return session ~= nil and ZOOM.z ~= 1 and not R.debugOpen() and ZOOM.phase == 'world' and not ZOOM.overHud(mx, my)
+  return session ~= nil and not session.portraitDrag and ZOOM.z ~= 1 and not R.debugOpen() and ZOOM.phase == 'world' and not ZOOM.overHud(mx, my)
 end
 
 -- run fn with vanilla seeing the zoomed mouse

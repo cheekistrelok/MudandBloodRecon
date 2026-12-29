@@ -170,7 +170,7 @@ function R.debugOpen()
 end
 
 function ZOOM.mouseIsWorld(mx, my)
-  return session ~= nil and ZOOM.z ~= 1 and not R.debugOpen() and ZOOM.phase == 'world' and not ZOOM.overHud(mx, my)
+  return session ~= nil and not session.portraitDrag and ZOOM.z ~= 1 and not R.debugOpen() and ZOOM.phase == 'world' and not ZOOM.overHud(mx, my)
 end
 
 -- run fn with vanilla seeing the zoomed mouse
@@ -20925,6 +20925,40 @@ love.run = function(...)
     return ret
   end
 
+  -- Native portraits occupy screen coordinates even when the world is zoomed.
+  local function portraitAt(p,x,y)
+    if not p or showFaces~=1 or y<670 or y>=710 or x%60>=40 then return end
+    local slot=math.floor(x/60)
+    if slot<1 then return end
+    local n=0
+    for i,s in ipairs(p.deployedTroops) do
+      if s.playerControlled==1 then
+        n=n+1
+        if n==slot then return i,n end
+      end
+    end
+  end
+
+  local function dropPortrait(x,y)
+    local p=currentPlayer()
+    local drag=session.portraitDrag
+    session.portraitDrag=nil
+    dragingIcon,mouseOverIconId,mouseDropIconId,iconOn=0,0,0,0
+    if pause==1 or session.confirmLeave or R.debugOpen() then return end
+    local dest,slot=portraitAt(p,x,y)
+    if not dest or p.deployedTroops[drag.index]~=drag.soldier or drag.soldier.playerControlled~=1 then
+      playSound('iconBad')
+      return
+    end
+    -- Match vanilla's swap. Keep each soldier's kit and report reference intact.
+    local troops=p.deployedTroops
+    local other=troops[dest]
+    troops[drag.index],troops[dest]=other,drag.soldier
+    other.shortcut,drag.soldier.shortcut=drag.slot,slot
+    lastTapKey=nil
+    playSound('iconGood')
+  end
+
   local function onPress(mx, my, button, ...)
     if session and session.confirmLeave then
       session.leavePress=button==1 and R.leaveChoice(mx,my) or nil
@@ -20982,6 +21016,17 @@ love.run = function(...)
         playSound('mapClick')
       end
       return true
+    end
+    if session and button==2 then
+      local p=currentPlayer()
+      local index,slot=portraitAt(p,mx,my)
+      if index then
+        session.portraitDrag={index=index,slot=slot,soldier=p.deployedTroops[index]}
+        selecting,dragingIcon,mouseOverIconId,mouseDropIconId=false,1,index,0
+        for _,s in ipairs(p.deployedTroops) do s.selected=false end
+        playSound('iconSlide')
+        return true
+      end
     end
     if session and not RADIO.FAST.aiming()
       and squad.Orders.click(currentPlayer(),mx,my,button) then
@@ -21046,6 +21091,10 @@ love.run = function(...)
   end
 
   local function onRelease(mx, my, button, ...)
+    if session and button==2 and session.portraitDrag then
+      dropPortrait(mx,my)
+      return true
+    end
     if session and session.confirmLeave then
       local choice=R.leaveChoice(mx,my)
       if button==1 and choice and choice==session.leavePress then R.leaveDecision(choice) end
@@ -21209,7 +21258,10 @@ love.run = function(...)
       return toGame(hp, mx, my, button, ...)
     end
     handlers.mousereleased = function(mx, my, button, ...)
-      if R.debugOpen() then return hr(mx, my, button, ...) end
+      if R.debugOpen() then
+        if session and button==2 and session.portraitDrag then dropPortrait(mx,my) end
+        return hr(mx, my, button, ...)
+      end
       if onRelease(mx, my, button, ...) then return end
       return toGame(hr, mx, my, button, ...)
     end
