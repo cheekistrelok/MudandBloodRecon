@@ -5700,7 +5700,12 @@ RECON_WEAPONS.extra = {
      ..'fire and a 30-round magazine. The light carbine is easy to carry through thick brush, '
      ..'but it climbs fast in a long burst. Keep the bursts short and save it for close work.'},
   {tag='m1',name='M1 Garand',vanilla=true,unlock=1,artPrefix='side_',rackScale=5,
-   crop={10,41,80,18},rests={{30,9},{65,12}},
+   crop={10,36,79,25},rests={{30,13},{62,19}},
+   attach={{key='optic',label='Optic',options={
+     {id='none',name='Iron sights'},
+     {id='scope',name='Scope',weaponTag='scopedGarand',requires='scopes',
+      sideRegion={x=37,y=36,w=29,h=6,dx=37,dy=36}},
+   }}},
    title='Rifle, cal .30, M1 Garand',
    text='M1 Garand, .30-06 semi-automatic rifle. Eight rounds in an en bloc clip.',
    brief='The Garand fires the same .30-06 cartridge as the BAR. It has the reach to cover a '
@@ -6184,7 +6189,23 @@ function reconBuild(w, cfg)
   for _, slot in ipairs(w.attach or {}) do
     local o = attachOption(w, slot.key, cfg[slot.key])
     if o and o.id ~= 'none' then
-      if o.weaponTag then return o.weaponTag end -- complete registered weapon, including its stats and art
+      if o.weaponTag then
+        -- Keep the native weapon and top view. Mount its optic on the replacement stock once.
+        if o.sideRegion then
+          local key = 'side_' .. o.weaponTag
+          local base, source = rawget(_G,'side_' .. w.tag), rawget(_G,key)
+          if base and source and source ~= o.cachedSide then
+            local ok, img = pcall(layered, base, {{image=source,region=o.sideRegion}})
+            if ok then
+              o.cachedSide = img
+              rawset(_G,key,img)
+            else
+              log('Could not mount scope on '..key..': '..tostring(img))
+            end
+          end
+        end
+        return o.weaponTag
+      end
       tag = tag .. '_' .. o.id
       opts[#opts + 1] = o
       rounds = o.capacity or rounds
@@ -7190,7 +7211,7 @@ for _,w in ipairs(RECON_WEAPONS.enemy) do
 end
 -- Shared permissions, independent of the weapon currently selected.
 for _,card in ipairs({
-  {id='scopes',title='Scopes',text='Unlocks the PU scope in Mosin-Nagant customization.',art={'side_vcMosinPU',60,33,19,6}},
+  {id='scopes',title='Scopes',text='Unlocks scopes for the Mosin-Nagant and M1 Garand.',art={'side_vcMosinPU',60,33,19,6}},
   {id='suppressor',title='Suppressor',text='Suppressors unlocked for compatible weapons.',art={'reconArt_reconPart_m16_supp',13,42,13,4}},
   {id='extendedMags',title='Extended mags',text='Larger magazines unlocked for compatible weapons.',art={'reconArt_m16_30',92,72,15,19}},
   {id='m203',title='M203',text='Underbarrel attachments unlocked for compatible weapons.',art={'reconArt_reconPart_m16_m203',25,41,31,11}}

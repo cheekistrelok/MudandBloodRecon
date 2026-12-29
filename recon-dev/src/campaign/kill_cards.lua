@@ -98,7 +98,7 @@ for _,w in ipairs(RECON_WEAPONS.enemy) do
 end
 -- Shared permissions, independent of the weapon currently selected.
 for _,card in ipairs({
-  {id='scopes',title='Scopes',text='Unlocks the PU scope in Mosin-Nagant customization.',art={'side_vcMosinPU',60,33,19,6}},
+  {id='scopes',title='Scopes',text='Unlocks scopes for the Mosin-Nagant and M1 Garand.',art={'side_vcMosinPU',60,33,19,6}},
   {id='suppressor',title='Suppressor',text='Suppressors unlocked for compatible weapons.',art={'reconArt_reconPart_m16_supp',13,42,13,4}},
   {id='extendedMags',title='Extended mags',text='Larger magazines unlocked for compatible weapons.',art={'reconArt_m16_30',92,72,15,19}},
   {id='m203',title='M203',text='Underbarrel attachments unlocked for compatible weapons.',art={'reconArt_reconPart_m16_m203',25,41,31,11}}
