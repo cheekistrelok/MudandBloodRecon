@@ -5788,6 +5788,17 @@ RECON_WEAPONS.extra = {
       .. 'maintain than the M16, but accurate and steady in automatic fire.',
   },
   {
+    tag = 'stonerLMG', name = 'Stoner LMG', autoRPM = 600, range = 350, like = 'fg42', unlock = 3,
+    sound = 'reconStoner63Shot', bulk = 12, feed = 'belt',
+    mags = { { rounds = 150, tag = 'stonerLMG' } }, defaultMag = 150,
+    rackScale = 3, crop = { 5, 14, 113, 31 }, rests = { { 37, 14 }, { 91, 17 } },
+    title = 'Machine gun, light, 5.56mm, Stoner 63A',
+    text = 'Stoner LMG, 5.56mm. Belt-fed automatic fire with a heavier load.',
+    brief = 'The belt-fed Stoner puts 150 rounds of 5.56mm at the ready. It fires at the same '
+      .. 'rate as the rifle, but the gunner can cover the patrol through a long withdrawal '
+      .. 'without stopping to change magazines. Every spare belt adds weight to his pack.',
+  },
+  {
     tag = 'xm177', name = 'XM177', range = 325, like = 'm2CarbineA1', unlock = 4, sound = 'reconXM177Shot',   -- full auto, the M2A1's stats
     mags = { { rounds = 20, tag = 'xm177' }, { rounds = 30, tag = 'xm177_30' } }, defaultMag = 20,
     rackScale = 3, crop = { 5, 44, 118, 47 }, rests = { { 35, 20 }, { 100, 25 } },
@@ -6167,6 +6178,7 @@ function installWeapons()
         local ret = native(weapon, v.base.like, ...)     -- the vanilla weapon's stats
         weapon.tag = tag
         if v.base.autoRPM then weapon.action, weapon.rofTime = 'auto', 60 / v.base.autoRPM end
+        if v.base.bulk then weapon.bulk = v.base.bulk end
         if v.base.range then weapon.range = v.base.range end
         if v.base.magSprite then weapon.magSprite = v.base.magSprite end
         if v.rounds then weapon.ammo, weapon.maxAmmo = v.rounds, v.rounds end
