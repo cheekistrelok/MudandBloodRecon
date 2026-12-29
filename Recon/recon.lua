@@ -5838,8 +5838,13 @@ do
         ..'and both reached the NVA and the Viet Cong in large numbers. A five-round bolt action, '
         ..'slow to fire but powerful and accurate; with a PU scope it was the enemy\'s standard '
         ..'sniper rifle in Vietnam.'},
-    [97]={23,10,57,16,title='Machine gun, light, 7.62mm, RPD',
-      text='RPD, 7.62mm light machine gun. A 100-round belt and a bipod.',
+    [97]={28,10,78,17,artPrefix='side_',rackScale=4,crop={2,34,96,36},
+      attach={{key='barrel',label='Barrel',options={
+        {id='none',name='Standard'},
+        {id='cut',name='Cut-down',topRows=69,cropLeft=24},
+      }}},
+      title='Machine gun, light, 7.62mm, RPD',
+      text='RPD, 7.62mm belt-fed light machine gun.',
       brief='Vasily Degtyaryov\'s light machine gun, adopted by the Soviet Army around 1953 and '
         ..'chambered for the same 7.62x39mm round as the AK and SKS. It feeds from a 100-round '
         ..'belt carried in a drum under the gun and fires from a folding bipod. China built it '
@@ -5864,10 +5869,11 @@ do
     RECON_WEAPONS.flash[id]=tag
     local info=display[id]
     table.insert(RECON_WEAPONS.enemy,{
-      tag=tag,name=label,like=template,rackScale=id==97 and 5 or nil,defaultMag=n,mags={{tag=tag,rounds=n}},
+      tag=tag,name=label,like=template,defaultMag=n,mags={{tag=tag,rounds=n}},
       title=info.title,text=info.text,brief=info.brief,
       sound=id==92 and 'reconM16sShot' or nil,
-      crop={16,34,68,32},rests={{info[1],info[2]},{info[3],info[4]}}
+      attach=info.attach,artPrefix=info.artPrefix,rackScale=info.rackScale,
+      crop=info.crop or {16,34,68,32},rests={{info[1],info[2]},{info[3],info[4]}}
     })
   end
   -- Additional captures use their full-size side art in the folder and on
@@ -6032,7 +6038,7 @@ function registerVariant(tag, v)
 end
 
 -- draws a magazine sprite and attachment layers into one new image
-local function layered(base, layers)
+local function layered(base, layers, topRows)
   local w, h = base:getDimensions()
   local c = love.graphics.newCanvas(w, h)
   love.graphics.push('all')
@@ -6041,6 +6047,10 @@ local function layered(base, layers)
   love.graphics.origin()
   love.graphics.setBlendMode('alpha')
   love.graphics.setColor(1, 1, 1, 1)
+  if topRows then
+    -- Preserve the grip and canvas. RPD barrel rows 66-77 become 66-68.
+    love.graphics.setScissor(0,0,w,topRows)
+  end
   love.graphics.draw(base, 0, 0)
   for _, l in ipairs(layers) do love.graphics.draw(l, 0, 0) end
   love.graphics.pop()
@@ -6050,15 +6060,18 @@ local function layered(base, layers)
 end
 
 local function buildArt(tag, v)
-  for _, prefix in ipairs({ 'side_', 'top_', 'reconArt_' }) do
+  -- The cut-down RPD already has a complete side image under its build tag.
+  local topRows=v.opts[1] and v.opts[1].topRows
+  local prefixes=topRows and {'top_'} or {'side_', 'top_', 'reconArt_'}
+  for _, prefix in ipairs(prefixes) do
     local base = rawget(_G, prefix .. v.magTag)
     if type(base) == 'userdata' then
       local layers = {}
       for _, o in ipairs(v.opts) do
-        local l = rawget(_G, prefix .. o.layer)
+        local l = o.layer and rawget(_G, prefix .. o.layer)
         if type(l) == 'userdata' then layers[#layers + 1] = l end
       end
-      local ok, img = pcall(layered, base, layers)
+      local ok, img = pcall(layered, base, layers, topRows)
       rawset(_G, prefix .. tag, ok and img or base)
       if not ok then log('could not draw ' .. prefix .. tag .. ': ' .. tostring(img)) end
     end
@@ -6159,7 +6172,10 @@ function weaponArt(w, tag)
     pcall(function() img:setFilter('nearest', 'nearest') end)
     local x0, x1 = w.crop[1], w.crop[1] + w.crop[3]
     local v = reconVariants[tag]
-    for _, o in ipairs(v and v.opts or {}) do if o.cropX then x0 = math.min(x0, o.cropX) end end
+    for _, o in ipairs(v and v.opts or {}) do
+      if o.cropX then x0 = math.min(x0, o.cropX) end
+      if o.cropLeft then x0 = o.cropLeft end
+    end
     local iw, ih = img:getDimensions()
     q = { img = img, quad = love.graphics.newQuad(x0, w.crop[2], x1 - x0, w.crop[4], iw, ih), w = x1 - x0 }
     w.quads[tag] = q
@@ -7694,7 +7710,7 @@ local function drawBrief(g, w)
   -- picture of the weapon
   local img, quad, ww, wh = weaponArt(w)
   if img then
-    local s = math.min(5, w.rackScale or 5)
+    local s = math.min(5, w.rackScale or 5, 120 / wh)
     g.setColor(1, 1, 1, 1)
     g.draw(img, quad, px + pw / 2, py + 142, 0, w.tag=='stoner63' and -s or s, s, ww / 2, wh / 2)
   end
@@ -9574,7 +9590,7 @@ function drawCardWeapon(g, dude, mx, my)
   local b = SQ.EQUIP_BTN
   local cx = b.x + b.w / 2
   g.printf('Weapon:  ' .. w.name, cx - 120, 70, 240, 'center')
-  SQ.drawWeaponSprite(g, w, squad.weaponTag(dude), cx, 125, 2)
+  SQ.drawWeaponSprite(g, w, squad.weaponTag(dude), cx, 125, math.min(2, 64 / w.crop[4]))
   local pw = squad.pistolOf(dude)
   local phot = inRect(mx, my, SQ.PIST_AREA.x, SQ.PIST_AREA.y, SQ.PIST_AREA.w, SQ.PIST_AREA.h) and not squadModal
   g.setColor(phot and 0.30 or INK2[1], phot and 0.22 or INK2[2], phot and 0.05 or INK2[3], 1)
@@ -9867,8 +9883,8 @@ function drawModal(g)
     g.setFont(typeFont(14))
     g.print(tostring(dude.name), SQ.HF.x + 40, SQ.HF.y + 66)
     local tag = squad.weaponTag(dude)
-    local _, _, ww = weaponArt(cur, tag)
-    local zs = math.min(9, math.floor(680 / math.max(1, ww or 56)))
+    local _, _, ww, wh = weaponArt(cur, tag)
+    local zs = math.min(9, math.floor(680 / math.max(1, ww or 56)), math.floor(190 / math.max(1, wh or 32)))
     SQ.drawWeaponSprite(g, cur, tag, SQ.HF.x + SQ.HF.w / 2, SQ.HF.y + 175, zs)
     -- bottom page: the options
     for r, row in ipairs(SQ.customRows(cur)) do

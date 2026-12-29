@@ -203,7 +203,7 @@ local function drawBrief(g, w)
   -- picture of the weapon
   local img, quad, ww, wh = weaponArt(w)
   if img then
-    local s = math.min(5, w.rackScale or 5)
+    local s = math.min(5, w.rackScale or 5, 120 / wh)
     g.setColor(1, 1, 1, 1)
     g.draw(img, quad, px + pw / 2, py + 142, 0, w.tag=='stoner63' and -s or s, s, ww / 2, wh / 2)
   end

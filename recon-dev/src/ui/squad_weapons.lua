@@ -65,7 +65,7 @@ function drawCardWeapon(g, dude, mx, my)
   local b = SQ.EQUIP_BTN
   local cx = b.x + b.w / 2
   g.printf('Weapon:  ' .. w.name, cx - 120, 70, 240, 'center')
-  SQ.drawWeaponSprite(g, w, squad.weaponTag(dude), cx, 125, 2)
+  SQ.drawWeaponSprite(g, w, squad.weaponTag(dude), cx, 125, math.min(2, 64 / w.crop[4]))
   local pw = squad.pistolOf(dude)
   local phot = inRect(mx, my, SQ.PIST_AREA.x, SQ.PIST_AREA.y, SQ.PIST_AREA.w, SQ.PIST_AREA.h) and not squadModal
   g.setColor(phot and 0.30 or INK2[1], phot and 0.22 or INK2[2], phot and 0.05 or INK2[3], 1)
@@ -358,8 +358,8 @@ function drawModal(g)
     g.setFont(typeFont(14))
     g.print(tostring(dude.name), SQ.HF.x + 40, SQ.HF.y + 66)
     local tag = squad.weaponTag(dude)
-    local _, _, ww = weaponArt(cur, tag)
-    local zs = math.min(9, math.floor(680 / math.max(1, ww or 56)))
+    local _, _, ww, wh = weaponArt(cur, tag)
+    local zs = math.min(9, math.floor(680 / math.max(1, ww or 56)), math.floor(190 / math.max(1, wh or 32)))
     SQ.drawWeaponSprite(g, cur, tag, SQ.HF.x + SQ.HF.w / 2, SQ.HF.y + 175, zs)
     -- bottom page: the options
     for r, row in ipairs(SQ.customRows(cur)) do
