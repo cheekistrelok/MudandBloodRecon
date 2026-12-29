@@ -5865,7 +5865,7 @@ do
         ..'is stamped steel with a folding stock: cheap, light and quick to make. It fires the '
         ..'7.62x25mm Tokarev pistol round from a curved 35-round magazine. China copied it as the '
         ..'Type 54, and Soviet and Chinese guns reached Main Force and local units alike.'},
-    [92]={17,11,51,12,title='Submachine gun, 9mm, MAT-49 (suppressed)',
+    [92]={27,8,68,8,variantOnly=true,artPrefix='side_',rackScale=4,crop={12,39,81,30},title='Submachine gun, 9mm, MAT-49 (suppressed)',
       text='MAT-49, suppressed submachine gun. Quiet, compact, short ranged.',
       brief='A MAT-49 with a long suppressor in place of its barrel shroud, as carried by the '
         ..'counter-recon teams that hunted American patrols on the infiltration routes. Captured '
@@ -5914,7 +5914,12 @@ do
         ..'belt carried in a drum under the gun and fires from a folding bipod. China built it '
         ..'as the Type 56 light machine gun, and it was the base of fire of the NVA infantry '
         ..'squad. Recon teams cut down captured RPDs for their point and tail men.'},
-    [98]={21,11,48,12,title='Submachine gun, 9mm, MAT-49',
+    [98]={14,7,55,8,artPrefix='side_',rackScale=4,crop={25,39,68,30},
+      attach={{key='muzzle',label='Muzzle',options={
+        {id='none',name='Standard'},
+        {id='supp',name='Suppressor',weaponTag='vcMat49s',requires='suppressor'},
+      }}},
+      title='Submachine gun, 9mm, MAT-49',
       text='MAT-49, 9mm submachine gun. Compact and reliable, short ranged.',
       brief='The French Army\'s submachine gun from 1949, made by the Manufacture d\'Armes de Tulle. '
         ..'Its 32-round magazine folds forward under the barrel for carrying, and a grip safety '
@@ -5936,7 +5941,7 @@ do
       tag=tag,name=label,like=template,defaultMag=n,mags={{tag=tag,rounds=n}},
       title=info.title,text=info.text,brief=info.brief,
       sound=id==92 and 'reconM16sShot' or nil,
-      attach=info.attach,artPrefix=info.artPrefix,rackScale=info.rackScale,
+      variantOnly=info.variantOnly,attach=info.attach,artPrefix=info.artPrefix,rackScale=info.rackScale,
       crop=info.crop or {16,34,68,32},rests={{info[1],info[2]},{info[3],info[4]}}
     })
   end
@@ -6060,15 +6065,19 @@ function squad.weaponsAt(rank)
   for _, w in ipairs(RECON_WEAPONS.extra) do if num(w.unlock, 1) == rank then list[#list + 1] = w end end
   return list
 end
--- Older profiles could win the PU as a separate rifle.
-function squad.migrateMosin(p)
+-- Preserve captured variants previously awarded as standalone weapons.
+function squad.migrateVariantUnlocks(p)
   local u=p and p.reconUnlocks
-  if type(u)=='table' and u.vcMosinPU then
+  if type(u)~='table' then return end
+  if u.vcMat49s then
+    u.vcMat49,u.suppressor,u.vcMat49s=true,true,nil
+  end
+  if u.vcMosinPU then
     u.vcMosin,u.scopes,u.vcMosinPU=true,true,nil
   end
 end
 function squad.syncWeapons(p)
-  squad.migrateMosin(p)
+  squad.migrateVariantUnlocks(p)
   local rank = p and type(p.reconCareer) == 'table' and num(p.reconCareer.rank, 1) or 1
   local want = { RECON_WEAPONS.base }
   for _, w in ipairs(RECON_WEAPONS.extra) do
@@ -6168,7 +6177,7 @@ function squad.optionLock(w,key,o)
   elseif o.id=='supp' or o.id=='suppressor' then need='suppressor' end
   if not need then return end
   local p=(session and session.profile) or currentPlayer()
-  if need=='scopes' then squad.migrateMosin(p) end
+  if need=='scopes' or need=='suppressor' then squad.migrateVariantUnlocks(p) end
   if not (p and p.reconUnlocks and p.reconUnlocks[need]) then return need end
 end
 
@@ -7252,7 +7261,7 @@ function squad.handCard(entry)
 end
 
 function squad.drawCard(p)
-  squad.migrateMosin(p)
+  squad.migrateVariantUnlocks(p)
   if type(p.reconUnlocks) ~= 'table' then p.reconUnlocks = {} end
   local pool = {}
   for _, c in ipairs(squad.CARDS) do
@@ -9398,7 +9407,9 @@ function soldierWeapon(d)
     rw = { base = w.tag, rounds = w.defaultMag }
     d.reconWeapon = rw
   end
-  if rw.base=='vcMosinPU' then
+  if rw.base=='vcMat49s' then
+    rw.base,rw.muzzle,rw.rounds='vcMat49','supp',32
+  elseif rw.base=='vcMosinPU' then
     rw.base,rw.optic,rw.rounds='vcMosin','pu',5
   end
   local w = reconWeaponByTag[rw.base]

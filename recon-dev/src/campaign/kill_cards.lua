@@ -135,7 +135,7 @@ function squad.handCard(entry)
 end
 
 function squad.drawCard(p)
-  squad.migrateMosin(p)
+  squad.migrateVariantUnlocks(p)
   if type(p.reconUnlocks) ~= 'table' then p.reconUnlocks = {} end
   local pool = {}
   for _, c in ipairs(squad.CARDS) do

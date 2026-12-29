@@ -108,7 +108,9 @@ function soldierWeapon(d)
     rw = { base = w.tag, rounds = w.defaultMag }
     d.reconWeapon = rw
   end
-  if rw.base=='vcMosinPU' then
+  if rw.base=='vcMat49s' then
+    rw.base,rw.muzzle,rw.rounds='vcMat49','supp',32
+  elseif rw.base=='vcMosinPU' then
     rw.base,rw.optic,rw.rounds='vcMosin','pu',5
   end
   local w = reconWeaponByTag[rw.base]
