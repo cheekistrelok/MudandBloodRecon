@@ -5916,7 +5916,7 @@ do
         ..'Its 32-round magazine folds forward under the barrel for carrying, and a grip safety '
         ..'keeps it from firing if dropped. Thousands were captured from the French in Indochina, '
         ..'and Viet Minh workshops rebarrelled many of them for the Soviet 7.62x25mm round.'},
-    [99]={19,15,53,20,title='Carbine, 7.62mm, SKS',
+    [99]={33,10,72,17,artPrefix='side_',rackScale=4,crop={12,40,86,21},title='Carbine, 7.62mm, SKS',
       text='SKS, 7.62mm semi-automatic carbine. Ten rounds, accurate and reliable.',
       brief='Sergei Simonov\'s semi-automatic carbine, adopted by the Soviet Army after the Second '
         ..'World War and the first to fire the 7.62x39mm round. It loads from stripper clips into '

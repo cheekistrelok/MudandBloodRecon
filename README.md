@@ -116,6 +116,12 @@ Air Superiority stacks up to 100% cooldown reduction. It does not shorten pickup
 | F / I / N / T | Dressing / IV / morphine / first aid |
 | Double-tap a ranger's number | Center the camera on that ranger |
 
+## Credits
+
+- **Gamiseus** for QuarterMaster
+- **Eastern Front dev team** for weapon sprites
+- **NamNguyenNVN** for sprites
+
 ## Development
 
 Edit the modules in [recon-dev/src](recon-dev/src) in this checkout. [MANIFEST.txt](recon-dev/src/MANIFEST.txt) sets their order. Run `python recon-dev/build.py --package` from the repository root to regenerate `Recon/recon.lua`, its line map and the installable `Recon.zip`. Use `python recon-dev/build.py --where 9800` to map a runtime line to its source file.
