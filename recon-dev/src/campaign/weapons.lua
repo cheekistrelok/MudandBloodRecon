@@ -121,7 +121,13 @@ RECON_WEAPONS.extra = {
   },
   {
     tag = 'm3', name = 'Grease gun', vanilla = true, unlock = 1, artPrefix = 'side_',
-    crop = { 39, 43, 50, 21 }, rests = { { 6, 3 }, { 38, 7 } },
+    like = 'm3', rackScale = 4,
+    crop = { 25, 38, 72, 27 }, rests = { { 10, 5 }, { 56, 7 } },
+    attach = { { key = 'muzzle', label = 'Muzzle', options = {
+      { id = 'none', name = 'None' },
+      { id = 'supp', name = 'Suppressor', sound = 'reconM16sShot', range = 0.9,
+        cropX = 2, completeSide = true, layer = 'reconPart_m16_supp', layerY = -11 },
+    } } },
     title = 'Submachine gun, cal .45, M3A1',
     text = 'M3A1 "grease gun", .45 caliber submachine gun. Cheap, light and slow firing.',
     brief = 'Stamped-steel .45 submachine gun built by General Motors\' Guide Lamp division as a '
@@ -462,7 +468,7 @@ local function layered(base, layers, topRows)
     love.graphics.setScissor(0,0,w,topRows)
   end
   love.graphics.draw(base, 0, 0)
-  for _, l in ipairs(layers) do love.graphics.draw(l, 0, 0) end
+  for _, l in ipairs(layers) do love.graphics.draw(l.image, 0, l.y) end
   love.graphics.pop()
   local img = love.graphics.newImage(c:newImageData())
   pcall(function() img:setFilter(base:getFilter()) end)
@@ -470,16 +476,17 @@ local function layered(base, layers, topRows)
 end
 
 local function buildArt(tag, v)
-  -- Each cut-down barrel already has a complete side image under its build tag.
-  local topRows=v.opts[1] and v.opts[1].topRows
-  local prefixes=topRows and {'top_'} or {'side_', 'top_', 'reconArt_'}
+  -- Complete side sprites are already loaded under the attachment tag.
+  local first = v.opts[1]
+  local topRows = first and first.topRows
+  local prefixes = (topRows or (first and first.completeSide)) and {'top_'} or {'side_', 'top_', 'reconArt_'}
   for _, prefix in ipairs(prefixes) do
     local base = rawget(_G, prefix .. v.magTag)
     if type(base) == 'userdata' then
       local layers = {}
       for _, o in ipairs(v.opts) do
         local l = o.layer and rawget(_G, prefix .. o.layer)
-        if type(l) == 'userdata' then layers[#layers + 1] = l end
+        if type(l) == 'userdata' then layers[#layers + 1] = { image = l, y = o.layerY or 0 } end
       end
       local ok, img = pcall(layered, base, layers, topRows)
       rawset(_G, prefix .. tag, ok and img or base)
@@ -510,7 +517,6 @@ end
 
 function reconBuild(w, cfg)
   squad.checkSetup(w,cfg)
-  if w.vanilla then return w.tag end              -- the game's own weapon, as it is
   local magTag = variantTag(w, cfg.rounds)
   local tag, opts = magTag, {}
   for _, slot in ipairs(w.attach or {}) do
@@ -520,6 +526,7 @@ function reconBuild(w, cfg)
       opts[#opts + 1] = o
     end
   end
+  if w.vanilla and tag == w.tag then return tag end
   if not reconVariants[tag] then
     local v = { base = w, rounds = cfg.rounds, magTag = magTag, opts = opts }
     reconVariants[tag] = v
