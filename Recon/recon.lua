@@ -5692,6 +5692,13 @@ RECON_WEAPONS.extra = {
      ..'Special Forces camps, the ARVN and the CIDG irregulars, and its small size and light '
      ..'weight suited the Vietnamese soldiers who carried it. The .30 Carbine round lacks the '
      ..'reach and stopping power of a rifle cartridge.'},
+  {tag='m2CarbineA1',name='M2A1 Carbine',vanilla=true,unlock=3,artPrefix='side_',
+   rackScale=5,crop={24,44,70,18},rests={{21,7},{52,13}},
+   title='Carbine, cal .30, M2A1',
+   text='M2A1 Carbine, .30 caliber automatic carbine with a 30-round magazine.',
+   brief='The M2A1 gives the patrol the familiar handling of the M1 Carbine with automatic '
+     ..'fire and a 30-round magazine. The light carbine is easy to carry through thick brush, '
+     ..'but it climbs fast in a long burst. Keep the bursts short and save it for close work.'},
   {tag='m1',name='M1 Garand',vanilla=true,unlock=1,artPrefix='side_',rackScale=5,
    crop={10,41,80,18},rests={{30,9},{65,12}},
    title='Rifle, cal .30, M1 Garand',
@@ -9504,7 +9511,7 @@ end
 squad.AMMO.RIGHT, squad.AMMO.LEFT, squad.AMMO.SIDE_SCALE = { -6, 20 }, { 16, -4 }, 0.6
 -- where the left hand holds each primary's side sprite (pixels of its 100x100
 -- canvas): by the middle of the weapon, not the grip (it is empty)
-squad.AMMO.GRIP = { bar={51,48},shotgun={54,48},m1Carbine={58,48},m16 = { 50, 47 }, ak47 = { 50, 49 }, tommy = { 62, 48 }, m3 = { 64, 52 }, m60 = { 50, 56 },
+squad.AMMO.GRIP = { bar={51,48},shotgun={54,48},m1Carbine={58,48},m2CarbineA1={58,48},m16 = { 50, 47 }, ak47 = { 50, 49 }, tommy = { 62, 48 }, m3 = { 64, 52 }, m60 = { 50, 56 },
   m14 = { 50, 49 }, xm177 = { 50, 49 }, stoner63 = { 50, 48 } }
 for _,w in ipairs(RECON_WEAPONS.enemy) do squad.AMMO.GRIP[w.tag]=w.grip or {50,49} end
 squad.AMMO.SHOOT = { aim = true, fire = true }         -- states drawn in the pistol pose
@@ -13376,7 +13383,7 @@ function squad.VC.hidePinnedGuns(p)
 end
 
 -- Rotate the equipped top sprite across the pinned character's hands.
-squad.VC.topCentre={m1={45,58},bar={45,60},shotgun={45,59},m1Carbine={44,54}}
+squad.VC.topCentre={m1={45,58},bar={45,60},shotgun={45,59},m1Carbine={44,54},m2CarbineA1={44,54}}
 for _,w in ipairs(RECON_WEAPONS.enemy) do squad.VC.topCentre[w.tag]=w.topCentre or {46.5,56.5} end
 function squad.VC.drawPinned(p)
   if not squad.VC.pinnedImg then return end

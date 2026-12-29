@@ -83,6 +83,13 @@ RECON_WEAPONS.extra = {
      ..'Special Forces camps, the ARVN and the CIDG irregulars, and its small size and light '
      ..'weight suited the Vietnamese soldiers who carried it. The .30 Carbine round lacks the '
      ..'reach and stopping power of a rifle cartridge.'},
+  {tag='m2CarbineA1',name='M2A1 Carbine',vanilla=true,unlock=3,artPrefix='side_',
+   rackScale=5,crop={24,44,70,18},rests={{21,7},{52,13}},
+   title='Carbine, cal .30, M2A1',
+   text='M2A1 Carbine, .30 caliber automatic carbine with a 30-round magazine.',
+   brief='The M2A1 gives the patrol the familiar handling of the M1 Carbine with automatic '
+     ..'fire and a 30-round magazine. The light carbine is easy to carry through thick brush, '
+     ..'but it climbs fast in a long burst. Keep the bursts short and save it for close work.'},
   {tag='m1',name='M1 Garand',vanilla=true,unlock=1,artPrefix='side_',rackScale=5,
    crop={10,41,80,18},rests={{30,9},{65,12}},
    title='Rifle, cal .30, M1 Garand',
