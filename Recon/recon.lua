@@ -5752,6 +5752,23 @@ RECON_WEAPONS.extra = {
       .. 'locked to semi-automatic fire.',
   },
   {
+    tag = 'm14e2', name = 'M14E2', like = 'g43', unlock = 4, sound = 'reconM14Shot',
+    autoRPM = 750, defaultMag = 20,
+    mags = { { rounds = 20, tag = 'm14e2' }, { rounds = 30, tag = 'm14e2_30' } },
+    attach = { { key = 'barrel', label = 'Barrel', options = {
+      { id = 'none', name = 'Standard' },
+      { id = 'cut', name = 'Cut-down', topRows = 76, cropLeft = 19, bulk = -2 },
+    } } },
+    artPrefix = 'side_', rackScale = 4,
+    crop = { 2, 42, 96, 21 }, rests = { { 23, 7 }, { 82, 12 } },
+    title = 'Rifle, automatic, 7.62mm, M14E2',
+    text = 'M14E2, 7.62mm automatic rifle. Hard hitting, with a heavy kick on full auto.',
+    brief = 'The Army put a pistol grip, a folding foregrip and a bipod on the M14 to give '
+      .. 'the squad automatic rifleman a steadier hold. It still fires the same full-power '
+      .. '7.62mm NATO round. Keep your bursts short or you will empty the issue 20-round '
+      .. 'magazine in a hurry. The cut-down barrel lightens the load on long patrols.',
+  },
+  {
     tag = 'stoner63', name = 'Stoner 63', range = 350, like = 'fg42', unlock = 3, sound = 'reconStoner63Shot',
     mags = { { rounds = 30, tag = 'stoner63' } }, defaultMag = 30,
     crop = { 22, 42, 56, 15 }, rests = { { 14, 4 }, { 46, 7 } },
@@ -6062,7 +6079,7 @@ local function layered(base, layers, topRows)
 end
 
 local function buildArt(tag, v)
-  -- The cut-down RPD already has a complete side image under its build tag.
+  -- Each cut-down barrel already has a complete side image under its build tag.
   local topRows=v.opts[1] and v.opts[1].topRows
   local prefixes=topRows and {'top_'} or {'side_', 'top_', 'reconArt_'}
   for _, prefix in ipairs(prefixes) do
@@ -6130,6 +6147,7 @@ function installWeapons()
       if v and type(weapon) == 'table' then
         local ret = native(weapon, v.base.like, ...)     -- the vanilla weapon's stats
         weapon.tag = tag
+        if v.base.autoRPM then weapon.action, weapon.rofTime = 'auto', 60 / v.base.autoRPM end
         if v.base.range then weapon.range = v.base.range end
         if v.base.magSprite then weapon.magSprite = v.base.magSprite end
         if v.rounds then weapon.ammo, weapon.maxAmmo = v.rounds, v.rounds end
