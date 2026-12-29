@@ -154,13 +154,12 @@ RECON_WEAPONS.extra = {
   {
     tag = 'm14e2', name = 'M14E2', like = 'g43', unlock = 4, sound = 'reconM14Shot',
     autoRPM = 750, defaultMag = 20,
-    mags = { { rounds = 20, tag = 'm14e2' }, { rounds = 30, tag = 'm14e2_30' } },
+    mags = { { rounds = 20, tag = 'm14e2' }, { rounds = 40, tag = 'm14e2_40' } },
     attach = { { key = 'barrel', label = 'Barrel', options = {
       { id = 'none', name = 'Standard' },
       { id = 'cut', name = 'Cut-down', topRows = 76, cropLeft = 19, bulk = -2 },
     } } },
-    artPrefix = 'side_', rackScale = 4,
-    crop = { 2, 42, 96, 21 }, rests = { { 23, 7 }, { 82, 12 } },
+    rackScale = 4, crop = { 1, 9, 110, 28 }, rests = { { 28, 11 }, { 94, 16 } },
     title = 'Rifle, automatic, 7.62mm, M14E2',
     text = 'M14E2, 7.62mm automatic rifle. Hard hitting, with a heavy kick on full auto.',
     brief = 'The Army put a pistol grip, a folding foregrip and a bipod on the M14 to give '
@@ -519,6 +518,8 @@ function squad.optionLock(w,key,o)
 end
 
 function squad.checkSetup(w,cfg)
+  -- Preserve the extended magazine selection on older profiles.
+  if w.tag=='m14e2' and cfg.rounds==30 then cfg.rounds=40 end
   if squad.optionLock(w,'rounds',cfg) then cfg.rounds=w.defaultMag end
   for _,slot in ipairs(w.attach or {}) do
     local o=attachOption(w,slot.key,cfg[slot.key])
