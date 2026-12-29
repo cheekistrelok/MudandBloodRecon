@@ -272,7 +272,12 @@ do
         ..'exported under the Baikal name. Cheap and nearly unbreakable, guns like it came south '
         ..'as aid and armed village militias and local guerrillas. One cartridge at a time, '
         ..'deadly only at close range.'},
-    [96]={17,13,55,21,title='Rifle, 7.62mm, Mosin-Nagant',
+    [96]={24,9,73,18,artPrefix='side_',rackScale=4,crop={8,37,90,23},
+      attach={{key='optic',label='Optic',options={
+        {id='none',name='Iron sights'},
+        {id='pu',name='PU scope',weaponTag='vcMosinPU',requires='scopes'},
+      }}},
+      title='Rifle, 7.62mm, Mosin-Nagant',
       text='Mosin-Nagant, 7.62mm bolt-action rifle. Slow, but powerful and accurate.',
       brief='The Russian Empire\'s service rifle of 1891, made by the millions through two world '
         ..'wars as the M1891/30 rifle and the M44 carbine. China built the carbine as the Type 53, '
@@ -336,7 +341,7 @@ do
         ..'47 rounds of the same 7.62mm ammunition as the Mosin rifle. The gun is lighter than '
         ..'the belt-fed RP-46 and easier to carry on a long patrol. A gunner who fires in short '
         ..'bursts can make a pan last through several contacts.'},
-    {tag='vcMosinPU',name='Mosin PU',like='scopedK98',defaultMag=5,
+    {tag='vcMosinPU',variantOnly=true,name='Mosin PU',like='scopedK98',defaultMag=5,
       crop={3,33,95,27},rests={{27,12},{77,20}},topCentre={44,60},grip={50,43},
       title='Sniper rifle, 7.62mm, Mosin-Nagant PU',
       text='Mosin-Nagant with a PU scope. Long range, bolt action.',
@@ -437,7 +442,15 @@ function squad.weaponsAt(rank)
   for _, w in ipairs(RECON_WEAPONS.extra) do if num(w.unlock, 1) == rank then list[#list + 1] = w end end
   return list
 end
+-- Older profiles could win the PU as a separate rifle.
+function squad.migrateMosin(p)
+  local u=p and p.reconUnlocks
+  if type(u)=='table' and u.vcMosinPU then
+    u.vcMosin,u.scopes,u.vcMosinPU=true,true,nil
+  end
+end
 function squad.syncWeapons(p)
+  squad.migrateMosin(p)
   local rank = p and type(p.reconCareer) == 'table' and num(p.reconCareer.rank, 1) or 1
   local want = { RECON_WEAPONS.base }
   for _, w in ipairs(RECON_WEAPONS.extra) do
@@ -445,7 +458,7 @@ function squad.syncWeapons(p)
   end
   if p and type(p.reconUnlocks)=='table' then
     for _,w in ipairs(RECON_WEAPONS.enemy) do
-      if p.reconUnlocks[w.tag] then want[#want+1]=w end
+      if not w.variantOnly and p.reconUnlocks[w.tag] then want[#want+1]=w end
     end
   end
   local same = #want == #RECON_WEAPONS
@@ -531,12 +544,13 @@ end
 -- the game tag for a soldier's weapon setup {rounds, muzzle, under, ...};
 -- attachment builds get their stats and sprites made here, once
 function squad.optionLock(w,key,o)
-  local need
+  local need=o.requires
   if key=='rounds' and o.rounds and o.rounds>(w.defaultMag or o.rounds) then need='extendedMags'
   elseif key=='under' and o.id~='none' then need='m203'
   elseif o.id=='supp' or o.id=='suppressor' then need='suppressor' end
   if not need then return end
   local p=(session and session.profile) or currentPlayer()
+  if need=='scopes' then squad.migrateMosin(p) end
   if not (p and p.reconUnlocks and p.reconUnlocks[need]) then return need end
 end
 
@@ -561,6 +575,7 @@ function reconBuild(w, cfg)
   for _, slot in ipairs(w.attach or {}) do
     local o = attachOption(w, slot.key, cfg[slot.key])
     if o and o.id ~= 'none' then
+      if o.weaponTag then return o.weaponTag end -- complete registered weapon, including its stats and art
       tag = tag .. '_' .. o.id
       opts[#opts + 1] = o
       rounds = o.capacity or rounds
@@ -629,6 +644,8 @@ end
 -- tag: a magazine variant's or build's tag, default the weapon's own
 function weaponArt(w, tag)
   tag = tag or w.tag
+  local variant = reconWeaponByTag[tag]
+  if variant and variant.variantOnly then w = variant end
   local img = rawget(_G, (w.artPrefix or 'reconArt_') .. tag)
   if type(img) ~= 'userdata' then return nil end
   w.quads = w.quads or {}

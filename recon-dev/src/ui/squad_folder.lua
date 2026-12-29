@@ -108,6 +108,9 @@ function soldierWeapon(d)
     rw = { base = w.tag, rounds = w.defaultMag }
     d.reconWeapon = rw
   end
+  if rw.base=='vcMosinPU' then
+    rw.base,rw.optic,rw.rounds='vcMosin','pu',5
+  end
   local w = reconWeaponByTag[rw.base]
   squad.checkSetup(w,rw)
   return rw, w

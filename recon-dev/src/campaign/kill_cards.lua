@@ -91,13 +91,14 @@ squad.CARDS = {
     describe=function(v) return 'Start with '..v..' enemy assets spotted.' end},
 }
 for _,w in ipairs(RECON_WEAPONS.enemy) do
-  if w.tag~='ak47' then
+  if w.tag~='ak47' and not w.variantOnly then
     local art=w.artPrefix=='side_' and {'side_'..w.tag,unpack(w.crop)} or nil
     table.insert(squad.CARDS,{id=w.tag,title=w.name,text='Captured equipment added to the armory.',once=true,art=art})
   end
 end
 -- Shared permissions, independent of the weapon currently selected.
 for _,card in ipairs({
+  {id='scopes',title='Scopes',text='Unlocks the PU scope in Mosin-Nagant customization.',art={'side_vcMosinPU',60,33,19,6}},
   {id='suppressor',title='Suppressor',text='Suppressors unlocked for compatible weapons.',art={'reconArt_reconPart_m16_supp',13,42,13,4}},
   {id='extendedMags',title='Extended mags',text='Larger magazines unlocked for compatible weapons.',art={'reconArt_m16_30',92,72,15,19}},
   {id='m203',title='M203',text='Underbarrel attachments unlocked for compatible weapons.',art={'reconArt_reconPart_m16_m203',25,41,31,11}}
@@ -134,6 +135,7 @@ function squad.handCard(entry)
 end
 
 function squad.drawCard(p)
+  squad.migrateMosin(p)
   if type(p.reconUnlocks) ~= 'table' then p.reconUnlocks = {} end
   local pool = {}
   for _, c in ipairs(squad.CARDS) do
