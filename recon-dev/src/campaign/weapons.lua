@@ -132,7 +132,8 @@ RECON_WEAPONS.extra = {
   {
     tag = 'm14', name = 'M14', like = 'g43', unlock = 2, sound = 'reconM14Shot',
     mags = { { rounds = 20, tag = 'm14' } }, defaultMag = 20,
-    crop = { 19, 42, 62, 15 }, rests = { { 17, 6 }, { 50, 11 } },
+    artPrefix = 'side_', rackScale = 4,
+    crop = { 2, 42, 96, 16 }, rests = { { 31, 7 }, { 81, 12 } },
     title = 'Rifle, 7.62mm, M14',
     text = 'M14, 7.62mm battle rifle. Long range and hard hitting, but heavy, with a strong kick.',
     brief = 'Springfield Armory\'s successor to the M1 Garand, adopted in 1957 and chambered for the '
