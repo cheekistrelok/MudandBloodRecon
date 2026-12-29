@@ -5683,7 +5683,7 @@ RECON_WEAPONS.enemy = {
 -- stats of the closest vanilla weapon (`like`) with their own magazine.
 RECON_WEAPONS.extra = {
   {tag='m1Carbine',name='M1 Carbine',vanilla=true,unlock=1,artPrefix='side_',
-   crop={24,44,70,16},rests={{20,6},{54,11}},
+   rackScale=5,crop={24,44,70,18},rests={{21,7},{53,13}},
    title='Carbine, cal .30, M1',
    text='M1 Carbine, .30 caliber semi-automatic carbine. Light and handy, but weak at range.',
    brief='Light semi-automatic carbine developed by Winchester in 1941 for rear-echelon troops, '
