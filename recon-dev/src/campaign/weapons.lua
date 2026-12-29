@@ -111,7 +111,7 @@ RECON_WEAPONS.extra = {
      ..'but nothing beats it at five meters.'},
   {
     tag = 'tommy', name = 'Thompson', vanilla = true, unlock = 1, artPrefix = 'side_',
-    crop = { 35, 41, 55, 16 }, rests = { { 15, 7 }, { 45, 13 } },
+    rackScale = 5, crop = { 26, 40, 69, 21 }, rests = { { 15, 8 }, { 56, 17 } },
     title = 'Submachine gun, cal .45, Thompson M1A1',
     text = 'Thompson M1A1, .45 caliber submachine gun. Heavy, but it hits hard and fires fast.',
     brief = 'The "Tommy gun", designed by John T. Thompson and made by Auto-Ordnance. The simplified '
