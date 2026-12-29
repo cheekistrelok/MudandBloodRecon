@@ -6937,7 +6937,7 @@ BOARD.tasks = {
  wire={'Wire Tap','Bug the field wire.','fast','The local cadre has gone quiet on the air. Walk in from the south, find the field telephone line and plant a tap. A few hours on that wire could tell us where the next attack will fall.'},
  bda={'Battle Damage Assessment','Inspect %d impacts.','quiet','The pilots claim they knocked out a supply park. Battalion has men moving through there tomorrow and wants proof. Find and inspect all %d bomb craters so we know whether to send the jets back.'},
  breach={'Breach','Cross the line on foot.','fast','The enemy has strung a line of posts across the valley. Come in on foot from the south, locate the gap and pass through to the marked northern exit. The company follows your route tonight. Once the first man exits, the rest have 30 seconds.'},
- screen={'Screen','Report reinforcements.','safe','Our flank is wide open while the battalion crosses the river. Stay concealed until NVA reinforcements arrive from the north. Check SITREP for word of their arrival, then use TOC > Answer Query within five minutes. Call too early and the reserves will be out of position.'},
+ screen={'Screen','Report reinforcements.','safe','Our flank is wide open while the battalion crosses the river. Watch for NVA reinforcements from the north. Check SITREP for word of their arrival, then use TOC > Answer Query within five minutes. Call too early and the reserves will be out of position.'},
  deep={'Deep Recon','Survive 24 hours.','deep','Intelligence wants a full day behind the supply line to establish the traffic pattern. Go in at 0600 and stay alive for 24 hours without radio or support. Be at the original LZ at 0600 tomorrow. The pilot gets one pass.'},
  village={'Village Defense','Protect the informant.','safe','The only man in the district willing to name the local cadre has asked for protection. Find his village, hold the perimeter for 90 seconds and defeat both assaults. If the informant dies, every other door in the district closes.'},
  peril={'Rangers in Peril','Relieve the cut-off team.','safe','Four Rangers are cut off and holding a small perimeter. They have the location of a new supply trail and Charlie knows it. Reach their position and wipe out the troops surrounding them while at least one Ranger is still alive.'},
@@ -19460,10 +19460,6 @@ local function screen(q,dt)
     end
     q.arrived=true
     q.wait=q.wait+300
-    if R.mission.squadSpotted then
-      finish(q,true)
-      R.topNote('Screen compromised before the reinforcements arrived. Extract.')
-    end
   elseif q.wait<=0 then
     finish(q,true)
     R.topNote('TOC: Reinforcements reached the main body. Screen failed. Extract.')
@@ -19542,7 +19538,7 @@ function O.status(q,p)
   if q.done and not q.escorts then return 'Ready for pickup' end
   if k=='screen' then
     if q.arrived then return 'NVA moving south. Answer Query within '..math.ceil(q.wait)..'s' end
-    return 'Watch north. Hold your report and stay concealed'
+    return 'Watch north. Hold your report until reinforcements arrive'
   end
   if k=='headhunter' then return 'Confirmed '..R.mission.vcKills..' of '..q.goal..' kills' end
   if k=='recon' then return 'Tasking calls for '..q.goal..' percent' end

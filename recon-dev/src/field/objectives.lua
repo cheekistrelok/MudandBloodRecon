@@ -462,10 +462,6 @@ local function screen(q,dt)
     end
     q.arrived=true
     q.wait=q.wait+300
-    if R.mission.squadSpotted then
-      finish(q,true)
-      R.topNote('Screen compromised before the reinforcements arrived. Extract.')
-    end
   elseif q.wait<=0 then
     finish(q,true)
     R.topNote('TOC: Reinforcements reached the main body. Screen failed. Extract.')
@@ -544,7 +540,7 @@ function O.status(q,p)
   if q.done and not q.escorts then return 'Ready for pickup' end
   if k=='screen' then
     if q.arrived then return 'NVA moving south. Answer Query within '..math.ceil(q.wait)..'s' end
-    return 'Watch north. Hold your report and stay concealed'
+    return 'Watch north. Hold your report until reinforcements arrive'
   end
   if k=='headhunter' then return 'Confirmed '..R.mission.vcKills..' of '..q.goal..' kills' end
   if k=='recon' then return 'Tasking calls for '..q.goal..' percent' end
