@@ -153,8 +153,12 @@ RECON_WEAPONS.extra = {
   {
     tag = 'm14', name = 'M14', like = 'g43', unlock = 2, sound = 'reconM14Shot',
     mags = { { rounds = 20, tag = 'm14' } }, defaultMag = 20,
-    artPrefix = 'side_', rackScale = 4,
-    crop = { 2, 42, 96, 16 }, rests = { { 31, 7 }, { 81, 12 } },
+    rackScale = 4, crop = { 1, 5, 109, 31 }, rests = { { 39, 14 }, { 92, 23 } },
+    attach = { { key = 'optic', label = 'Optic', options = {
+      { id = 'none', name = 'Iron sights' },
+      { id = 'scope', name = 'Scope', requires = 'scopes', rangeDelta = 100,
+        completeSide = true, layer = 'reconPart_m14_scope' },
+    } } },
     title = 'Rifle, 7.62mm, M14',
     text = 'M14, 7.62mm battle rifle. Long range and hard hitting, but heavy, with a strong kick.',
     brief = 'Springfield Armory\'s successor to the M1 Garand, adopted in 1957 and chambered for the '

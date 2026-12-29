@@ -5762,8 +5762,12 @@ RECON_WEAPONS.extra = {
   {
     tag = 'm14', name = 'M14', like = 'g43', unlock = 2, sound = 'reconM14Shot',
     mags = { { rounds = 20, tag = 'm14' } }, defaultMag = 20,
-    artPrefix = 'side_', rackScale = 4,
-    crop = { 2, 42, 96, 16 }, rests = { { 31, 7 }, { 81, 12 } },
+    rackScale = 4, crop = { 1, 5, 109, 31 }, rests = { { 39, 14 }, { 92, 23 } },
+    attach = { { key = 'optic', label = 'Optic', options = {
+      { id = 'none', name = 'Iron sights' },
+      { id = 'scope', name = 'Scope', requires = 'scopes', rangeDelta = 100,
+        completeSide = true, layer = 'reconPart_m14_scope' },
+    } } },
     title = 'Rifle, 7.62mm, M14',
     text = 'M14, 7.62mm battle rifle. Long range and hard hitting, but heavy, with a strong kick.',
     brief = 'Springfield Armory\'s successor to the M1 Garand, adopted in 1957 and chambered for the '
@@ -7211,7 +7215,7 @@ for _,w in ipairs(RECON_WEAPONS.enemy) do
 end
 -- Shared permissions, independent of the weapon currently selected.
 for _,card in ipairs({
-  {id='scopes',title='Scopes',text='Unlocks scopes for the Mosin-Nagant and M1 Garand.',art={'side_vcMosinPU',60,33,19,6}},
+  {id='scopes',title='Scopes',text='Unlocks scopes for the Mosin-Nagant, M1 Garand and M14.',art={'side_vcMosinPU',60,33,19,6}},
   {id='suppressor',title='Suppressor',text='Suppressors unlocked for compatible weapons.',art={'reconArt_reconPart_m16_supp',13,42,13,4}},
   {id='extendedMags',title='Extended mags',text='Larger magazines unlocked for compatible weapons.',art={'reconArt_m16_30',92,72,15,19}},
   {id='m203',title='M203',text='Underbarrel attachments unlocked for compatible weapons.',art={'reconArt_reconPart_m16_m203',25,41,31,11}}
