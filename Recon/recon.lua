@@ -5657,13 +5657,14 @@ reconWeaponByTag = {}
 -- are made the first time a soldier carries one (reconBuild).
 reconVariants = {}
 -- Captured equipment is unlocked by card.
--- AK-47: the old Recon flash game's side sprite (360) and sound (AK47shot);
+-- AK-47: Type 56 side art and Flash Recon sound (AK47shot);
 -- top_ak47 drawn for the mod in the vanilla top-sprite style.
 RECON_WEAPONS.enemy = {
   {
     tag = 'ak47', name = 'AK-47', like = 'stg44', sound = 'reconAK47Shot',
     mags = { { rounds = 30, tag = 'ak47' } }, defaultMag = 30,
-    crop = { 25, 40, 50, 16 }, rests = { { 13, 5 }, { 43, 8 } },   -- assets/sprites/reconArt_ak47
+    artPrefix = 'side_', rackScale = 4,
+    crop = { 2, 32, 96, 32 }, rests = { { 31, 15 }, { 84, 17 } },
     brief = 'Gas-operated 7.62x39mm assault rifle designed by Mikhail Kalashnikov and adopted by the '
       .. 'Soviet Army in 1949. Copies from the Soviet Union, China (Type 56) and the Eastern Bloc armed '
       .. 'the NVA and the Viet Cong. Heavier and less accurate at range than the M16, but famously '
@@ -5841,7 +5842,7 @@ do
     [97]={28,10,78,17,artPrefix='side_',rackScale=4,crop={2,34,96,36},
       attach={{key='barrel',label='Barrel',options={
         {id='none',name='Standard'},
-        {id='cut',name='Cut-down',topRows=69,cropLeft=24},
+        {id='cut',name='Cut-down',topRows=69,cropLeft=24,rangeDelta=-50,bulk=-6},
       }}},
       title='Machine gun, light, 7.62mm, RPD',
       text='RPD, 7.62mm belt-fed light machine gun.',
@@ -6136,6 +6137,7 @@ function installWeapons()
           local o = v.opts[i]
           if o.sound then snd = o.sound end
           if o.range and weapon.range then weapon.range = math.floor(weapon.range * o.range + 0.5) end
+          if o.rangeDelta and weapon.range then weapon.range = weapon.range + o.rangeDelta end
           if o.bulk and weapon.bulk then weapon.bulk = weapon.bulk + o.bulk end
         end
         if snd and rawget(_G, snd) ~= nil then weapon.sound = snd end
