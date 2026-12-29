@@ -205,7 +205,7 @@ local function drawBrief(g, w)
   if img then
     local s = math.min(5, w.rackScale or 5, 120 / wh)
     g.setColor(1, 1, 1, 1)
-    g.draw(img, quad, px + pw / 2, py + 142, 0, w.tag=='stoner63' and -s or s, s, ww / 2, wh / 2)
+    g.draw(img, quad, px + pw / 2, py + 142, 0, s, s, ww / 2, wh / 2)
   end
   -- description
   g.setColor(0.10, 0.10, 0.08, 1)
@@ -296,7 +296,6 @@ function armory.draw(g)
         local hv = hover == w
         local rackSize=w.rackScale or ARMORY.scale
         g.push()
-        if w and w.tag=='stoner63' then g.translate(2*bx+bw,0) g.scale(-1,1) end
         g.setColor(0, 0, 0, 0.35)
         g.draw(img, quad, bx + 8, by + 10, 0, rackSize, rackSize)
         g.setColor(1, 1, 1, 1)

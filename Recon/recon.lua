@@ -5778,9 +5778,9 @@ RECON_WEAPONS.extra = {
       .. 'magazine in a hurry. The cut-down barrel lightens the load on long patrols.',
   },
   {
-    tag = 'stoner63', name = 'Stoner 63', range = 350, like = 'fg42', unlock = 3, sound = 'reconStoner63Shot',
+    tag = 'stoner63', name = 'Stoner 63', autoRPM = 600, range = 350, like = 'fg42', unlock = 3, sound = 'reconStoner63Shot',
     mags = { { rounds = 30, tag = 'stoner63' } }, defaultMag = 30,
-    crop = { 22, 42, 56, 15 }, rests = { { 14, 4 }, { 46, 7 } },
+    rackScale = 3, crop = { 1, 15, 117, 32 }, rests = { { 41, 13 }, { 95, 16 } },
     title = 'Rifle, 5.56mm, Stoner 63',
     text = 'Stoner 63, 5.56mm automatic rifle. Accurate and reliable; a favorite of special forces.',
     brief = 'A modular 5.56mm weapon system designed by Eugene Stoner after he left ArmaLite and '
@@ -7751,7 +7751,7 @@ local function drawBrief(g, w)
   if img then
     local s = math.min(5, w.rackScale or 5, 120 / wh)
     g.setColor(1, 1, 1, 1)
-    g.draw(img, quad, px + pw / 2, py + 142, 0, w.tag=='stoner63' and -s or s, s, ww / 2, wh / 2)
+    g.draw(img, quad, px + pw / 2, py + 142, 0, s, s, ww / 2, wh / 2)
   end
   -- description
   g.setColor(0.10, 0.10, 0.08, 1)
@@ -7842,7 +7842,6 @@ function armory.draw(g)
         local hv = hover == w
         local rackSize=w.rackScale or ARMORY.scale
         g.push()
-        if w and w.tag=='stoner63' then g.translate(2*bx+bw,0) g.scale(-1,1) end
         g.setColor(0, 0, 0, 0.35)
         g.draw(img, quad, bx + 8, by + 10, 0, rackSize, rackSize)
         g.setColor(1, 1, 1, 1)
