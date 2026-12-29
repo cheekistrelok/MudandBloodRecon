@@ -20,6 +20,15 @@ source = "recon.lua"
 before = "main.lua"
 load_now = true
 
+[[patches]]
+[patches.regex]
+id = "recon_cut_m60_accuracy"
+name = "Recon: cut-down M60 accuracy"
+target = "includes/urb_engine.lua"
+pattern = 'baseBonus = baseBonus - obstruction\*5'
+position = "at"
+payload = 'baseBonus = baseBonus - obstruction*5 - (player.deployedTroops[idz].weapon.tag == "m60_cut" and 3 or 0)'
+
 # ---------------------------------------------------------------------------
 # Vertical map limits. Vanilla keeps soldiers, move orders, cover seeking,
 # vehicles, artillery scatter, civilians and trucks inside y 0..720 (plus a

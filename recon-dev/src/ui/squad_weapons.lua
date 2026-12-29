@@ -4,6 +4,7 @@ function SQ.setupText(w, rw)
   local t = rw.rounds and (tostring(rw.rounds) .. ' rds') or 'Standard issue'
   for _, slot in ipairs(w.attach or {}) do
     local o = attachOption(w, slot.key, rw[slot.key])
+    if o and o.capacity then t = o.capacity .. ' rds' end
     if o and o.id ~= 'none' then t = t .. ', ' .. o.name end
   end
   return t
@@ -304,17 +305,21 @@ function drawModal(g)
       g.print(row[2], 820, 196 + (i - 1) * 32)
     end
     -- spare magazines: < n >
-    local n, r = squad.mags(dude), squad.magRounds(dude)
-    g.print('Spare mags:', 668, SQ.MAG_DN.y + 4)
-    for _, bt in ipairs({ { SQ.MAG_DN, '<', n > 0 }, { SQ.MAG_UP, '>', n < squad.magsMax(dude) } }) do
-      local b = bt[1]
-      SQ.drawButton(g, b, bt[2], false, bt[3] and inRect(mx, my, b.x, b.y, b.w, b.h))
+    if squad.noSpareAmmo(dude) then
+      g.print(squad.magRounds(dude) .. ' rounds, no spare belts', 668, SQ.MAG_DN.y + 4)
+    else
+      local n, r = squad.mags(dude), squad.magRounds(dude)
+      g.print('Spare mags:', 668, SQ.MAG_DN.y + 4)
+      for _, bt in ipairs({ { SQ.MAG_DN, '<', n > 0 }, { SQ.MAG_UP, '>', n < squad.magsMax(dude) } }) do
+        local b = bt[1]
+        SQ.drawButton(g, b, bt[2], false, bt[3] and inRect(mx, my, b.x, b.y, b.w, b.h))
+      end
+      g.setColor(INK2[1], INK2[2], INK2[3], 1)
+      g.setFont(typeFont(20))
+      g.printf(tostring(n), SQ.MAG_DN.x + SQ.MAG_DN.w, SQ.MAG_DN.y + 3, SQ.MAG_UP.x - SQ.MAG_DN.x - SQ.MAG_DN.w, 'center')
+      g.setFont(typeFont(14))
+      g.print(string.format('%d rounds, bulk +%g', n * r, squad.AMMO.round1(squad.magBulk(dude))), 668, SQ.MAG_DN.y + 36)
     end
-    g.setColor(INK2[1], INK2[2], INK2[3], 1)
-    g.setFont(typeFont(20))
-    g.printf(tostring(n), SQ.MAG_DN.x + SQ.MAG_DN.w, SQ.MAG_DN.y + 3, SQ.MAG_UP.x - SQ.MAG_DN.x - SQ.MAG_DN.w, 'center')
-    g.setFont(typeFont(14))
-    g.print(string.format('%d rounds, bulk +%g', n * r, squad.AMMO.round1(squad.magBulk(dude))), 668, SQ.MAG_DN.y + 36)
     SQ.drawButton(g, SQ.CUSTOM_BTN, 'Customize weapon', false, inRect(mx, my, SQ.CUSTOM_BTN.x, SQ.CUSTOM_BTN.y, SQ.CUSTOM_BTN.w, SQ.CUSTOM_BTN.h))
   elseif squadModal == 'pistols' then
     g.setFont(typeFont(24))

@@ -89,7 +89,7 @@ end
 squad.QRF.SUPP_NOISE = 200            -- a suppressed shot is heard this far (x squad.VC.K)
 -- The MAT-49S has an integral suppressor, so its tag has no attachment suffix.
 local function suppressed(w)
-  return w.tag=='vcMat49s' or (type(w.tag)=='string' and w.tag:find('_supp',1,true)~=nil)
+  return squad.isSuppressed(w.tag)
 end
 
 function squad.QRF.watchShots(p)

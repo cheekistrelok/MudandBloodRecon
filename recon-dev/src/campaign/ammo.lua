@@ -22,9 +22,18 @@ function squad.magRounds(d)
   return math.max(1, math.floor(num(st.maxAmmo, 20)))
 end
 squad.AMMO.MAX_ROUNDS, squad.AMMO.DEFAULT_ROUNDS = 1000, 200   -- MACV-SOG men carried 500-600
-function squad.magsMax(d) return math.max(1, math.floor(squad.AMMO.MAX_ROUNDS / squad.magRounds(d))) end
+function squad.noSpareAmmo(d)
+  local v = reconVariants[squad.weaponTag(d)]
+  for _, o in ipairs(v and v.opts or {}) do if o.noSpares then return true end end
+  return false
+end
+function squad.magsMax(d)
+  if squad.noSpareAmmo(d) then return 0 end
+  return math.max(1, math.floor(squad.AMMO.MAX_ROUNDS / squad.magRounds(d)))
+end
 -- spare magazines (default: about 200 rounds)
 function squad.mags(d)
+  if squad.noSpareAmmo(d) then return 0 end -- preserve the standard barrel loadout
   if d.reconMagsV ~= 2 then d.reconMags, d.reconMagsV = nil, 2 end   -- v0.37.0's 80-round default
   if type(d.reconMags) ~= 'number' then
     d.reconMags = math.max(1, math.floor(squad.AMMO.DEFAULT_ROUNDS / squad.magRounds(d) + 0.5))

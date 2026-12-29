@@ -5634,7 +5634,7 @@ RECON_WEAPONS = {
       { key = 'muzzle', label = 'Muzzle', options = {
         { id = 'none', name = 'None' },
         { id = 'supp', name = 'Suppressor', layer = 'reconPart_m16_supp', cropX = 3,
-          sound = 'reconM16sShot', range = 0.9 },
+          sound = 'reconM16sShot' },
       } },
       { key = 'under', label = 'Underbarrel', options = {
         { id = 'none', name = 'None' },
@@ -5735,7 +5735,7 @@ RECON_WEAPONS.extra = {
     crop = { 25, 38, 72, 27 }, rests = { { 10, 5 }, { 56, 7 } },
     attach = { { key = 'muzzle', label = 'Muzzle', options = {
       { id = 'none', name = 'None' },
-      { id = 'supp', name = 'Suppressor', sound = 'reconM16sShot', range = 0.9,
+      { id = 'supp', name = 'Suppressor', sound = 'reconM16sShot',
         -- Use only the vanilla Sten Mk VI suppressor, aligned to the M3 muzzle.
         cropX = 2, completeSide = true, layer = 'stenMKVI',
         region = { x = 44, y = 75, w = 4, h = 10, dx = 43, dy = 65 } },
@@ -5812,13 +5812,18 @@ RECON_WEAPONS.extra = {
   {
     tag = 'm60', name = 'M60', like = 'm1919', unlock = 5, sound = 'reconM60Shot',
     mags = { { rounds = 200, tag = 'm60' } }, defaultMag = 200,
-    crop = { 19, 42, 62, 28 }, rests = { { 17, 13 }, { 50, 13 } },
+    feed = 'belt', rackScale = 3, crop = { 3, 1, 120, 52 }, rests = { { 32, 25 }, { 98, 25 } },
+    attach = { { key = 'barrel', label = 'Barrel', options = {
+      { id = 'none', name = 'Standard' },
+      { id = 'cut', name = 'Cut-down', topRows = 81, cropLeft = 10, cropRight = 103,
+        capacity = 400, noSpares = true, recoil = 1, bulk = -1 },
+    } } },
     title = 'Machine gun, 7.62mm, M60',
     text = 'M60, 7.62mm belt-fed machine gun. A lot of firepower; heavy and slow to handle.',
     brief = 'The US Army\'s general purpose machine gun from 1957, borrowing from the German FG 42 '
       .. 'and MG 42 and fed from a belt of 7.62mm NATO. Nicknamed "the Pig" by the grunts who carried '
       .. 'it, it gave a squad its base of fire in Vietnam. Recon teams sometimes carried one to break '
-      .. 'contact, at the price of its weight and the ammunition it ate.',
+      .. 'contact. The cut-down version carries one 400-round belt and no spares. It kicks harder and is less accurate.',
   },
 }
 -- Original Flash inventory IDs. Keep the Steam game behaviour templates.
@@ -5849,8 +5854,8 @@ do
       brief='A MAT-49 with a long suppressor in place of its barrel shroud, as carried by the '
         ..'counter-recon teams that hunted American patrols on the infiltration routes. Captured '
         ..'French guns were reworked in Viet Minh and Viet Cong workshops, and a quiet weapon gave '
-        ..'its owner the first shot in an ambush. The suppressor cuts its report but not its '
-        ..'short range.'},
+        ..'its owner the first shot in an ambush. The suppressor cuts its report at the cost of '
+        ..'range and extra weight.'},
     [93]={18,17,59,24,title='Rifle, 7.62mm, sniper, SVD',
       text='SVD Dragunov, 7.62mm sniper rifle. Scoped, semi-automatic, ten rounds.',
       brief='Yevgeny Dragunov\'s semi-automatic sniper rifle, adopted by the Soviet Army in 1963 '
@@ -6137,6 +6142,10 @@ function squad.optionLock(w,key,o)
   if not (p and p.reconUnlocks and p.reconUnlocks[need]) then return need end
 end
 
+function squad.isSuppressed(tag)
+  return tag=='vcMat49s' or (type(tag)=='string' and tag:find('_supp',1,true)~=nil)
+end
+
 function squad.checkSetup(w,cfg)
   -- Preserve the extended magazine selection on older profiles.
   if w.tag=='m14e2' and cfg.rounds==30 then cfg.rounds=40 end
@@ -6150,17 +6159,18 @@ end
 function reconBuild(w, cfg)
   squad.checkSetup(w,cfg)
   local magTag = variantTag(w, cfg.rounds)
-  local tag, opts = magTag, {}
+  local tag, opts, rounds = magTag, {}, cfg.rounds
   for _, slot in ipairs(w.attach or {}) do
     local o = attachOption(w, slot.key, cfg[slot.key])
     if o and o.id ~= 'none' then
       tag = tag .. '_' .. o.id
       opts[#opts + 1] = o
+      rounds = o.capacity or rounds
     end
   end
   if w.vanilla and tag == w.tag then return tag end
   if not reconVariants[tag] then
-    local v = { base = w, rounds = cfg.rounds, magTag = magTag, opts = opts }
+    local v = { base = w, rounds = rounds, magTag = magTag, opts = opts }
     reconVariants[tag] = v
     registerVariant(tag, v)
     buildArt(tag, v)
@@ -6188,7 +6198,12 @@ function installWeapons()
           if o.sound then snd = o.sound end
           if o.range and weapon.range then weapon.range = math.floor(weapon.range * o.range + 0.5) end
           if o.rangeDelta and weapon.range then weapon.range = weapon.range + o.rangeDelta end
+          if o.recoil then weapon.recoil = weapon.recoil + o.recoil end
           if o.bulk and weapon.bulk then weapon.bulk = weapon.bulk + o.bulk end
+        end
+        if squad.isSuppressed(tag) then
+          weapon.range = weapon.range - 25
+          weapon.bulk = weapon.bulk + 1
         end
         if snd and rawget(_G, snd) ~= nil then weapon.sound = snd end
         if v.base.pistol then
@@ -6227,6 +6242,7 @@ function weaponArt(w, tag)
     for _, o in ipairs(v and v.opts or {}) do
       if o.cropX then x0 = math.min(x0, o.cropX) end
       if o.cropLeft then x0 = o.cropLeft end
+      if o.cropRight then x1 = o.cropRight end
     end
     local iw, ih = img:getDimensions()
     q = { img = img, quad = love.graphics.newQuad(x0, w.crop[2], x1 - x0, w.crop[4], iw, ih), w = x1 - x0 }
@@ -9366,9 +9382,18 @@ function squad.magRounds(d)
   return math.max(1, math.floor(num(st.maxAmmo, 20)))
 end
 squad.AMMO.MAX_ROUNDS, squad.AMMO.DEFAULT_ROUNDS = 1000, 200   -- MACV-SOG men carried 500-600
-function squad.magsMax(d) return math.max(1, math.floor(squad.AMMO.MAX_ROUNDS / squad.magRounds(d))) end
+function squad.noSpareAmmo(d)
+  local v = reconVariants[squad.weaponTag(d)]
+  for _, o in ipairs(v and v.opts or {}) do if o.noSpares then return true end end
+  return false
+end
+function squad.magsMax(d)
+  if squad.noSpareAmmo(d) then return 0 end
+  return math.max(1, math.floor(squad.AMMO.MAX_ROUNDS / squad.magRounds(d)))
+end
 -- spare magazines (default: about 200 rounds)
 function squad.mags(d)
+  if squad.noSpareAmmo(d) then return 0 end -- preserve the standard barrel loadout
   if d.reconMagsV ~= 2 then d.reconMags, d.reconMagsV = nil, 2 end   -- v0.37.0's 80-round default
   if type(d.reconMags) ~= 'number' then
     d.reconMags = math.max(1, math.floor(squad.AMMO.DEFAULT_ROUNDS / squad.magRounds(d) + 0.5))
@@ -9580,6 +9605,7 @@ function SQ.setupText(w, rw)
   local t = rw.rounds and (tostring(rw.rounds) .. ' rds') or 'Standard issue'
   for _, slot in ipairs(w.attach or {}) do
     local o = attachOption(w, slot.key, rw[slot.key])
+    if o and o.capacity then t = o.capacity .. ' rds' end
     if o and o.id ~= 'none' then t = t .. ', ' .. o.name end
   end
   return t
@@ -9880,17 +9906,21 @@ function drawModal(g)
       g.print(row[2], 820, 196 + (i - 1) * 32)
     end
     -- spare magazines: < n >
-    local n, r = squad.mags(dude), squad.magRounds(dude)
-    g.print('Spare mags:', 668, SQ.MAG_DN.y + 4)
-    for _, bt in ipairs({ { SQ.MAG_DN, '<', n > 0 }, { SQ.MAG_UP, '>', n < squad.magsMax(dude) } }) do
-      local b = bt[1]
-      SQ.drawButton(g, b, bt[2], false, bt[3] and inRect(mx, my, b.x, b.y, b.w, b.h))
+    if squad.noSpareAmmo(dude) then
+      g.print(squad.magRounds(dude) .. ' rounds, no spare belts', 668, SQ.MAG_DN.y + 4)
+    else
+      local n, r = squad.mags(dude), squad.magRounds(dude)
+      g.print('Spare mags:', 668, SQ.MAG_DN.y + 4)
+      for _, bt in ipairs({ { SQ.MAG_DN, '<', n > 0 }, { SQ.MAG_UP, '>', n < squad.magsMax(dude) } }) do
+        local b = bt[1]
+        SQ.drawButton(g, b, bt[2], false, bt[3] and inRect(mx, my, b.x, b.y, b.w, b.h))
+      end
+      g.setColor(INK2[1], INK2[2], INK2[3], 1)
+      g.setFont(typeFont(20))
+      g.printf(tostring(n), SQ.MAG_DN.x + SQ.MAG_DN.w, SQ.MAG_DN.y + 3, SQ.MAG_UP.x - SQ.MAG_DN.x - SQ.MAG_DN.w, 'center')
+      g.setFont(typeFont(14))
+      g.print(string.format('%d rounds, bulk +%g', n * r, squad.AMMO.round1(squad.magBulk(dude))), 668, SQ.MAG_DN.y + 36)
     end
-    g.setColor(INK2[1], INK2[2], INK2[3], 1)
-    g.setFont(typeFont(20))
-    g.printf(tostring(n), SQ.MAG_DN.x + SQ.MAG_DN.w, SQ.MAG_DN.y + 3, SQ.MAG_UP.x - SQ.MAG_DN.x - SQ.MAG_DN.w, 'center')
-    g.setFont(typeFont(14))
-    g.print(string.format('%d rounds, bulk +%g', n * r, squad.AMMO.round1(squad.magBulk(dude))), 668, SQ.MAG_DN.y + 36)
     SQ.drawButton(g, SQ.CUSTOM_BTN, 'Customize weapon', false, inRect(mx, my, SQ.CUSTOM_BTN.x, SQ.CUSTOM_BTN.y, SQ.CUSTOM_BTN.w, SQ.CUSTOM_BTN.h))
   elseif squadModal == 'pistols' then
     g.setFont(typeFont(24))
@@ -14555,7 +14585,7 @@ end
 squad.QRF.SUPP_NOISE = 200            -- a suppressed shot is heard this far (x squad.VC.K)
 -- The MAT-49S has an integral suppressor, so its tag has no attachment suffix.
 local function suppressed(w)
-  return w.tag=='vcMat49s' or (type(w.tag)=='string' and w.tag:find('_supp',1,true)~=nil)
+  return squad.isSuppressed(w.tag)
 end
 
 function squad.QRF.watchShots(p)

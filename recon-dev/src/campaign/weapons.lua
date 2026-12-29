@@ -25,7 +25,7 @@ RECON_WEAPONS = {
       { key = 'muzzle', label = 'Muzzle', options = {
         { id = 'none', name = 'None' },
         { id = 'supp', name = 'Suppressor', layer = 'reconPart_m16_supp', cropX = 3,
-          sound = 'reconM16sShot', range = 0.9 },
+          sound = 'reconM16sShot' },
       } },
       { key = 'under', label = 'Underbarrel', options = {
         { id = 'none', name = 'None' },
@@ -126,7 +126,7 @@ RECON_WEAPONS.extra = {
     crop = { 25, 38, 72, 27 }, rests = { { 10, 5 }, { 56, 7 } },
     attach = { { key = 'muzzle', label = 'Muzzle', options = {
       { id = 'none', name = 'None' },
-      { id = 'supp', name = 'Suppressor', sound = 'reconM16sShot', range = 0.9,
+      { id = 'supp', name = 'Suppressor', sound = 'reconM16sShot',
         -- Use only the vanilla Sten Mk VI suppressor, aligned to the M3 muzzle.
         cropX = 2, completeSide = true, layer = 'stenMKVI',
         region = { x = 44, y = 75, w = 4, h = 10, dx = 43, dy = 65 } },
@@ -203,13 +203,18 @@ RECON_WEAPONS.extra = {
   {
     tag = 'm60', name = 'M60', like = 'm1919', unlock = 5, sound = 'reconM60Shot',
     mags = { { rounds = 200, tag = 'm60' } }, defaultMag = 200,
-    crop = { 19, 42, 62, 28 }, rests = { { 17, 13 }, { 50, 13 } },
+    feed = 'belt', rackScale = 3, crop = { 3, 1, 120, 52 }, rests = { { 32, 25 }, { 98, 25 } },
+    attach = { { key = 'barrel', label = 'Barrel', options = {
+      { id = 'none', name = 'Standard' },
+      { id = 'cut', name = 'Cut-down', topRows = 81, cropLeft = 10, cropRight = 103,
+        capacity = 400, noSpares = true, recoil = 1, bulk = -1 },
+    } } },
     title = 'Machine gun, 7.62mm, M60',
     text = 'M60, 7.62mm belt-fed machine gun. A lot of firepower; heavy and slow to handle.',
     brief = 'The US Army\'s general purpose machine gun from 1957, borrowing from the German FG 42 '
       .. 'and MG 42 and fed from a belt of 7.62mm NATO. Nicknamed "the Pig" by the grunts who carried '
       .. 'it, it gave a squad its base of fire in Vietnam. Recon teams sometimes carried one to break '
-      .. 'contact, at the price of its weight and the ammunition it ate.',
+      .. 'contact. The cut-down version carries one 400-round belt and no spares. It kicks harder and is less accurate.',
   },
 }
 -- Original Flash inventory IDs. Keep the Steam game behaviour templates.
@@ -240,8 +245,8 @@ do
       brief='A MAT-49 with a long suppressor in place of its barrel shroud, as carried by the '
         ..'counter-recon teams that hunted American patrols on the infiltration routes. Captured '
         ..'French guns were reworked in Viet Minh and Viet Cong workshops, and a quiet weapon gave '
-        ..'its owner the first shot in an ambush. The suppressor cuts its report but not its '
-        ..'short range.'},
+        ..'its owner the first shot in an ambush. The suppressor cuts its report at the cost of '
+        ..'range and extra weight.'},
     [93]={18,17,59,24,title='Rifle, 7.62mm, sniper, SVD',
       text='SVD Dragunov, 7.62mm sniper rifle. Scoped, semi-automatic, ten rounds.',
       brief='Yevgeny Dragunov\'s semi-automatic sniper rifle, adopted by the Soviet Army in 1963 '
@@ -528,6 +533,10 @@ function squad.optionLock(w,key,o)
   if not (p and p.reconUnlocks and p.reconUnlocks[need]) then return need end
 end
 
+function squad.isSuppressed(tag)
+  return tag=='vcMat49s' or (type(tag)=='string' and tag:find('_supp',1,true)~=nil)
+end
+
 function squad.checkSetup(w,cfg)
   -- Preserve the extended magazine selection on older profiles.
   if w.tag=='m14e2' and cfg.rounds==30 then cfg.rounds=40 end
@@ -541,17 +550,18 @@ end
 function reconBuild(w, cfg)
   squad.checkSetup(w,cfg)
   local magTag = variantTag(w, cfg.rounds)
-  local tag, opts = magTag, {}
+  local tag, opts, rounds = magTag, {}, cfg.rounds
   for _, slot in ipairs(w.attach or {}) do
     local o = attachOption(w, slot.key, cfg[slot.key])
     if o and o.id ~= 'none' then
       tag = tag .. '_' .. o.id
       opts[#opts + 1] = o
+      rounds = o.capacity or rounds
     end
   end
   if w.vanilla and tag == w.tag then return tag end
   if not reconVariants[tag] then
-    local v = { base = w, rounds = cfg.rounds, magTag = magTag, opts = opts }
+    local v = { base = w, rounds = rounds, magTag = magTag, opts = opts }
     reconVariants[tag] = v
     registerVariant(tag, v)
     buildArt(tag, v)
@@ -579,7 +589,12 @@ function installWeapons()
           if o.sound then snd = o.sound end
           if o.range and weapon.range then weapon.range = math.floor(weapon.range * o.range + 0.5) end
           if o.rangeDelta and weapon.range then weapon.range = weapon.range + o.rangeDelta end
+          if o.recoil then weapon.recoil = weapon.recoil + o.recoil end
           if o.bulk and weapon.bulk then weapon.bulk = weapon.bulk + o.bulk end
+        end
+        if squad.isSuppressed(tag) then
+          weapon.range = weapon.range - 25
+          weapon.bulk = weapon.bulk + 1
         end
         if snd and rawget(_G, snd) ~= nil then weapon.sound = snd end
         if v.base.pistol then
@@ -618,6 +633,7 @@ function weaponArt(w, tag)
     for _, o in ipairs(v and v.opts or {}) do
       if o.cropX then x0 = math.min(x0, o.cropX) end
       if o.cropLeft then x0 = o.cropLeft end
+      if o.cropRight then x1 = o.cropRight end
     end
     local iw, ih = img:getDimensions()
     q = { img = img, quad = love.graphics.newQuad(x0, w.crop[2], x1 - x0, w.crop[4], iw, ih), w = x1 - x0 }
