@@ -181,8 +181,8 @@ RECON_WEAPONS.extra = {
   },
   {
     tag = 'xm177', name = 'XM177', range = 325, like = 'm2CarbineA1', unlock = 4, sound = 'reconXM177Shot',   -- full auto, the M2A1's stats
-    mags = { { rounds = 30, tag = 'xm177' } }, defaultMag = 30,
-    crop = { 29, 42, 42, 16 }, rests = { { 11, 7 }, { 34, 7 } },
+    mags = { { rounds = 20, tag = 'xm177' }, { rounds = 30, tag = 'xm177_30' } }, defaultMag = 20,
+    rackScale = 3, crop = { 5, 44, 118, 47 }, rests = { { 35, 20 }, { 100, 25 } },
     title = 'Submachine gun, 5.56mm, XM177E2 (Colt Commando)',
     text = 'XM177E2 "Colt Commando", 5.56mm carbine. Short and handy; loud, with less range.',
     brief = 'Colt\'s shortened M16 with a telescoping stock and a long moderator on its 11.5-inch '
