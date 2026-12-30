@@ -5696,9 +5696,11 @@ RECON_WEAPONS.extra = {
    rackScale=5,crop={24,44,70,18},rests={{21,7},{52,13}},
    title='Carbine, cal .30, M2A1',
    text='M2A1 Carbine, .30 caliber automatic carbine with a 30-round magazine.',
-   brief='The M2A1 gives the patrol the familiar handling of the M1 Carbine with automatic '
-     ..'fire and a 30-round magazine. The light carbine is easy to carry through thick brush, '
-     ..'but it climbs fast in a long burst. Keep the bursts short and save it for close work.'},
+   brief='In 1944 the US Army adopted the M2, a selective-fire version of the Winchester M1 Carbine. '
+     ..'A small lever on the left side of the receiver gave the rifleman automatic fire, and a '
+     ..'curved 30-round magazine doubled the capacity of the original carbine. The M2 saw extensive'
+     ..' service in Korea. In Vietnam it was a familiar sight in the hands of South Vietnamese '
+     ..'troops and their American advisers, particularly in the years before the M16 arrived.'},
   {tag='m1',name='M1 Garand',vanilla=true,unlock=1,artPrefix='side_',rackScale=5,
    crop={10,36,79,25},rests={{30,13},{62,19}},
    attach={{key='optic',label='Optic',options={
@@ -5708,10 +5710,11 @@ RECON_WEAPONS.extra = {
    }}},
    title='Rifle, cal .30, M1 Garand',
    text='M1 Garand, .30-06 semi-automatic rifle. Eight rounds in an en bloc clip.',
-   brief='The Garand fires the same .30-06 cartridge as the BAR. It has the reach to cover a '
-     ..'clearing and the weight to make a long day on the trail feel longer. The eight-round '
-     ..'clip goes into the rifle with the ammunition. When the last round goes downrange, '
-     ..'the bolt locks open and the empty clip flies out with a sharp ping.'},
+   brief='Designed by John Garand at Springfield Armory and adopted by the US Army in 1936. The M1 '
+     ..'was the standard American infantry rifle through the Second World War and Korea. Its '
+     ..'eight-round clip flies out with a distinctive ping after the last shot. In Vietnam the ARVN'
+     ..' carried large numbers of surplus Garands until the issue of M16s gathered pace in 1968. The'
+     ..'change saved a rifleman several pounds before he even counted his ammunition.'},
   {tag='bar',name='BAR',vanilla=true,unlock=2,rackScale=3,
    crop={1,4,117,31},rests={{52,16},{96,21}},
    title='Rifle, automatic, cal .30, M1918A2',
@@ -5787,10 +5790,11 @@ RECON_WEAPONS.extra = {
     rackScale = 4, crop = { 1, 9, 110, 28 }, rests = { { 28, 11 }, { 94, 16 } },
     title = 'Rifle, automatic, 7.62mm, M14E2',
     text = 'M14E2, 7.62mm automatic rifle. Hard hitting, with a heavy kick on full auto.',
-    brief = 'The Army put a pistol grip, a folding foregrip and a bipod on the M14 to give '
-      .. 'the squad automatic rifleman a steadier hold. It still fires the same full-power '
-      .. '7.62mm NATO round. Keep your bursts short or you will empty the issue 20-round '
-      .. 'magazine in a hurry. The cut-down barrel lightens the load on long patrols.',
+    brief = 'Developed in the early 1960s to take over the squad automatic rifle role formerly filled by'
+      .. ' the BAR. Springfield Armory fitted the M14 with a straight-line stock, pistol grip, '
+      .. 'folding foregrip and bipod. Men of the US 1st Infantry Division carried the M14E2 in '
+      .. 'Vietnam in 1966. The new stock helped keep the muzzle down, but the rifle still kicked hard'
+      .. ' and a burst could empty the 20-round magazine in less than two seconds.',
   },
   {
     tag = 'stoner63', name = 'Stoner 63', autoRPM = 600, range = 350, like = 'fg42', unlock = 3, sound = 'reconStoner63Shot',
@@ -5810,9 +5814,11 @@ RECON_WEAPONS.extra = {
     rackScale = 3, crop = { 5, 14, 113, 31 }, rests = { { 37, 14 }, { 91, 17 } },
     title = 'Machine gun, light, 5.56mm, Stoner 63A',
     text = 'Stoner LMG, 5.56mm. Belt-fed automatic fire with a heavier load.',
-    brief = 'The belt-fed Stoner puts 150 rounds of 5.56mm at the ready. It fires at the same '
-      .. 'rate as the rifle, but the gunner can cover the patrol through a long withdrawal '
-      .. 'without stopping to change magazines. Every spare belt adds weight to his pack.',
+    brief = 'Eugene Stoner designed the 63 series at Cadillac Gage in the early 1960s. Turning the rifle'
+      .. ' receiver upside down put the gas system below the barrel and left room on top for a belt '
+      .. 'feed. In Vietnam the Navy SEALs took a particular liking to the 63A light machine gun. A '
+      .. 'drum slung under the gun held a 150-round belt of 5.56mm ammunition, giving a small patrol '
+      .. 'considerable firepower in a very light package.',
   },
   {
     tag = 'xm177', name = 'XM177', range = 325, like = 'm2CarbineA1', unlock = 4, sound = 'reconXM177Shot',   -- full auto, the M2A1's stats
@@ -5952,18 +5958,20 @@ do
       crop={2,32,93,24},rests={{28,16},{78,16}},topCentre={44,59},grip={50,43},
       title='Machine gun, 7.62mm, RP-46',
       text='RP-46 belt-fed machine gun. Heavy, with a long burst and a large ammunition supply.',
-      brief='Look for the raised feed unit above the receiver. It takes the place of the round pan '
-        ..'on the DP and feeds a belt of 7.62mm ammunition. A full box holds 250 rounds. The gun '
-        ..'and its ammunition make a heavy load for one ranger, but the gunner can keep firing '
-        ..'long after a man with a pan-fed gun has had to reload.'},
+      brief='Adopted by the Soviet Army in 1946 as a company machine gun. A heavier barrel and a '
+        ..'removable belt feed allowed the wartime DPM to sustain longer bursts. With the feed unit '
+        ..'removed it could still take the old 47-round pans. In Vietnam the NVA and Viet Cong used '
+        ..'the RP-46 alongside the lighter RPD. The two guns took different ammunition. The RP-46 '
+        ..'fired the full-length 7.62mm rifle cartridge from a 250-round belt.'},
     {tag='vcDp',name='DP-27',like='bren',defaultMag=47,feed='pan',magSprite='ammoPan',
       crop={2,38,97,17},rests={{30,12},{83,13}},topCentre={44,59},grip={50,43},
       title='Light machine gun, 7.62mm, DP-27',
       text='DP-27 light machine gun. Pan-fed and lighter than the RP-46.',
-      brief='The flat pan on top gives the Degtyaryov away even from a distance. Each pan carries '
-        ..'47 rounds of the same 7.62mm ammunition as the Mosin rifle. The gun is lighter than '
-        ..'the belt-fed RP-46 and easier to carry on a long patrol. A gunner who fires in short '
-        ..'bursts can make a pan last through several contacts.'},
+      brief='Vasily Degtyaryov designed this light machine gun for the Red Army in the 1920s. It served '
+        ..'as the standard Soviet squad automatic weapon through the Second World War. In Vietnam the Viet'
+        ..' Cong still carried the old Degtyaryov alongside newer belt-fed guns. Its broad, flat pan'
+        ..' makes it easy to recognize from above. Each pan holds 47 rounds of the same'
+        ..' rimmed 7.62mm cartridge as the Mosin-Nagant rifle.'},
     {tag='vcMosinPU',variantOnly=true,name='Mosin PU',like='scopedK98',defaultMag=5,
       crop={3,33,95,27},rests={{27,12},{77,20}},topCentre={44,60},grip={50,43},
       title='Sniper rifle, 7.62mm, Mosin-Nagant PU',
