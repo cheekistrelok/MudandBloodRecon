@@ -5869,7 +5869,7 @@ do
     {92,'vcMat49s','MAT-49S','m3',32,49},
     {93,'vcSvd','SVD','g43',10,62},
     {94,'vcMusket','Musket','g43',1,64},
-    {95,'vcBaikal','SxS shotgun','g43',1,59},
+    {95,'vcBaikal','SxS shotgun','g43',2,59},
     {96,'vcMosin','Mosin-Nagant','g43',5,62},
     {97,'vcRpd','RPD','m1919',100,58},
     {98,'vcMat49','MAT-49','m3',32,40},
@@ -5905,7 +5905,7 @@ do
         ..'scrap and black powder still kills at close range. One shot, then a long reload.'},
     [95]={32,7,78,17,artPrefix='side_',rackScale=4,crop={0,0,91,23},
       title='SxS shotgun, break action',
-      text='SxS shotgun. A side-by-side hunting gun for close quarters.',
+      text='SxS shotgun. Two shots before the barrels must be broken open to reload.',
       brief='The two barrels of this sporting gun sit side by side and hinge down together to '
         ..'expose the chambers. In the early years of the war in Vietnam, local guerrillas often '
         ..'carried whatever hunting arms they could find. A load of buckshot was dangerous at '
@@ -5967,7 +5967,17 @@ do
   end
   -- Additional captures use their full-size side art in the folder and on
   -- the rack. Coordinates are measured from the cropped sprite's top left.
+  local ak = RECON_WEAPONS.enemy[1]
   local additions={
+    {tag='vcVz58',name='VZ 58',like=ak.like,sound=ak.sound,defaultMag=ak.defaultMag,
+      recoilDelta=-3,bulkDelta=-1,crop={0,0,100,34},rests={{32,11},{82,19}},grip={56,9},
+      title='Rifle, 7.62mm, VZ 58',
+      text='VZ 58, 7.62mm assault rifle. Lighter than the AK-47 with less recoil.',
+      brief='Adopted by Czechoslovakia in 1958, the VZ 58 was the work of Czech designer '
+        ..'Jiri Cermak. A few came home from Vietnam as war trophies. The curved magazine '
+        ..'and the shape of the front sight make it easy to mistake for a Kalashnikov. '
+        ..'Both rifles fire the same 7.62x39mm cartridge, but the Czech rifle has a different '
+        ..'action and its light alloy magazine will not fit the AK.'},
     {tag='vcPpsh41',name='PPSh-41',like='ppsh41',range=175,defaultMag=35,
       mags={{tag='vcPpsh41',rounds=35,jamPercent=8,magSprite='mp40Mag'},
             {tag='vcPpsh41_71',rounds=71,bulkDelta=2,jamPercent=18,feed='drum'}},
@@ -6219,6 +6229,7 @@ function squad.isSuppressed(tag)
 end
 
 function squad.checkSetup(w,cfg)
+  if w.tag=='vcBaikal' and cfg.rounds==1 then cfg.rounds=w.defaultMag end
   -- Preserve the extended magazine selection on older profiles.
   if w.tag=='m14e2' and cfg.rounds==30 then cfg.rounds=40 end
   if squad.optionLock(w,'rounds',cfg) then cfg.rounds=w.defaultMag end
@@ -6279,6 +6290,8 @@ function installWeapons()
         if v.base.action then weapon.action = v.base.action end
         if v.base.autoRPM then weapon.action, weapon.rofTime = 'auto', 60 / v.base.autoRPM end
         if v.base.bulk then weapon.bulk = v.base.bulk end
+        if v.base.recoilDelta then weapon.recoil = weapon.recoil + v.base.recoilDelta end
+        if v.base.bulkDelta then weapon.bulk = weapon.bulk + v.base.bulkDelta end
         if v.base.range then weapon.range = v.base.range end
         local mag = v.magazine
         if mag and mag.bulkDelta then weapon.bulk = weapon.bulk + mag.bulkDelta end
