@@ -345,6 +345,17 @@ do
   -- Additional captures use their full-size side art in the folder and on
   -- the rack. Coordinates are measured from the cropped sprite's top left.
   local additions={
+    {tag='vcPpsh41',name='PPSh-41',like='ppsh41',defaultMag=35,
+      mags={{tag='vcPpsh41',rounds=35,magSprite='mp40Mag'},
+            {tag='vcPpsh41_71',rounds=71,bulkDelta=2,jamDelta=5,feed='drum'}},
+      crop={1,3,70,27},rests={{11,9},{54,16}},grip={45,46},
+      title='Submachine gun, 7.62mm, PPSh-41',
+      text='PPSh-41, 7.62mm submachine gun. Fast firing, with a short effective range.',
+      brief='Designed by Georgy Shpagin for the Red Army, the PPSh-41 used stamped steel parts '
+        ..'that Soviet factories could turn out by the million during the Second World War. '
+        ..'In Vietnam the North Vietnamese carried both Soviet guns and the Chinese Type 50 copy. '
+        ..'The curved box holds 35 rounds. The familiar 71-round drum gives the gunner twice as '
+        ..'much ammunition at hand, but adds weight and is more prone to feed trouble.'},
     {tag='vcRp46',name='RP-46',like='m1919',defaultMag=250,feed='belt',
       crop={2,32,93,24},rests={{28,16},{78,16}},topCentre={44,59},grip={50,43},
       title='Machine gun, 7.62mm, RP-46',
@@ -374,7 +385,7 @@ do
   }
   for _,w in ipairs(additions) do
     w.artPrefix,w.rackScale='side_',4
-    w.mags={{tag=w.tag,rounds=w.defaultMag}}
+    w.mags=w.mags or {{tag=w.tag,rounds=w.defaultMag}}
     RECON_WEAPONS.enemy[#RECON_WEAPONS.enemy+1]=w
   end
 end
@@ -383,7 +394,7 @@ for _, list in ipairs({ RECON_WEAPONS, RECON_WEAPONS.enemy, RECON_WEAPONS.extra 
     reconWeaponByTag[w.tag] = w
     if not w.vanilla then
       for _, m in ipairs(w.mags or { { tag = w.tag } }) do
-        reconVariants[m.tag] = { base = w, rounds = m.rounds, magTag = m.tag, opts = {} }
+        reconVariants[m.tag] = { base = w, rounds = m.rounds, magTag = m.tag, magazine = m, opts = {} }
       end
     end
   end
@@ -510,7 +521,7 @@ end
 
 function registerVariant(tag, v)
   local txt = v.base.text
-  if v.rounds then txt = txt .. ' ' .. v.rounds .. '-round '..(v.base.feed or 'magazine')..'.' end
+  if v.rounds then txt = txt .. ' ' .. v.rounds .. '-round '..(v.magazine and v.magazine.feed or v.base.feed or 'magazine')..'.' end
   for _, o in ipairs(v.opts) do txt = txt .. ' ' .. o.name .. '.' end
   rawset(_G, 'weaponText_' .. tag, txt)
   local QW = _G.QM and _G.QM.Weapons
@@ -645,7 +656,10 @@ function installWeapons()
         if v.base.autoRPM then weapon.action, weapon.rofTime = 'auto', 60 / v.base.autoRPM end
         if v.base.bulk then weapon.bulk = v.base.bulk end
         if v.base.range then weapon.range = v.base.range end
-        if v.base.magSprite then weapon.magSprite = v.base.magSprite end
+        local mag = v.magazine
+        if mag and mag.bulkDelta then weapon.bulk = weapon.bulk + mag.bulkDelta end
+        if mag and mag.jamDelta then weapon.jam = weapon.jam + mag.jamDelta end
+        weapon.magSprite = (mag and mag.magSprite) or v.base.magSprite or weapon.magSprite
         if v.rounds then weapon.ammo, weapon.maxAmmo = v.rounds, v.rounds end
         local snd = v.base.sound
         for i = #v.opts, 1, -1 do                        -- muzzle first, then underbarrel
