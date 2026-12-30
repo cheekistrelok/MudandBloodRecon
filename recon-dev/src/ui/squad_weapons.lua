@@ -259,7 +259,7 @@ function SQ.statRows(tag)
     { 'Action', tostring(st.action or '?') }, { 'Magazine', tostring(st.maxAmmo or '?') .. ' rounds' },
     { 'Range', tostring(st.range or '?') }, { 'Damage', tostring(st.damage or '?') },
     { 'Rate of fire', rof }, { 'Recoil', tostring(st.recoil or '?') },
-    { 'Bulk', tostring(st.bulk or '?') }, { 'Jam chance', tostring(st.jam or '?') .. '%' },
+    { 'Bulk', tostring(st.bulk or '?') }, { 'Jam chance', tostring(st.jamPercent or st.jam or '?') .. '%' },
   }
 end
 

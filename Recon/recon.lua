@@ -5865,7 +5865,7 @@ do
   -- The two supports are measured from the top left of the 68 x 32 crop.
   -- rack supports (from the top left of the 68 x 32 crop), then the armory texts
   local display={
-    [91]={18,10,48,13,title='Submachine gun, 7.62mm, PPS-43',
+    [91]={14,7,56,10,artPrefix='side_',rackScale=4,crop={0,3,72,28},title='Submachine gun, 7.62mm, PPS-43',
       text='PPS-43, 7.62mm submachine gun. Compact and fast firing, short ranged.',
       brief='Designed by Alexei Sudayev and built inside besieged Leningrad from 1942, the PPS-43 '
         ..'is stamped steel with a folding stock: cheap, light and quick to make. It fires the '
@@ -5954,9 +5954,9 @@ do
   -- Additional captures use their full-size side art in the folder and on
   -- the rack. Coordinates are measured from the cropped sprite's top left.
   local additions={
-    {tag='vcPpsh41',name='PPSh-41',like='ppsh41',defaultMag=35,
-      mags={{tag='vcPpsh41',rounds=35,magSprite='mp40Mag'},
-            {tag='vcPpsh41_71',rounds=71,bulkDelta=2,jamDelta=5,feed='drum'}},
+    {tag='vcPpsh41',name='PPSh-41',like='ppsh41',range=175,defaultMag=35,
+      mags={{tag='vcPpsh41',rounds=35,jamPercent=8,magSprite='mp40Mag'},
+            {tag='vcPpsh41_71',rounds=71,bulkDelta=2,jamPercent=18,feed='drum'}},
       crop={1,3,70,27},rests={{11,9},{54,16}},grip={45,46},
       title='Submachine gun, 7.62mm, PPSh-41',
       text='PPSh-41, 7.62mm submachine gun. Fast firing, with a short effective range.',
@@ -6267,7 +6267,8 @@ function installWeapons()
         if v.base.range then weapon.range = v.base.range end
         local mag = v.magazine
         if mag and mag.bulkDelta then weapon.bulk = weapon.bulk + mag.bulkDelta end
-        if mag and mag.jamDelta then weapon.jam = weapon.jam + mag.jamDelta end
+        -- Vanilla tests randNbr(1000) < jam, with rolls starting at 1.
+        if mag and mag.jamPercent then weapon.jam = 10 * mag.jamPercent + 1 end
         weapon.magSprite = (mag and mag.magSprite) or v.base.magSprite or weapon.magSprite
         if v.rounds then weapon.ammo, weapon.maxAmmo = v.rounds, v.rounds end
         local snd = v.base.sound
@@ -6302,6 +6303,8 @@ function weaponStats(tag)
   if type(weaponCreator) ~= 'function' then return nil end
   local t = {}
   local ok = pcall(weaponCreator, t, tag)
+  local v = reconVariants[tag]
+  if v and v.magazine then t.jamPercent = v.magazine.jamPercent end
   return ok and t or nil
 end
 
@@ -7875,7 +7878,7 @@ local function drawBrief(g, w)
     { 'Action', tostring(st.action or '?') }, { 'Magazine', tostring(st.maxAmmo or '?') .. ' rounds' },
     { 'Range', tostring(st.range or '?') }, { 'Damage', tostring(st.damage or '?') },
     { 'Rate of fire', rof }, { 'Recoil', tostring(st.recoil or '?') },
-    { 'Bulk', tostring(st.bulk or '?') }, { 'Jam chance', tostring(st.jam or '?') .. '%' },
+    { 'Bulk', tostring(st.bulk or '?') }, { 'Jam chance', tostring(st.jamPercent or st.jam or '?') .. '%' },
   }
   g.setFont(font(18))
   local sy = py + 352
@@ -9947,7 +9950,7 @@ function SQ.statRows(tag)
     { 'Action', tostring(st.action or '?') }, { 'Magazine', tostring(st.maxAmmo or '?') .. ' rounds' },
     { 'Range', tostring(st.range or '?') }, { 'Damage', tostring(st.damage or '?') },
     { 'Rate of fire', rof }, { 'Recoil', tostring(st.recoil or '?') },
-    { 'Bulk', tostring(st.bulk or '?') }, { 'Jam chance', tostring(st.jam or '?') .. '%' },
+    { 'Bulk', tostring(st.bulk or '?') }, { 'Jam chance', tostring(st.jamPercent or st.jam or '?') .. '%' },
   }
 end
 
