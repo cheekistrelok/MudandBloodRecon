@@ -2,7 +2,7 @@
 local situationRules={
   {'vcSupplyStatus','Readiness','Changes starting and maximum health for each enemy soldier, and adds 1 to his combat skill per %.','Fresh supplies arrived at enemy camps.'},
   {'vcTroopStatus','Troop strength','Changes the number of men available to the quick reaction force.','New recruits have reached the district.'},
-  {'vcWeaponStatus','Weapon quality','Each point adds a 1% chance to replace a musket or Baikal with a Mosin rifle.','A shipment of new equipment crossed the border.'},
+  {'vcWeaponStatus','Weapon quality','Each point adds a 1% chance to replace a musket or SxS shotgun with a Mosin rifle.','A shipment of new equipment crossed the border.'},
   {'vcCommsStatus','Communications','Changes how often enemy commanders issue orders.','New relay stations are on the air.'},
   {'vcRoadStatus','HCM trail','Changes how quickly enemy reinforcements arrive after a call.','Crews have reopened sections of the trail.'},
   {'vcVehicleStatus','Vehicle fleet','Raises the chance of another BTR-152 or ZIL-151 on later QRF calls. A road and eight available troops are required.','Fuel deliveries have increased across the district.'}

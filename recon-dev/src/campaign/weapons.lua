@@ -241,6 +241,7 @@ RECON_WEAPONS.extra = {
   },
   {
     tag = 'browningAuto5', name = 'Browning Auto 5', like = 'shotgun', action = 'semi', unlock = 5,
+    defaultMag = 5, mags = { { tag = 'browningAuto5', rounds = 5 } },
     artPrefix = 'side_', rackScale = 4, crop = { 0, 0, 91, 23 }, rests = { { 32, 10 }, { 76, 17 } },
     title = 'Shotgun, 12 gauge, Browning Auto 5',
     text = 'Browning Auto 5, 12-gauge semi-automatic shotgun. Quick follow-up shots at close range.',
@@ -259,7 +260,7 @@ do
     {92,'vcMat49s','MAT-49S','m3',32,49},
     {93,'vcSvd','SVD','g43',10,62},
     {94,'vcMusket','Musket','g43',1,64},
-    {95,'vcBaikal','Baikal','g43',1,59},
+    {95,'vcBaikal','SxS shotgun','g43',1,59},
     {96,'vcMosin','Mosin-Nagant','g43',5,62},
     {97,'vcRpd','RPD','m1919',100,58},
     {98,'vcMat49','MAT-49','m3',32,40},
@@ -287,18 +288,19 @@ do
         ..'with the PSO-1 telescopic sight. It fires the full-power 7.62x54R round from a 10-round '
         ..'magazine. Few if any reached Vietnam during the war, where enemy snipers mostly used '
         ..'scoped Mosin-Nagants, but in Recon it marks the enemy\'s best marksmen.'},
-    [94]={18,16,57,19,title='Musket, muzzle-loading',
+    [94]={32,10,78,14,artPrefix='side_',rackScale=4,crop={0,0,103,23},title='Musket, muzzle-loading',
       text='Muzzle-loading musket. One shot, then a long reload.',
       brief='Old muzzle-loading long guns, some from the French colonial years and some made by '
         ..'village smiths, hung in Vietnamese homes for hunting and for driving off thieves. Early '
         ..'in the war local guerrillas fought with whatever they had, and a musket loaded with '
         ..'scrap and black powder still kills at close range. One shot, then a long reload.'},
-    [95]={20,14,54,20,title='Shotgun, single barrel, Baikal',
-      text='Baikal single-barrel shotgun. A hunting gun: one shot, short ranged.',
-      brief='A plain single-barrel, break-action hunting shotgun from the Soviet Izhevsk works, '
-        ..'exported under the Baikal name. Cheap and nearly unbreakable, guns like it came south '
-        ..'as aid and armed village militias and local guerrillas. One cartridge at a time, '
-        ..'deadly only at close range.'},
+    [95]={32,7,78,17,artPrefix='side_',rackScale=4,crop={0,0,91,23},
+      title='SxS shotgun, break action',
+      text='SxS shotgun. A side-by-side hunting gun for close quarters.',
+      brief='The two barrels of this sporting gun sit side by side and hinge down together to '
+        ..'expose the chambers. In the early years of the war in Vietnam, local guerrillas often '
+        ..'carried whatever hunting arms they could find. A load of buckshot was dangerous at '
+        ..'the width of a village lane, but the gun had little reach across an open paddy.'},
     [96]={24,9,73,18,artPrefix='side_',rackScale=4,crop={8,37,90,23},
       attach={{key='optic',label='Optic',options={
         {id='none',name='Iron sights'},
