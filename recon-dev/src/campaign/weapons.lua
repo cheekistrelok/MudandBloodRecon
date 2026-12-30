@@ -240,6 +240,24 @@ RECON_WEAPONS.extra = {
       .. 'contact. The cut-down version carries one 400-round belt and no spares. It kicks harder and is less accurate.',
   },
   {
+    tag = 'swedishK', name = 'Swedish K', like = 'sten', unlock = 5,
+    autoRPM = 600, range = 200, bulk = 6, recoilDelta = -3,
+    defaultMag = 36, mags = { { tag = 'swedishK', rounds = 36, jamPercent = 0.3 } },
+    artPrefix = 'side_', rackScale = 5, crop = { 6, 5, 66, 23 }, rests = { { 9, 6 }, { 52, 9 } },
+    attach = { { key = 'muzzle', label = 'Muzzle', options = {
+      { id = 'none', name = 'None' },
+      { id = 'supp', name = 'Suppressor', requires = 'suppressor', sound = 'reconM16sShot',
+        completeArt = true, cropLeft = 0, cropRight = 83 },
+    } } },
+    title = 'Submachine gun, 9mm, Carl Gustaf m/45',
+    text = 'Swedish K, 9mm submachine gun. Reliable, with a light kick and a 36-round magazine.',
+    brief = 'Adopted by the Swedish Army in 1945, the Carl Gustaf m/45 took its American nickname '
+      .. 'from the Swedish word kulsprutepistol. In Vietnam the Swedish K was a favorite of Navy '
+      .. 'SEALs and men working for the CIA. Its straight 36-round magazine fed reliably in mud '
+      .. 'and sand. The slow, even beat of the gun and its light recoil made it easy to keep a '
+      .. 'short burst on target. Suppressed versions saw service on clandestine patrols.',
+  },
+  {
     tag = 'browningAuto5', name = 'Browning Auto 5', like = 'shotgun', action = 'semi', unlock = 5,
     defaultMag = 5, mags = { { tag = 'browningAuto5', rounds = 5 } },
     artPrefix = 'side_', rackScale = 4, crop = { 0, 0, 91, 23 }, rests = { { 32, 10 }, { 76, 17 } },
@@ -585,6 +603,7 @@ end
 local function buildArt(tag, v)
   -- Complete side sprites are already loaded under the attachment tag.
   local first = v.opts[1]
+  if first and first.completeArt then return end
   local topRows = first and first.topRows
   local prefixes = (v.base.completeSide or topRows or (first and first.completeSide)) and {'top_'} or {'side_', 'top_', 'reconArt_'}
   for _, prefix in ipairs(prefixes) do
@@ -661,7 +680,9 @@ function reconBuild(w, cfg)
   end
   if w.vanilla and tag == w.tag then return tag end
   if not reconVariants[tag] then
-    local v = { base = w, rounds = rounds, magTag = magTag, opts = opts }
+    local source = reconVariants[magTag]
+    local v = { base = w, rounds = rounds, magTag = magTag, opts = opts,
+      magazine = source and source.magazine }
     reconVariants[tag] = v
     registerVariant(tag, v)
     buildArt(tag, v)

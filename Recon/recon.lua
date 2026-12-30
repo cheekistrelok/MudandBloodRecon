@@ -5849,6 +5849,24 @@ RECON_WEAPONS.extra = {
       .. 'contact. The cut-down version carries one 400-round belt and no spares. It kicks harder and is less accurate.',
   },
   {
+    tag = 'swedishK', name = 'Swedish K', like = 'sten', unlock = 5,
+    autoRPM = 600, range = 200, bulk = 6, recoilDelta = -3,
+    defaultMag = 36, mags = { { tag = 'swedishK', rounds = 36, jamPercent = 0.3 } },
+    artPrefix = 'side_', rackScale = 5, crop = { 6, 5, 66, 23 }, rests = { { 9, 6 }, { 52, 9 } },
+    attach = { { key = 'muzzle', label = 'Muzzle', options = {
+      { id = 'none', name = 'None' },
+      { id = 'supp', name = 'Suppressor', requires = 'suppressor', sound = 'reconM16sShot',
+        completeArt = true, cropLeft = 0, cropRight = 83 },
+    } } },
+    title = 'Submachine gun, 9mm, Carl Gustaf m/45',
+    text = 'Swedish K, 9mm submachine gun. Reliable, with a light kick and a 36-round magazine.',
+    brief = 'Adopted by the Swedish Army in 1945, the Carl Gustaf m/45 took its American nickname '
+      .. 'from the Swedish word kulsprutepistol. In Vietnam the Swedish K was a favorite of Navy '
+      .. 'SEALs and men working for the CIA. Its straight 36-round magazine fed reliably in mud '
+      .. 'and sand. The slow, even beat of the gun and its light recoil made it easy to keep a '
+      .. 'short burst on target. Suppressed versions saw service on clandestine patrols.',
+  },
+  {
     tag = 'browningAuto5', name = 'Browning Auto 5', like = 'shotgun', action = 'semi', unlock = 5,
     defaultMag = 5, mags = { { tag = 'browningAuto5', rounds = 5 } },
     artPrefix = 'side_', rackScale = 4, crop = { 0, 0, 91, 23 }, rests = { { 32, 10 }, { 76, 17 } },
@@ -6194,6 +6212,7 @@ end
 local function buildArt(tag, v)
   -- Complete side sprites are already loaded under the attachment tag.
   local first = v.opts[1]
+  if first and first.completeArt then return end
   local topRows = first and first.topRows
   local prefixes = (v.base.completeSide or topRows or (first and first.completeSide)) and {'top_'} or {'side_', 'top_', 'reconArt_'}
   for _, prefix in ipairs(prefixes) do
@@ -6270,7 +6289,9 @@ function reconBuild(w, cfg)
   end
   if w.vanilla and tag == w.tag then return tag end
   if not reconVariants[tag] then
-    local v = { base = w, rounds = rounds, magTag = magTag, opts = opts }
+    local source = reconVariants[magTag]
+    local v = { base = w, rounds = rounds, magTag = magTag, opts = opts,
+      magazine = source and source.magazine }
     reconVariants[tag] = v
     registerVariant(tag, v)
     buildArt(tag, v)
@@ -9622,7 +9643,7 @@ end
 squad.AMMO.RIGHT, squad.AMMO.LEFT, squad.AMMO.SIDE_SCALE = { -6, 20 }, { 16, -4 }, 0.6
 -- where the left hand holds each primary's side sprite (pixels of its 100x100
 -- canvas): by the middle of the weapon, not the grip (it is empty)
-squad.AMMO.GRIP = { bar={51,48},shotgun={54,48},browningAuto5={54,8},m1Carbine={58,48},m2CarbineA1={58,48},m16 = { 50, 47 }, ak47 = { 50, 49 }, tommy = { 62, 48 }, m3 = { 64, 52 }, m60 = { 50, 56 },
+squad.AMMO.GRIP = { bar={51,48},shotgun={54,48},browningAuto5={54,8},swedishK={40,10},swedishK_supp={51,10},m1Carbine={58,48},m2CarbineA1={58,48},m16 = { 50, 47 }, ak47 = { 50, 49 }, tommy = { 62, 48 }, m3 = { 64, 52 }, m60 = { 50, 56 },
   m14 = { 50, 49 }, xm177 = { 50, 49 }, stoner63 = { 50, 48 } }
 for _,w in ipairs(RECON_WEAPONS.enemy) do squad.AMMO.GRIP[w.tag]=w.grip or {50,49} end
 squad.AMMO.SHOOT = { aim = true, fire = true }         -- states drawn in the pistol pose
@@ -9696,7 +9717,7 @@ function squad.AMMO.drawPistols(p)
       local side = rawget(_G, 'side_' .. tostring(s.reconPrimaryTag))
       if type(side) == 'userdata' then
         local v = reconVariants[s.reconPrimaryTag]
-        local grip = A.GRIP[v and v.base.tag or s.reconPrimaryTag] or { 50, 49 }
+        local grip = A.GRIP[s.reconPrimaryTag] or A.GRIP[v and v.base.tag or s.reconPrimaryTag] or { 50, 49 }
         local lx, ly = at(A.LEFT[1], A.LEFT[2])
         g.draw(side, lx, ly, rot - math.pi / 2, A.SIDE_SCALE, A.SIDE_SCALE, grip[1], grip[2])
       end
@@ -13494,7 +13515,7 @@ function squad.VC.hidePinnedGuns(p)
 end
 
 -- Rotate the equipped top sprite across the pinned character's hands.
-squad.VC.topCentre={m1={45,58},bar={45,60},shotgun={45,59},browningAuto5={45,59},m1Carbine={44,54},m2CarbineA1={44,54}}
+squad.VC.topCentre={m1={45,58},bar={45,60},shotgun={45,59},browningAuto5={45,59},swedishK={46,56},m1Carbine={44,54},m2CarbineA1={44,54}}
 for _,w in ipairs(RECON_WEAPONS.enemy) do squad.VC.topCentre[w.tag]=w.topCentre or {46.5,56.5} end
 function squad.VC.drawPinned(p)
   if not squad.VC.pinnedImg then return end

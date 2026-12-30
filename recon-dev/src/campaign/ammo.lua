@@ -144,7 +144,7 @@ end
 squad.AMMO.RIGHT, squad.AMMO.LEFT, squad.AMMO.SIDE_SCALE = { -6, 20 }, { 16, -4 }, 0.6
 -- where the left hand holds each primary's side sprite (pixels of its 100x100
 -- canvas): by the middle of the weapon, not the grip (it is empty)
-squad.AMMO.GRIP = { bar={51,48},shotgun={54,48},browningAuto5={54,8},m1Carbine={58,48},m2CarbineA1={58,48},m16 = { 50, 47 }, ak47 = { 50, 49 }, tommy = { 62, 48 }, m3 = { 64, 52 }, m60 = { 50, 56 },
+squad.AMMO.GRIP = { bar={51,48},shotgun={54,48},browningAuto5={54,8},swedishK={40,10},swedishK_supp={51,10},m1Carbine={58,48},m2CarbineA1={58,48},m16 = { 50, 47 }, ak47 = { 50, 49 }, tommy = { 62, 48 }, m3 = { 64, 52 }, m60 = { 50, 56 },
   m14 = { 50, 49 }, xm177 = { 50, 49 }, stoner63 = { 50, 48 } }
 for _,w in ipairs(RECON_WEAPONS.enemy) do squad.AMMO.GRIP[w.tag]=w.grip or {50,49} end
 squad.AMMO.SHOOT = { aim = true, fire = true }         -- states drawn in the pistol pose
@@ -218,7 +218,7 @@ function squad.AMMO.drawPistols(p)
       local side = rawget(_G, 'side_' .. tostring(s.reconPrimaryTag))
       if type(side) == 'userdata' then
         local v = reconVariants[s.reconPrimaryTag]
-        local grip = A.GRIP[v and v.base.tag or s.reconPrimaryTag] or { 50, 49 }
+        local grip = A.GRIP[s.reconPrimaryTag] or A.GRIP[v and v.base.tag or s.reconPrimaryTag] or { 50, 49 }
         local lx, ly = at(A.LEFT[1], A.LEFT[2])
         g.draw(side, lx, ly, rot - math.pi / 2, A.SIDE_SCALE, A.SIDE_SCALE, grip[1], grip[2])
       end
