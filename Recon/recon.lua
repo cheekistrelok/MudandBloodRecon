@@ -5848,6 +5848,17 @@ RECON_WEAPONS.extra = {
       .. 'it, it gave a squad its base of fire in Vietnam. Recon teams sometimes carried one to break '
       .. 'contact. The cut-down version carries one 400-round belt and no spares. It kicks harder and is less accurate.',
   },
+  {
+    tag = 'browningAuto5', name = 'Browning Auto 5', like = 'shotgun', action = 'semi', unlock = 5,
+    artPrefix = 'side_', rackScale = 4, crop = { 0, 0, 91, 23 }, rests = { { 32, 10 }, { 76, 17 } },
+    title = 'Shotgun, 12 gauge, Browning Auto 5',
+    text = 'Browning Auto 5, 12-gauge semi-automatic shotgun. Quick follow-up shots at close range.',
+    brief = 'John Browning designed the Auto 5 at the turn of the century. First made in Belgium '
+      .. 'by Fabrique Nationale, the gun was known to generations of duck hunters by the hump '
+      .. 'at the rear of its receiver. The British SAS carried it on jungle patrols in Malaya. '
+      .. 'In Vietnam the Auto 5 was a rare sight. Some American troops reportedly wrote home '
+      .. 'for one. Its long-recoil action let a point man fire a second shot without working a pump.',
+  },
 }
 -- Original Flash inventory IDs. Keep the Steam game behaviour templates.
 RECON_WEAPONS.flash={[100]='ak47'}
@@ -6263,6 +6274,7 @@ function installWeapons()
       if v and type(weapon) == 'table' then
         local ret = native(weapon, v.base.like, ...)     -- the vanilla weapon's stats
         weapon.tag = tag
+        if v.base.action then weapon.action = v.base.action end
         if v.base.autoRPM then weapon.action, weapon.rofTime = 'auto', 60 / v.base.autoRPM end
         if v.base.bulk then weapon.bulk = v.base.bulk end
         if v.base.range then weapon.range = v.base.range end
@@ -9595,7 +9607,7 @@ end
 squad.AMMO.RIGHT, squad.AMMO.LEFT, squad.AMMO.SIDE_SCALE = { -6, 20 }, { 16, -4 }, 0.6
 -- where the left hand holds each primary's side sprite (pixels of its 100x100
 -- canvas): by the middle of the weapon, not the grip (it is empty)
-squad.AMMO.GRIP = { bar={51,48},shotgun={54,48},m1Carbine={58,48},m2CarbineA1={58,48},m16 = { 50, 47 }, ak47 = { 50, 49 }, tommy = { 62, 48 }, m3 = { 64, 52 }, m60 = { 50, 56 },
+squad.AMMO.GRIP = { bar={51,48},shotgun={54,48},browningAuto5={54,8},m1Carbine={58,48},m2CarbineA1={58,48},m16 = { 50, 47 }, ak47 = { 50, 49 }, tommy = { 62, 48 }, m3 = { 64, 52 }, m60 = { 50, 56 },
   m14 = { 50, 49 }, xm177 = { 50, 49 }, stoner63 = { 50, 48 } }
 for _,w in ipairs(RECON_WEAPONS.enemy) do squad.AMMO.GRIP[w.tag]=w.grip or {50,49} end
 squad.AMMO.SHOOT = { aim = true, fire = true }         -- states drawn in the pistol pose
@@ -13467,7 +13479,7 @@ function squad.VC.hidePinnedGuns(p)
 end
 
 -- Rotate the equipped top sprite across the pinned character's hands.
-squad.VC.topCentre={m1={45,58},bar={45,60},shotgun={45,59},m1Carbine={44,54},m2CarbineA1={44,54}}
+squad.VC.topCentre={m1={45,58},bar={45,60},shotgun={45,59},browningAuto5={45,59},m1Carbine={44,54},m2CarbineA1={44,54}}
 for _,w in ipairs(RECON_WEAPONS.enemy) do squad.VC.topCentre[w.tag]=w.topCentre or {46.5,56.5} end
 function squad.VC.drawPinned(p)
   if not squad.VC.pinnedImg then return end

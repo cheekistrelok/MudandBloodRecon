@@ -239,6 +239,17 @@ RECON_WEAPONS.extra = {
       .. 'it, it gave a squad its base of fire in Vietnam. Recon teams sometimes carried one to break '
       .. 'contact. The cut-down version carries one 400-round belt and no spares. It kicks harder and is less accurate.',
   },
+  {
+    tag = 'browningAuto5', name = 'Browning Auto 5', like = 'shotgun', action = 'semi', unlock = 5,
+    artPrefix = 'side_', rackScale = 4, crop = { 0, 0, 91, 23 }, rests = { { 32, 10 }, { 76, 17 } },
+    title = 'Shotgun, 12 gauge, Browning Auto 5',
+    text = 'Browning Auto 5, 12-gauge semi-automatic shotgun. Quick follow-up shots at close range.',
+    brief = 'John Browning designed the Auto 5 at the turn of the century. First made in Belgium '
+      .. 'by Fabrique Nationale, the gun was known to generations of duck hunters by the hump '
+      .. 'at the rear of its receiver. The British SAS carried it on jungle patrols in Malaya. '
+      .. 'In Vietnam the Auto 5 was a rare sight. Some American troops reportedly wrote home '
+      .. 'for one. Its long-recoil action let a point man fire a second shot without working a pump.',
+  },
 }
 -- Original Flash inventory IDs. Keep the Steam game behaviour templates.
 RECON_WEAPONS.flash={[100]='ak47'}
@@ -654,6 +665,7 @@ function installWeapons()
       if v and type(weapon) == 'table' then
         local ret = native(weapon, v.base.like, ...)     -- the vanilla weapon's stats
         weapon.tag = tag
+        if v.base.action then weapon.action = v.base.action end
         if v.base.autoRPM then weapon.action, weapon.rofTime = 'auto', 60 / v.base.autoRPM end
         if v.base.bulk then weapon.bulk = v.base.bulk end
         if v.base.range then weapon.range = v.base.range end
