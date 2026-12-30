@@ -5987,6 +5987,21 @@ do
   -- the rack. Coordinates are measured from the cropped sprite's top left.
   local ak = RECON_WEAPONS.enemy[1]
   local additions={
+    {tag='mac10',name='MAC-10',like='m3',autoRPM=1100,range=150,bulk=5,recoilDelta=-2,
+      defaultMag=30,mags={{tag='mac10',rounds=30,jamPercent=0.8}},
+      crop={16,14,32,26},rests={{5,9},{26,10}},grip={33,20},
+      attach={{key='muzzle',label='Muzzle',options={
+        {id='none',name='None'},
+        {id='supp',name='Suppressor',requires='suppressor',sound='reconM16sShot',
+          completeArt=true,cropLeft=5,cropRight=63},
+      }}},
+      title='Submachine gun, cal .45, Ingram M10',
+      text='MAC-10, .45 caliber submachine gun. Compact and very fast firing.',
+      brief='Gordon Ingram designed the Model 10 in the 1960s. The magazine went up through '
+        ..'the pistol grip and the bolt rode over the barrel, making the gun little longer '
+        ..'than a service pistol with its stock collapsed. In Vietnam, Mitch WerBell used '
+        ..'early Ingrams to demonstrate his SIONICS suppressors. The .45 model took a modified '
+        ..'30-round magazine from the M3 grease gun and could empty it in under two seconds.'},
     {tag='vcVz58',name='VZ 58',like=ak.like,sound=ak.sound,defaultMag=ak.defaultMag,
       recoilDelta=-3,bulkDelta=-1,crop={0,0,100,34},rests={{32,11},{82,19}},grip={56,9},
       title='Rifle, 7.62mm, VZ 58',
@@ -9643,7 +9658,7 @@ end
 squad.AMMO.RIGHT, squad.AMMO.LEFT, squad.AMMO.SIDE_SCALE = { -6, 20 }, { 16, -4 }, 0.6
 -- where the left hand holds each primary's side sprite (pixels of its 100x100
 -- canvas): by the middle of the weapon, not the grip (it is empty)
-squad.AMMO.GRIP = { bar={51,48},shotgun={54,48},browningAuto5={54,8},swedishK={40,10},swedishK_supp={51,10},m1Carbine={58,48},m2CarbineA1={58,48},m16 = { 50, 47 }, ak47 = { 50, 49 }, tommy = { 62, 48 }, m3 = { 64, 52 }, m60 = { 50, 56 },
+squad.AMMO.GRIP = { bar={51,48},shotgun={54,48},browningAuto5={54,8},swedishK={40,10},swedishK_supp={51,10},mac10_supp={48,20},m1Carbine={58,48},m2CarbineA1={58,48},m16 = { 50, 47 }, ak47 = { 50, 49 }, tommy = { 62, 48 }, m3 = { 64, 52 }, m60 = { 50, 56 },
   m14 = { 50, 49 }, xm177 = { 50, 49 }, stoner63 = { 50, 48 } }
 for _,w in ipairs(RECON_WEAPONS.enemy) do squad.AMMO.GRIP[w.tag]=w.grip or {50,49} end
 squad.AMMO.SHOOT = { aim = true, fire = true }         -- states drawn in the pistol pose
