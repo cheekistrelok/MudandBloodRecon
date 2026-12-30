@@ -5944,7 +5944,7 @@ do
     RECON_WEAPONS.flash[id]=tag
     local info=display[id]
     table.insert(RECON_WEAPONS.enemy,{
-      tag=tag,name=label,like=template,defaultMag=n,mags={{tag=tag,rounds=n}},
+      tag=tag,name=label,like=template,autoRPM=(tag=='vcMat49' or tag=='vcMat49s') and 600 or nil,defaultMag=n,mags={{tag=tag,rounds=n}},
       title=info.title,text=info.text,brief=info.brief,
       sound=id==92 and 'reconM16sShot' or nil,
       variantOnly=info.variantOnly,attach=info.attach,artPrefix=info.artPrefix,rackScale=info.rackScale,
