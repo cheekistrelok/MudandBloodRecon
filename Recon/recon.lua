@@ -5724,15 +5724,16 @@ RECON_WEAPONS.extra = {
      ..'.30-06 round from 20-round magazines, at a slow or fast rate selected on the receiver. At '
      ..'nearly twenty pounds it is a load, but stocks were handed to the ARVN, the CIDG and early '
      ..'advisers, and its long-range punch still counted in the hills.'},
-  {tag='shotgun',name='Shotgun',vanilla=true,unlock=3,artPrefix='side_',rackScale=5,
-   crop={17,42,74,19},rests={{24,12},{59,13}},
-   title='Shotgun, 12 gauge, pump action',
-   text='Pump-action 12 gauge shotgun. Devastating up close, useless at range.',
-   brief='Commercial pump-action shotguns such as the Ithaca 37, Remington 870 and Winchester '
-     ..'Model 12 were bought by the services for guards and jungle fighting. In Vietnam they found '
-     ..'a home with point men, Navy SEALs and recon teams, where a load of 00 buckshot clears the '
-     ..'trail ahead in the first seconds of a close-range ambush. Slow to reload and short ranged, '
-     ..'but nothing beats it at five meters.'},
+  {tag='shotgun',name='Steven 77E',vanilla=true,unlock=3,artPrefix='side_',rackScale=4,
+   crop={0,0,91,23},rests={{32,11},{76,17}},
+   title='Shotgun, 12 gauge, Steven 77E',
+   text='Steven 77E, 12-gauge pump shotgun. Effective at close quarters, short ranged.',
+   brief='In 1963 the US government turned to Stevens Arms to supplement its supply of Ithaca '
+     ..'Model 37 shotguns. The 77E was a military version of the commercial Model 77, with a '
+     ..'short barrel and a rubber pad on the butt. Most had a shortened stock to suit the '
+     ..'South Vietnamese troops who were to carry them. In Vietnam the 77E also saw service '
+     ..'with American military police and infantry patrols. Point men valued the heavy charge '
+     ..'of buckshot at the short ranges common on a jungle trail.'},
   {
     tag = 'tommy', name = 'Thompson', vanilla = true, unlock = 1, artPrefix = 'side_',
     rackScale = 5, crop = { 26, 40, 69, 21 }, rests = { { 15, 8 }, { 56, 17 } },
@@ -5878,7 +5879,7 @@ do
         ..'French guns were reworked in Viet Minh and Viet Cong workshops, and a quiet weapon gave '
         ..'its owner the first shot in an ambush. The suppressor cuts its report at the cost of '
         ..'range and extra weight.'},
-    [93]={18,17,59,24,title='Rifle, 7.62mm, sniper, SVD',
+    [93]={32,15,85,24,artPrefix='side_',rackScale=4,crop={0,0,104,27},title='Rifle, 7.62mm, sniper, SVD',
       text='SVD Dragunov, 7.62mm sniper rifle. Scoped, semi-automatic, ten rounds.',
       brief='Yevgeny Dragunov\'s semi-automatic sniper rifle, adopted by the Soviet Army in 1963 '
         ..'with the PSO-1 telescopic sight. It fires the full-power 7.62x54R round from a 10-round '
