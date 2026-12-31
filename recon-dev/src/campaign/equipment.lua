@@ -15,8 +15,8 @@ squad.ITEMS = {
     desc = 'Four M26 "pineapple" fragmentation grenades. Select the soldier and press G to throw one at '
       .. 'the mouse (up to 800 px; the farther, the less accurate).',
     stats = { { 'Grenades', '4' }, { 'Blast', '75 px, 50 damage' }, { 'Fragments', '100 px, 50 damage' }, { 'Stun', '100 px, 5 s' } } },
-  { id = 'smoke', name = 'Smoke grenade', sprite = 'smokeGrenade', crop = { 0, 0, 13, 21 }, bulk = 1, key = 'C',
-    desc = 'Four M18 smoke grenades. Select the soldier and press C to throw one at the mouse; the '
+  { id = 'smoke', name = 'Smoke grenade', sprite = 'reconSmokeM8', crop = { 3, 7, 36, 34 }, bulk = 1, key = 'C',
+    desc = 'Four AN-M8 smoke grenades. Select the soldier and press C to throw one at the mouse; the '
       .. 'cloud hides movement and blocks line of sight.',
     stats = { { 'Grenades', '4' }, { 'Smoke', 'about 20 seconds' }, { 'Cloud', '5 puffs, ~50 px apart' } } },
   { id = 'mine', name = 'AP mine', sprite = 'APMine', crop = { 0, 0, 16, 16 }, bulk = 2, key = 'B',
