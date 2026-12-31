@@ -413,7 +413,7 @@ function drawModal(g)
       g.rectangle('fill', x, y, w, h)
       g.setColor(hot and 0.70 or 0.45, hot and 0.55 or 0.42, hot and 0.20 or 0.35, 1)
       g.rectangle('line', x + 0.5, y + 0.5, w - 1, h - 1)
-      squad.drawItem(g, it, x + w / 2, y + (locked and 24 or 17), locked and 24 or 30)
+      squad.drawItem(g, it, x + w / 2, y + (locked and 21 or 16), locked and 18 or 28)
       if full then
         g.setColor(0.93, 0.91, 0.84, 0.55)
         g.rectangle('fill', x + 1, y + 1, w - 2, h - 2)
@@ -421,7 +421,7 @@ function drawModal(g)
       g.setColor(INK2[1], INK2[2], INK2[3], 1)
       g.setFont(typeFont(11))
       if locked then g.printf('LOCKED',x,y+1,w,'center') end
-      g.printf(it.id=='sandals' and 'Sandals' or it.name,x+1,y+35,w-2,'center')
+      g.printf(it.id=='sandals' and 'Sandals' or it.name,x+1,y+31,w-2,'center')
     end
     -- carried slots
     g.setColor(INK2[1], INK2[2], INK2[3], 1)

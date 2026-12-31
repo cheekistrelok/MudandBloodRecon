@@ -7436,6 +7436,7 @@ for _,w in ipairs(RECON_WEAPONS.enemy) do
 end
 -- Shared permissions, independent of the weapon currently selected.
 for _,card in ipairs({
+  {id='m7a3cs',title='M7A3 CS',text='Unlocks three CS gas grenades per equipment slot.',art={'reconM7A3CS',3,7,36,34}},
   {id='m34wp',title='M34WP',text='Unlocks three white phosphorus grenades per equipment slot.',art={'reconM34WP',7,7,32,30}},
   {id='mk3a2',title='MK3A2',text='Unlocks three airburst grenades per equipment slot.',art={'reconMK3A2',3,7,36,34}},
   {id='scopes',title='Scopes',text='Unlocks scopes for the Mosin-Nagant, M1 Garand and M14.',art={'side_vcMosinPU',60,33,19,6}},
@@ -10293,7 +10294,7 @@ function drawModal(g)
       g.rectangle('fill', x, y, w, h)
       g.setColor(hot and 0.70 or 0.45, hot and 0.55 or 0.42, hot and 0.20 or 0.35, 1)
       g.rectangle('line', x + 0.5, y + 0.5, w - 1, h - 1)
-      squad.drawItem(g, it, x + w / 2, y + (locked and 24 or 17), locked and 24 or 30)
+      squad.drawItem(g, it, x + w / 2, y + (locked and 21 or 16), locked and 18 or 28)
       if full then
         g.setColor(0.93, 0.91, 0.84, 0.55)
         g.rectangle('fill', x + 1, y + 1, w - 2, h - 2)
@@ -10301,7 +10302,7 @@ function drawModal(g)
       g.setColor(INK2[1], INK2[2], INK2[3], 1)
       g.setFont(typeFont(11))
       if locked then g.printf('LOCKED',x,y+1,w,'center') end
-      g.printf(it.id=='sandals' and 'Sandals' or it.name,x+1,y+35,w-2,'center')
+      g.printf(it.id=='sandals' and 'Sandals' or it.name,x+1,y+31,w-2,'center')
     end
     -- carried slots
     g.setColor(INK2[1], INK2[2], INK2[3], 1)
@@ -10398,6 +10399,9 @@ squad.ITEMS = {
   { id = 'm34wp', name = 'M34WP', sprite = 'reconM34WP', crop = { 7, 7, 32, 30 }, bulk = 1.5, key = 'J', card = 'm34wp', ammoField = 'reconM34WP',
     desc = 'Three M34 white phosphorus grenades. Press J to throw one at the cursor. The smoke screens movement and the fire can burn friendlies. The burst alone does not make the patrol overt.',
     stats = { { 'Grenades', '3' }, { 'Smoke radius', '75 px' }, { 'Screen', '20 seconds' } } },
+  { id = 'm7a3cs', name = 'M7A3 CS', sprite = 'reconM7A3CS', crop = { 3, 7, 36, 34 }, bulk = 1.5, key = 'U', card = 'm7a3cs', ammoField = 'reconM7A3CS',
+    desc = 'Three M7A3 CS grenades. Press U to throw one at the cursor. The gas makes troops on either side choke and lose their aim. The cloud alone does not make the patrol overt.',
+    stats = { { 'Grenades', '3' }, { 'Gas radius', '75 px' }, { 'Exposure', '4 pulses over 12 s' } } },
   { id = 'smoke', name = 'Smoke grenade', sprite = 'reconSmokeM8', crop = { 3, 7, 36, 34 }, bulk = 1, key = 'C',
     desc = 'Four AN-M8 smoke grenades. Select the soldier and press C to throw one at the mouse; the '
       .. 'cloud hides movement and blocks line of sight.',
@@ -10484,6 +10488,7 @@ function squad.equip(soldier, d)
   end
   soldier.radio = squad.kitCount(d, 'radio')
   soldier.reconRadio = soldier.radio                 -- kept on death (vanilla clears radio): his body's radio
+  soldier.reconM7A3CS = squad.kitCount(d, 'm7a3cs') * 3
   soldier.reconM34WP = squad.kitCount(d, 'm34wp') * 3
   soldier.reconMK3A2 = squad.kitCount(d, 'mk3a2') * 3
   soldier.frags = squad.kitCount(d, 'frag') * 4      -- an item is 4 grenades
@@ -10568,7 +10573,7 @@ function squad.demoRoll()
 end
 
 -- in the field: a selected soldier uses an item (G frag, C smoke, B mine, X C4)
-squad.ITEM_KEYS = { g = 'frag', h = 'mk3a2', j = 'm34wp', c = 'smoke', b = 'mine', x = 'c4', v = 'he40', l = 'm72' }
+squad.ITEM_KEYS = { g = 'frag', h = 'mk3a2', j = 'm34wp', u = 'm7a3cs', c = 'smoke', b = 'mine', x = 'c4', v = 'he40', l = 'm72' }
 function squad.useItem(p, key)
   local id = squad.ITEM_KEYS[key]
   if not id or not p then return false end
@@ -10732,11 +10737,12 @@ end
 
 -- HUD line: what the selected soldiers carry
 function squad.kitHud(p)
-  local mk, wp = 0, 0
+  local mk, wp, cs = 0, 0, 0
   local f, sm, mi, c4, he, law, any = 0, 0, 0, 0, 0, 0, false
   for _, s in ipairs(p.deployedTroops or {}) do
     if s.selected and s.faction == 'allied' and num(s.dead, 0) == 0 then
       any = true
+      cs = cs + num(s.reconM7A3CS,0)
       wp = wp + num(s.reconM34WP,0)
       mk = mk + num(s.reconMK3A2,0)
       law = law + num(s.bazooka,0)
@@ -10747,17 +10753,18 @@ function squad.kitHud(p)
   end
   if not any then return nil end
   return string.format('G frag %d   C smoke %d   B mine %d   X C4 %d', f, sm, mi, c4)..(he>0 and '   V 40mm '..he or '')
-    ..(mk>0 and '   H MK3A2 '..mk or '')..(wp>0 and '   J M34WP '..wp or '')..(law>0 and '   L M72 '..law or '')
+    ..(mk>0 and '   H MK3A2 '..mk or '')..(wp>0 and '   J M34WP '..wp or '')
+    ..(cs>0 and '   U M7A3 CS '..cs or '')..(law>0 and '   L M72 '..law or '')
 end
 
 end
 local modalTarget, modalAction; do  -- src/ui/squad_modals.lua
 -- equipment folder layout. Left page: the items as a grid of tiles (4 a
--- row, room for 20; hover for details on the right page, click to add),
+-- row, room for 24; hover for details on the right page, click to add),
 -- then the soldier's carried slots (click to take out).
 SQ.KIT_LABEL_Y = 474
 function SQ.tileRect(i)
-  return 296 + ((i - 1) % 4) * 82, 175 + math.floor((i - 1) / 4) * 59, 78, 56
+  return 296 + ((i - 1) % 4) * 82, 175 + math.floor((i - 1) / 4) * 49, 78, 47
 end
 function SQ.slotRect(i)
   return 305 + (i - 1) * 80, 500, 70, 70

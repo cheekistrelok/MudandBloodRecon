@@ -21,6 +21,9 @@ squad.ITEMS = {
   { id = 'm34wp', name = 'M34WP', sprite = 'reconM34WP', crop = { 7, 7, 32, 30 }, bulk = 1.5, key = 'J', card = 'm34wp', ammoField = 'reconM34WP',
     desc = 'Three M34 white phosphorus grenades. Press J to throw one at the cursor. The smoke screens movement and the fire can burn friendlies. The burst alone does not make the patrol overt.',
     stats = { { 'Grenades', '3' }, { 'Smoke radius', '75 px' }, { 'Screen', '20 seconds' } } },
+  { id = 'm7a3cs', name = 'M7A3 CS', sprite = 'reconM7A3CS', crop = { 3, 7, 36, 34 }, bulk = 1.5, key = 'U', card = 'm7a3cs', ammoField = 'reconM7A3CS',
+    desc = 'Three M7A3 CS grenades. Press U to throw one at the cursor. The gas makes troops on either side choke and lose their aim. The cloud alone does not make the patrol overt.',
+    stats = { { 'Grenades', '3' }, { 'Gas radius', '75 px' }, { 'Exposure', '4 pulses over 12 s' } } },
   { id = 'smoke', name = 'Smoke grenade', sprite = 'reconSmokeM8', crop = { 3, 7, 36, 34 }, bulk = 1, key = 'C',
     desc = 'Four AN-M8 smoke grenades. Select the soldier and press C to throw one at the mouse; the '
       .. 'cloud hides movement and blocks line of sight.',
@@ -107,6 +110,7 @@ function squad.equip(soldier, d)
   end
   soldier.radio = squad.kitCount(d, 'radio')
   soldier.reconRadio = soldier.radio                 -- kept on death (vanilla clears radio): his body's radio
+  soldier.reconM7A3CS = squad.kitCount(d, 'm7a3cs') * 3
   soldier.reconM34WP = squad.kitCount(d, 'm34wp') * 3
   soldier.reconMK3A2 = squad.kitCount(d, 'mk3a2') * 3
   soldier.frags = squad.kitCount(d, 'frag') * 4      -- an item is 4 grenades
@@ -191,7 +195,7 @@ function squad.demoRoll()
 end
 
 -- in the field: a selected soldier uses an item (G frag, C smoke, B mine, X C4)
-squad.ITEM_KEYS = { g = 'frag', h = 'mk3a2', j = 'm34wp', c = 'smoke', b = 'mine', x = 'c4', v = 'he40', l = 'm72' }
+squad.ITEM_KEYS = { g = 'frag', h = 'mk3a2', j = 'm34wp', u = 'm7a3cs', c = 'smoke', b = 'mine', x = 'c4', v = 'he40', l = 'm72' }
 function squad.useItem(p, key)
   local id = squad.ITEM_KEYS[key]
   if not id or not p then return false end
@@ -355,11 +359,12 @@ end
 
 -- HUD line: what the selected soldiers carry
 function squad.kitHud(p)
-  local mk, wp = 0, 0
+  local mk, wp, cs = 0, 0, 0
   local f, sm, mi, c4, he, law, any = 0, 0, 0, 0, 0, 0, false
   for _, s in ipairs(p.deployedTroops or {}) do
     if s.selected and s.faction == 'allied' and num(s.dead, 0) == 0 then
       any = true
+      cs = cs + num(s.reconM7A3CS,0)
       wp = wp + num(s.reconM34WP,0)
       mk = mk + num(s.reconMK3A2,0)
       law = law + num(s.bazooka,0)
@@ -370,6 +375,7 @@ function squad.kitHud(p)
   end
   if not any then return nil end
   return string.format('G frag %d   C smoke %d   B mine %d   X C4 %d', f, sm, mi, c4)..(he>0 and '   V 40mm '..he or '')
-    ..(mk>0 and '   H MK3A2 '..mk or '')..(wp>0 and '   J M34WP '..wp or '')..(law>0 and '   L M72 '..law or '')
+    ..(mk>0 and '   H MK3A2 '..mk or '')..(wp>0 and '   J M34WP '..wp or '')
+    ..(cs>0 and '   U M7A3 CS '..cs or '')..(law>0 and '   L M72 '..law or '')
 end
 

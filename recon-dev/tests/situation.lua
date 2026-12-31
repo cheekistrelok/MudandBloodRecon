@@ -125,12 +125,12 @@ do
    assert(#RECON_WEAPONS==size and RECON_WEAPONS[2].tag=='m1Carbine')
  end
  local unlocks={}
- for i=1,20 do
+ for i=1,21 do
    local card=squad.drawCard(p)
    assert(card.once and not unlocks[card.id])
    unlocks[card.id]=true
  end
- assert(unlocks.m34wp and unlocks.mk3a2 and unlocks.suppressor and unlocks.extendedMags and unlocks.m203)
+ assert(unlocks.m7a3cs and unlocks.m34wp and unlocks.mk3a2 and unlocks.suppressor and unlocks.extendedMags and unlocks.m203)
  for tag,n in pairs({vcRp46=250,vcDp=47,vcPpsh41=35}) do
    local w=reconWeaponByTag[tag]
    local c=squad.CARD[tag]

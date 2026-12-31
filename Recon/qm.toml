@@ -74,11 +74,11 @@ payload = 'if "${fn}" == "table.remove" and QM_ReconPartKill then QM_ReconPartKi
 [[patches]]
 [patches.regex]
 id = "recon_mk3a2"
-name = "Recon: MK3A2 and M34WP grenade fuse effects"
+name = "Recon: MK3A2, M34WP and M7A3 CS grenade fuse effects"
 target = "includes/particlesSystem.lua"
 pattern = 'if\s*\(\s*ticle\.sprite\s*==\s*"frag"\s+or'
 position = "at"
-payload = 'if ticle.sprite == "reconMK3A2Thrown" then airBurst(foox,fooy) elseif ticle.sprite == "reconM34WPThrown" then wpBlast(foox,fooy) elseif(ticle.sprite == "frag" or'
+payload = 'if ticle.sprite == "reconMK3A2Thrown" then airBurst(foox,fooy) elseif ticle.sprite == "reconM34WPThrown" then wpBlast(foox,fooy) elseif ticle.sprite == "reconM7A3CSThrown" then blendkorperBlast(foox,fooy) elseif(ticle.sprite == "frag" or'
 
 [[patches]]
 [patches.regex]

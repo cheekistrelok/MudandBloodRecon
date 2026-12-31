@@ -29,12 +29,28 @@ do
   squad.demoThrow(1)
   assert(player.particles[1].sprite=='reconM34WPThrown' and R.tension==tension)
   assert(s.reconM34WP==2 and s.frags==0 and s.reconMK3A2==6)
+  assert(squad.CARD.m7a3cs.once and not squad.addItem(d,'m7a3cs'))
+  player.reconUnlocks.m7a3cs=true
+  assert(squad.addItem(d,'m7a3cs'))
+  squad.equip(s,d)
+  for n=3,1,-1 do
+    assert(s.reconM7A3CS==n and squad.useItem(player,'u') and s.grenadeType==1)
+    s.frags=-1
+    player.particles={{sprite='frag'}}
+    squad.demoThrow(1)
+    assert(player.particles[1].sprite=='reconM7A3CSThrown' and R.tension==tension)
+    assert(s.reconM7A3CS==n-1 and s.frags==0 and s.reconM34WP==3 and s.reconMK3A2==6)
+  end
+  for i=1,#squad.ITEMS do
+    local x,y,w,h=SQ.tileRect(i)
+    assert(y+h<SQ.KIT_LABEL_Y)
+  end
   s.frags=1
   assert(squad.useItem(player,'g'))
   s.frags=0
   player.particles={{sprite='frag'}}
   squad.demoThrow(1)
-  assert(s.frags==0 and s.reconMK3A2==6 and s.reconM34WP==2 and player.particles[1].sprite=='frag')
+  assert(s.frags==0 and s.reconMK3A2==6 and s.reconM34WP==3 and player.particles[1].sprite=='frag')
   player,love.mouse=saved,mouse
 end
 do
@@ -45,7 +61,7 @@ do
   squad.drawItem=function(g,it) items[it.id]=true end
   local g={push=function()end,pop=function()end,translate=function()end,scale=function()end,setColor=function()end,rectangle=function()end,setFont=function()end,
     printf=function(key) assert(key) keys[key]=true end}
-  local a={selected=true, faction='allied', playerControlled=1, radio=1, reconKnife=true, reconMed={dressing=3,iv=3,morphine=3,firstaid=3}, frags=3, reconMK3A2=6, reconM34WP=3, smoke=0}
+  local a={selected=true, faction='allied', playerControlled=1, radio=1, reconKnife=true, reconMed={dressing=3,iv=3,morphine=3,firstaid=3}, frags=3, reconMK3A2=6, reconM34WP=3, reconM7A3CS=3, smoke=0}
   local b={selected=true, faction='allied', playerControlled=1, radio=1, bazooka=1,reconFilm=10,reconHE40=8,reconBarKit={lens=1,beret=1,sandals=1,scope=1,eod=1}, smoke=2,reconC4=2,reconMines=1}
   local counts={}
   squad.barCounts(a,counts)
@@ -53,7 +69,7 @@ do
   assert(counts.radio==2 and counts.knife==1 and counts.frag==3 and counts.smoke==2 and counts.mine==1 and counts.c4==2)
   squad.drawKitBar(g,{deployedTroops={a,b}})
   for _,it in ipairs(squad.ITEMS) do assert(items[it.id]) end
-  assert(keys.J and counts.m34wp==3 and keys.H and counts.mk3a2==6 and keys.V and labels.x8 and keys.X and keys.P and labels.x10 and keys.G and keys.C and keys.B and labels.x2)
+  assert(keys.U and counts.m7a3cs==3 and keys.J and counts.m34wp==3 and keys.H and counts.mk3a2==6 and keys.V and labels.x8 and keys.X and keys.P and labels.x10 and keys.G and keys.C and keys.B and labels.x2)
   local old=genericMag
   genericMag=newproxy(true)
   getmetatable(genericMag).__index={getDimensions=function()return 50,50 end}
