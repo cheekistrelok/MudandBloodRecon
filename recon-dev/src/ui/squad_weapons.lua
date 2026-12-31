@@ -259,7 +259,7 @@ function SQ.statRows(tag)
     { 'Action', tostring(st.action or '?') }, { 'Magazine', tostring(st.maxAmmo or '?') .. ' rounds' },
     { 'Range', tostring(st.range or '?') }, { 'Damage', tostring(st.damage or '?') },
     { 'Rate of fire', rof }, { 'Recoil', tostring(st.recoil or '?') },
-    { 'Bulk', tostring(st.bulk or '?') }, { 'Jam chance', tostring(st.jamPercent or st.jam or '?') .. '%' },
+    { 'Bulk', tostring(st.bulk or '?') }, { 'Jam chance', tostring(st.jamPercent or '?') .. '%' },
   }
 end
 
@@ -351,7 +351,7 @@ function drawModal(g)
     g.setFont(typeFont(18))
     local rows = { { 'Action', 'semi' }, { 'Magazine', tostring(st.maxAmmo or '?') .. ' rounds' },
       { 'Range', tostring(st.range or '?') }, { 'Damage', tostring(st.damage or '?') },
-      { 'Recoil', tostring(st.recoil or '?') }, { 'Bulk', '0' }, { 'Jam chance', tostring(st.jam or '?') .. '%' } }
+      { 'Recoil', tostring(st.recoil or '?') }, { 'Bulk', '0' }, { 'Jam chance', tostring(st.jamPercent or '?') .. '%' } }
     for i, row in ipairs(rows) do
       g.print(row[1] .. ':', 668, 196 + (i - 1) * 30)
       g.print(row[2], 820, 196 + (i - 1) * 30)
@@ -392,8 +392,8 @@ function drawModal(g)
     local st = weaponStats(tag) or {}
     g.setColor(INK2[1], INK2[2], INK2[3], 1)
     g.setFont(typeFont(16))
-    g.printf(string.format('Range %s   Bulk %s   Magazine %s', tostring(st.range or '?'), tostring(st.bulk or '?'), tostring(st.maxAmmo or '?')),
-      SQ.HF.x + 300, SQ.BACK2.y + 9, SQ.HF.w - 340, 'right')
+    g.printf(string.format('Range %s   Bulk %s   Magazine %s   Jam %s%%', tostring(st.range or '?'), tostring(st.bulk or '?'), tostring(st.maxAmmo or '?'), tostring(st.jamPercent or '?')),
+      SQ.HF.x + 190, SQ.BACK2.y + 9, SQ.HF.w - 230, 'right')
     SQ.drawButton(g, SQ.BACK2, 'Back', false, inRect(mx, my, SQ.BACK2.x, SQ.BACK2.y, SQ.BACK2.w, SQ.BACK2.h))
   elseif squadModal == 'equipment' then
     g.setFont(typeFont(24))

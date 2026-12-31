@@ -174,8 +174,15 @@ do
  love.math.random=function(a,b) return a end
  assert(squad.drawCard(p).id=='ak47' and squad.drawCard(p).hand)
  assert(#RECON_WEAPONS==31)
- weaponCreator=function(w,t) w.tag=t w.range=10 w.bulk=10 w.recoil=10 end
+ weaponCreator=function(w,t) w.tag=t w.range=10 w.bulk=10 w.recoil=10 w.jam=15 end
  installWeapons()
+ for tag,percent in pairs({m16=1.4,ak47=0.8,vcVz58=0.4,vcPpsh41=0.8,vcPpsh41_71=1.8,
+                           m10revolver=0,colt1911=0.1,swedishK=0.3}) do
+   local stats=weaponStats(tag)
+   local jams=0
+   for roll=1,1000 do if roll<stats.jam then jams=jams+1 end end
+   assert(stats.jamPercent==percent and jams/10==percent,tag)
+ end
  assert(weaponStats('vcDp').magSprite=='ammoPan')
  assert(weaponStats('xm177').range==325 and weaponStats('stoner63').range==350)
  local d={}

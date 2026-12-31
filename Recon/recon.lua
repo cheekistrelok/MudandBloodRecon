@@ -5685,7 +5685,7 @@ reconVariants = {}
 RECON_WEAPONS.enemy = {
   {
     tag = 'ak47', name = 'AK-47', like = 'stg44', sound = 'reconAK47Shot',
-    mags = { { rounds = 30, tag = 'ak47' } }, defaultMag = 30,
+    mags = { { rounds = 30, tag = 'ak47', jamPercent = 0.8 } }, defaultMag = 30,
     artPrefix = 'side_', rackScale = 4,
     crop = { 2, 32, 96, 32 }, rests = { { 31, 15 }, { 84, 17 } },
     brief = 'Gas-operated 7.62x39mm assault rifle designed by Mikhail Kalashnikov and adopted by the '
@@ -6041,6 +6041,7 @@ do
         ..'early Ingrams to demonstrate his SIONICS suppressors. The .45 model took a modified '
         ..'30-round magazine from the M3 grease gun and could empty it in under two seconds.'},
     {tag='vcVz58',name='VZ 58',like=ak.like,sound=ak.sound,defaultMag=ak.defaultMag,
+      mags={{tag='vcVz58',rounds=ak.defaultMag,jamPercent=0.4}},
       recoilDelta=-3,bulkDelta=-1,crop={0,0,100,34},rests={{32,11},{82,19}},grip={56,9},
       title='Rifle, 7.62mm, VZ 58',
       text='VZ 58, 7.62mm assault rifle. Lighter than the AK-47 with less recoil.',
@@ -6050,8 +6051,8 @@ do
         ..'Both rifles fire the same 7.62x39mm cartridge, but the Czech rifle has a different '
         ..'action and its light alloy magazine will not fit the AK.'},
     {tag='vcPpsh41',name='PPSh-41',like='ppsh41',range=175,defaultMag=35,
-      mags={{tag='vcPpsh41',rounds=35,jamPercent=8,magSprite='mp40Mag'},
-            {tag='vcPpsh41_71',rounds=71,bulkDelta=2,jamPercent=18,feed='drum'}},
+      mags={{tag='vcPpsh41',rounds=35,jamPercent=0.8,magSprite='mp40Mag'},
+            {tag='vcPpsh41_71',rounds=71,bulkDelta=2,jamPercent=1.8,feed='drum'}},
       crop={1,3,70,27},rests={{11,9},{54,16}},grip={45,46},
       title='Submachine gun, 7.62mm, PPSh-41',
       text='PPSh-41, 7.62mm submachine gun. Fast firing, with a short effective range.',
@@ -6435,8 +6436,10 @@ function weaponStats(tag)
   if type(weaponCreator) ~= 'function' then return nil end
   local t = {}
   local ok = pcall(weaponCreator, t, tag)
-  local v = reconVariants[tag]
-  if v and v.magazine then t.jamPercent = v.magazine.jamPercent end
+  -- Count integer rolls in [1,1000] strictly below the native threshold.
+  if ok and type(t.jam)=='number' then
+    t.jamPercent=clamp(math.ceil(t.jam)-1,0,1000)/10
+  end
   return ok and t or nil
 end
 
@@ -8062,7 +8065,7 @@ local function drawBrief(g, w)
     { 'Action', tostring(st.action or '?') }, { 'Magazine', tostring(st.maxAmmo or '?') .. ' rounds' },
     { 'Range', tostring(st.range or '?') }, { 'Damage', tostring(st.damage or '?') },
     { 'Rate of fire', rof }, { 'Recoil', tostring(st.recoil or '?') },
-    { 'Bulk', tostring(st.bulk or '?') }, { 'Jam chance', tostring(st.jamPercent or st.jam or '?') .. '%' },
+    { 'Bulk', tostring(st.bulk or '?') }, { 'Jam chance', tostring(st.jamPercent or '?') .. '%' },
   }
   g.setFont(font(18))
   local sy = py + 352
@@ -10134,7 +10137,7 @@ function SQ.statRows(tag)
     { 'Action', tostring(st.action or '?') }, { 'Magazine', tostring(st.maxAmmo or '?') .. ' rounds' },
     { 'Range', tostring(st.range or '?') }, { 'Damage', tostring(st.damage or '?') },
     { 'Rate of fire', rof }, { 'Recoil', tostring(st.recoil or '?') },
-    { 'Bulk', tostring(st.bulk or '?') }, { 'Jam chance', tostring(st.jamPercent or st.jam or '?') .. '%' },
+    { 'Bulk', tostring(st.bulk or '?') }, { 'Jam chance', tostring(st.jamPercent or '?') .. '%' },
   }
 end
 
@@ -10226,7 +10229,7 @@ function drawModal(g)
     g.setFont(typeFont(18))
     local rows = { { 'Action', 'semi' }, { 'Magazine', tostring(st.maxAmmo or '?') .. ' rounds' },
       { 'Range', tostring(st.range or '?') }, { 'Damage', tostring(st.damage or '?') },
-      { 'Recoil', tostring(st.recoil or '?') }, { 'Bulk', '0' }, { 'Jam chance', tostring(st.jam or '?') .. '%' } }
+      { 'Recoil', tostring(st.recoil or '?') }, { 'Bulk', '0' }, { 'Jam chance', tostring(st.jamPercent or '?') .. '%' } }
     for i, row in ipairs(rows) do
       g.print(row[1] .. ':', 668, 196 + (i - 1) * 30)
       g.print(row[2], 820, 196 + (i - 1) * 30)
@@ -10267,8 +10270,8 @@ function drawModal(g)
     local st = weaponStats(tag) or {}
     g.setColor(INK2[1], INK2[2], INK2[3], 1)
     g.setFont(typeFont(16))
-    g.printf(string.format('Range %s   Bulk %s   Magazine %s', tostring(st.range or '?'), tostring(st.bulk or '?'), tostring(st.maxAmmo or '?')),
-      SQ.HF.x + 300, SQ.BACK2.y + 9, SQ.HF.w - 340, 'right')
+    g.printf(string.format('Range %s   Bulk %s   Magazine %s   Jam %s%%', tostring(st.range or '?'), tostring(st.bulk or '?'), tostring(st.maxAmmo or '?'), tostring(st.jamPercent or '?')),
+      SQ.HF.x + 190, SQ.BACK2.y + 9, SQ.HF.w - 230, 'right')
     SQ.drawButton(g, SQ.BACK2, 'Back', false, inRect(mx, my, SQ.BACK2.x, SQ.BACK2.y, SQ.BACK2.w, SQ.BACK2.h))
   elseif squadModal == 'equipment' then
     g.setFont(typeFont(24))
