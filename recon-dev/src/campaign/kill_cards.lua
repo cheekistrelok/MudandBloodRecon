@@ -98,6 +98,7 @@ for _,w in ipairs(RECON_WEAPONS.enemy) do
 end
 -- Shared permissions, independent of the weapon currently selected.
 for _,card in ipairs({
+  {id='m34wp',title='M34WP',text='Unlocks three white phosphorus grenades per equipment slot.',art={'reconM34WP',7,7,32,30}},
   {id='mk3a2',title='MK3A2',text='Unlocks three airburst grenades per equipment slot.',art={'reconMK3A2',3,7,36,34}},
   {id='scopes',title='Scopes',text='Unlocks scopes for the Mosin-Nagant, M1 Garand and M14.',art={'side_vcMosinPU',60,33,19,6}},
   {id='suppressor',title='Suppressor',text='Suppressors unlocked for compatible weapons.',art={'reconArt_reconPart_m16_supp',13,42,13,4}},

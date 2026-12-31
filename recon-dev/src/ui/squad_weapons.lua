@@ -477,7 +477,7 @@ function drawModal(g)
       g.setColor(0.30, 0.22, 0.05, 1)
       local locked=show.ribbon and not squad.RIB.has(currentPlayer(),show.ribbon)
       local needsCard=squad.itemCardLocked(show)
-      g.print(needsCard and 'Draw the MK3A2 kill card to unlock.' or locked and ('Earn '..squad.RIB.byID[show.ribbon].name..' to unlock.') or fromSlot and 'Click to take it out.' or 'Click to add it.',668,548)
+      g.print(needsCard and ('Draw the '..show.name..' kill card to unlock.') or locked and ('Earn '..squad.RIB.byID[show.ribbon].name..' to unlock.') or fromSlot and 'Click to take it out.' or 'Click to add it.',668,548)
     else
       g.setFont(typeFont(24))
       g.print('Kit', 668, 140)
