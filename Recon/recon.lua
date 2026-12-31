@@ -3886,7 +3886,7 @@ do  -- src/field/radio.lua
 -- or a living soldier next to the body of one who carried it.
 --   light (top left) ...... battery: green 50-100 %, yellow 25-49, red 0-24;
 --                           mouse over for the %; -1 % a call (-2 on high)
---   log (top right) ....... the whole conversation on a sheet of paper
+--   log (below CH) ....... the whole conversation on a sheet of paper
 --   left switch ........... power: normal / high (+10 % to get through, 2 % a call)
 --   right switch .......... off / on / retransmit (automatic relay)
 --   knobs (by the middle) . channel left / right (TOC, Hueys, Spectre, Bird
@@ -3896,7 +3896,8 @@ do  -- src/field/radio.lua
 -- high power.
 -- ---------------------------------------------------------------------------
 RADIO.S = 1.5                                  -- right side of the screen (the M map is on the left)
-RADIO.X, RADIO.Y = 1280 - math.ceil(289 * 1.5) - 16, 44
+RADIO.W, RADIO.H = 324, 119
+RADIO.X, RADIO.Y = 1280 - math.ceil(RADIO.W * RADIO.S) - 16, 10
 RADIO.channels = {
   { name = 'TOC', icon = 'reconRadio_chan1', head = 'reconRadio_tocHead', options = {
     { img = 'reconRadio_tocCheck', text = 'Radio check', call = 'check' },
@@ -4429,15 +4430,17 @@ end
 
 -- hit areas, in panel pixels
 RADIO.HIT = {
-  light = { 31, 9, 22, 22 }, log = { 238, 3, 26, 33 },
-  power = { 86, 56, 40, 36 }, mode = { 218, 45, 40, 44 },
-  knobL = { 110, 28, 34, 34 }, knobR = { 176, 28, 34, 34 },
+  light = { 46, 26, 27, 28 }, log = { 178, 86, 26, 25 },
+  power = { 84, 67, 54, 40 }, mode = { 233, 83, 61, 27 },
+  knobL = { 139, 38, 38, 45 }, knobR = { 206, 38, 38, 45 },
+  -- Extend the switches over their labels without catching channel clicks.
+  powerLever = {119,83,40,26,'power'}, retLabel = {244,76,19,8,'mode'},
 }
 function RADIO.hitAt(mx, my)
   if RADIO.logOpen then return 'logsheet' end
   for k, r in pairs(RADIO.HIT) do
     local x, y = RADIO.rp(r[1], r[2])
-    if inRect(mx, my, x, y, r[3] * RADIO.S, r[4] * RADIO.S) then return k end
+    if inRect(mx, my, x, y, r[3] * RADIO.S, r[4] * RADIO.S) then return r[5] or k end
   end
   local ch = RADIO.channels[RADIO.channel]
   for i, o in ipairs(RADIO.opts(ch)) do
@@ -4445,7 +4448,7 @@ function RADIO.hitAt(mx, my)
     if r and inRect(mx, my, r[1], r[2], r[3], r[4]) then return 'opt:' .. i end
   end
   local px, py = RADIO.rp(0, 0)
-  if inRect(mx, my, px, py, 289 * RADIO.S, 96 * RADIO.S) then return 'panel' end
+  if inRect(mx, my, px, py, RADIO.W * RADIO.S, RADIO.H * RADIO.S) then return 'panel' end
   return nil
 end
 
@@ -4454,7 +4457,7 @@ function RADIO.rowRect(i, opt)
   if not opt then return nil end
   local f, S = inkFont(14), RADIO.S
   local h = (f:getHeight() + 2) * S
-  local y = RADIO.Y + 96 * S + 10 + i * (h + 6)
+  local y = RADIO.Y + RADIO.H * S + 10 + i * (h + 6)
   return { RADIO.X, y, (f:getWidth(rowText(opt)) + 4) * S, h }
 end
 
@@ -4485,55 +4488,74 @@ function RADIO.click(p, what)
   end
 end
 
+-- PRC-25 sheet: face, then three pointers. Origins are the switch screws.
+local panel,face,levers
+local function radioSheet(g,base)
+  if panel==base then return end
+  local w,h=base:getDimensions()
+  face=g.newQuad(0,0,RADIO.W,RADIO.H,w,h)
+  levers={
+    {g.newQuad(37,136,38,24,w,h),21,8},
+    {g.newQuad(82,138,38,28,w,h),25,8},
+    {g.newQuad(124,134,34,32,w,h),20,14},
+  }
+  panel=base
+end
+
 function RADIO.draw(g, p)
   if not RADIO.open then return end
   local S = RADIO.S
   local mx, my = love.mouse.getPosition()
   local function img(name) local i = rawget(_G, name) return type(i) == 'userdata' and i or nil end
-  local function put(name, x, y)
+  local function put(name, x, y, w, h)
     local i = img(name)
     if i then
       pcall(function() i:setFilter('nearest', 'nearest') end)
       local sx, sy = RADIO.rp(x, y)
-      g.draw(i, sx, sy, 0, S, S)
+      g.draw(i, sx, sy, 0, w and S*w/i:getWidth() or S, h and S*h/i:getHeight() or S)
     end
   end
   g.push('all')
   local base = img('reconRadio_base')
   if base then
+    radioSheet(g,base)
     pcall(function() base:setFilter('nearest', 'nearest') end)
     g.setColor(0, 0, 0, 0.45)
-    g.draw(base, RADIO.X + 8, RADIO.Y + 8, 0, S, S)
+    g.draw(base, face, RADIO.X + 8, RADIO.Y + 8, 0, S, S)
     g.setColor(1, 1, 1, 1)
-    g.draw(base, RADIO.X, RADIO.Y, 0, S, S)
+    g.draw(base, face, RADIO.X, RADIO.Y, 0, S, S)
+    local function lever(index,x,y)
+      local l=levers[index]
+      local px,py=RADIO.rp(x,y)
+      g.draw(base,l[1],px,py,0,S*.83,S*.83,l[2],l[3])
+    end
+    lever(RADIO.power=='high' and 3 or 1,142,92)
+    lever(RADIO.mode,276,94)
   end
   -- battery light: blinks in the battery's colour
   if RADIO.battery > 0 and (love.timer.getTime() % 1) < 0.6 then
-    put(RADIO.battery >= 50 and 'reconRadio_light1' or (RADIO.battery >= 25 and 'reconRadio_light2' or 'reconRadio_light4'), 35, 13)
+    put(RADIO.battery >= 50 and 'reconRadio_light1' or (RADIO.battery >= 25 and 'reconRadio_light2' or 'reconRadio_light4'), 53, 33)
   end
   local dial=RADIO.channels[RADIO.channel]
   local aircraft=dial.cobra and reconCobra_body or dial.fast and reconFastJet
+  if base then
+    local jx,jy=RADIO.rp(191,72)
+    g.setColor(.44,.5,.56,1)
+    g.circle('fill',jx,jy,13*S)
+    g.setColor(1,1,1,1)
+  end
   if aircraft then
-    -- the jet on a round dial badge like the other channels' icons (no box)
-    local jx,jy=RADIO.rp(160.5,45.5)
-    g.setColor(.24,.25,.23,1)
-    g.circle('fill',jx,jy,12*S)
-    g.setColor(.12,.12,.11,1)
-    g.setLineWidth(1.5)
-    g.circle('line',jx,jy,12*S)
-    g.setLineWidth(1)
+    local jx,jy=RADIO.rp(191,72)
     local js=20*S/(dial.cobra and 255 or aircraft:getWidth())
     g.setColor(1,1,1,1)
     g.draw(aircraft,jx,jy,math.pi,js,js,aircraft:getWidth()/2,dial.cobra and 168 or aircraft:getHeight()/2)
   else
-    put(RADIO.channels[RADIO.channel].icon,145,33)
+    put(dial.icon,175.5,59.5)
   end
-  put(RADIO.power == 'high' and 'reconRadio_power2' or 'reconRadio_power1', 83, 52)
-  put('reconRadio_mode' .. RADIO.mode, 215, 39)
-  put('reconRadio_logIcon', 240, 5)
+  put('reconRadio_logIcon',182,87,18,22)
   -- the channel's list
   local ch = RADIO.channels[RADIO.channel]
-  local hy = RADIO.Y + 96 * S + 10
+  local hy = RADIO.Y + RADIO.H * S + 10
   g.setFont(inkFont(14))
   g.setColor(0.05, 0.05, 0.05, 1)
   g.print(heading(ch), RADIO.X + 2*S, hy + S, 0, S, S)
@@ -4572,7 +4594,7 @@ function RADIO.draw(g, p)
   end
   -- the call and its answer, under the list
   if RADIO.popup then
-    local pw = math.ceil(289 * S)
+    local pw = math.ceil(RADIO.W * S)
     local px, py = RADIO.X, last[2] + last[4] + 30
     local f = font(16)
     local lines = {}

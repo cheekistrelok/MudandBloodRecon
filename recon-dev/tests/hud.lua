@@ -69,6 +69,38 @@ do
       check()
     end
   end
+  for _,point in ipairs({
+    {59,39,'light'},{191,98,'log'},{158,63,'knobL'},{225,63,'knobR'},
+    {142,92,'power'},{97,71,'power'},{105,101,'power'},
+    {276,94,'mode'},{250,79,'mode'},{241,89,'mode'},{240,104,'mode'},
+    {322,112,'panel'},{191,72,'panel'}
+  }) do
+    assert(RADIO.hitAt(RADIO.rp(point[1],point[2]))==point[3],point[3])
+  end
+  local oldBase,oldPower=reconRadio_base,RADIO.power
+  reconRadio_base=newproxy(true)
+  getmetatable(reconRadio_base).__index={getDimensions=function() return 344,199 end,setFilter=noop}
+  local quads,parts=0,{}
+  g.newQuad=function(x,y,w,h,sw,sh)
+    assert(x+w<=sw and y+h<=sh)
+    quads=quads+1
+    return x
+  end
+  g.draw=function(img,q,x,y)
+    if img==reconRadio_base then parts[#parts+1]={q,x,y} end
+  end
+  g.circle=noop
+  for pos=1,3 do
+    parts={}
+    RADIO.power,RADIO.mode=pos==1 and 'normal' or 'high',pos
+    RADIO.draw(g,{})
+    assert(quads==4 and #parts==4 and parts[2][1]==0)
+    assert(parts[3][1]==(pos==1 and 37 or 124) and parts[4][1]==({37,82,124})[pos])
+    for i,key in ipairs({'power','mode'}) do
+      assert(RADIO.hitAt(parts[i+2][2],parts[i+2][3])==key)
+    end
+  end
+  reconRadio_base,RADIO.power=oldBase,oldPower
   RADIO.battery,RADIO.mode=battery,mode
   RADIO.open,RADIO.channel,RADIO.sp=oldOpen,oldChannel,oldSp
   inkFont,font,outlinedText,love.mouse=oldInk,oldFont,oldText,oldMouse
