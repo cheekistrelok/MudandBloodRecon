@@ -5737,6 +5737,12 @@ RECON_WEAPONS.extra = {
   {
     tag = 'tommy', name = 'Thompson', vanilla = true, unlock = 1, artPrefix = 'side_',
     rackScale = 5, crop = { 26, 40, 69, 21 }, rests = { { 15, 8 }, { 56, 17 } },
+    like = 'tommy',
+    attach = { { key = 'stock', label = 'Stock', options = {
+      { id = 'none', name = 'Standard' },
+      { id = 'cut', name = 'Cut-down', completeSide = true, topStart = 51,
+        crop = { 1, 2, 50, 21 }, recoil = 2, bulk = -2 },
+    } } },
     title = 'Submachine gun, cal .45, Thompson M1A1',
     text = 'Thompson M1A1, .45 caliber submachine gun. Heavy, but it hits hard and fires fast.',
     brief = 'The "Tommy gun", designed by John T. Thompson and made by Auto-Ordnance. The simplified '
@@ -6205,7 +6211,7 @@ function registerVariant(tag, v)
 end
 
 -- draws a magazine sprite and attachment layers into one new image
-local function layered(base, layers, topRows)
+local function layered(base, layers, topRows, topStart)
   local w, h = base:getDimensions()
   local c = love.graphics.newCanvas(w, h)
   love.graphics.push('all')
@@ -6214,9 +6220,10 @@ local function layered(base, layers, topRows)
   love.graphics.origin()
   love.graphics.setBlendMode('alpha')
   love.graphics.setColor(1, 1, 1, 1)
-  if topRows then
-    -- Preserve the grip and canvas. RPD barrel rows 66-77 become 66-68.
-    love.graphics.setScissor(0,0,w,topRows)
+  if topRows or topStart then
+    -- Trim a barrel or stock without moving the grip on the canvas.
+    local y = topStart or 0
+    love.graphics.setScissor(0,y,w,(topRows or h)-y)
   end
   love.graphics.draw(base, 0, 0)
   for _, l in ipairs(layers) do
@@ -6248,7 +6255,7 @@ local function buildArt(tag, v)
         local l = o.layer and rawget(_G, prefix .. o.layer)
         if type(l) == 'userdata' then layers[#layers + 1] = { image = l, region = o.region } end
       end
-      local ok, img = pcall(layered, base, layers, topRows)
+      local ok, img = pcall(layered, base, layers, topRows, first and first.topStart)
       rawset(_G, prefix .. tag, ok and img or base)
       if not ok then log('could not draw ' .. prefix .. tag .. ': ' .. tostring(img)) end
     end
@@ -6394,18 +6401,19 @@ function weaponArt(w, tag)
   local q = w.quads[tag]
   if not q or q.img ~= img then
     pcall(function() img:setFilter('nearest', 'nearest') end)
-    local x0, x1 = w.crop[1], w.crop[1] + w.crop[3]
     local v = reconVariants[tag]
+    local crop = (v and v.opts[1] and v.opts[1].crop) or w.crop
+    local x0, x1 = crop[1], crop[1] + crop[3]
     for _, o in ipairs(v and v.opts or {}) do
       if o.cropX then x0 = math.min(x0, o.cropX) end
       if o.cropLeft then x0 = o.cropLeft end
       if o.cropRight then x1 = o.cropRight end
     end
     local iw, ih = img:getDimensions()
-    q = { img = img, quad = love.graphics.newQuad(x0, w.crop[2], x1 - x0, w.crop[4], iw, ih), w = x1 - x0 }
+    q = { img = img, quad = love.graphics.newQuad(x0, crop[2], x1 - x0, crop[4], iw, ih), w = x1 - x0, h = crop[4] }
     w.quads[tag] = q
   end
-  return img, q.quad, q.w, w.crop[4]
+  return img, q.quad, q.w, q.h
 end
 
 end
@@ -9668,7 +9676,7 @@ end
 squad.AMMO.RIGHT, squad.AMMO.LEFT, squad.AMMO.SIDE_SCALE = { -6, 20 }, { 16, -4 }, 0.6
 -- where the left hand holds each primary's side sprite (pixels of its 100x100
 -- canvas): by the middle of the weapon, not the grip (it is empty)
-squad.AMMO.GRIP = { bar={51,48},shotgun={54,48},browningAuto5={54,8},swedishK={40,10},swedishK_supp={51,10},mac10_supp={48,20},m1Carbine={58,48},m2CarbineA1={58,48},m16 = { 50, 47 }, ak47 = { 50, 49 }, tommy = { 62, 48 }, m3 = { 64, 52 }, m60 = { 50, 56 },
+squad.AMMO.GRIP = { bar={51,48},shotgun={54,48},browningAuto5={54,8},swedishK={40,10},swedishK_supp={51,10},mac10_supp={48,20},m1Carbine={58,48},m2CarbineA1={58,48},m16 = { 50, 47 }, ak47 = { 50, 49 }, tommy = { 62, 48 }, tommy_cut = { 37, 10 }, m3 = { 64, 52 }, m60 = { 50, 56 },
   m14 = { 50, 49 }, xm177 = { 50, 49 }, stoner63 = { 50, 48 } }
 for _,w in ipairs(RECON_WEAPONS.enemy) do squad.AMMO.GRIP[w.tag]=w.grip or {50,49} end
 squad.AMMO.SHOOT = { aim = true, fire = true }         -- states drawn in the pistol pose
