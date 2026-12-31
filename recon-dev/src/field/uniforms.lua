@@ -80,7 +80,7 @@ MEN.RANGER = {
   pinCover={0,472,80,68}, mortar2={80,472,80,62}, mortar3={160,472,78,62} }
 -- the game's other states, drawn with these frames
 MEN.SAME = { fire = 'aim', proneFire = 'proneAim', reload10 = 'reload8', attack2 = 'attack3', attack4 = 'attack1',
-  flare5 = 'flare3', flare6 = 'flare2', flare7 = 'flare1', bazooka1 = 'faustFired', bazooka2 = 'faustToss',
+  flare5 = 'flare3', flare6 = 'flare2', flare7 = 'flare1', bazooka1 = 'faustFired', bazooka2 = 'aim',
   bazooka3 = 'faustToss' }
 -- ... and what the enemy does in states he has no frame of his own for
 MEN.LIKE = { analyze = 'parry', brief = 'parry', point = 'fragThrow3', faustFired = 'aim', bazooka = 'aim',
@@ -162,9 +162,15 @@ function MEN.rangers(names)
     if img then squad.GREEN[name] = img end
   end
   -- Native drawing uses a pack overlay but embeds the tube in both firing poses.
-  -- The session restores all three vanilla sprites on exit.
+  -- Native AI drops emptyFaust for the LAW and emptyImprovedFaust for the RPG.
+  -- Centre both for spinning debris and omit the RPG warhead. Session-only aliases.
+  local law = MEN.cut('reconLawPack', {tube={15,21,70,19}})
+  local rpg = MEN.cut('top_reconRPG2', {tube={39,48,11,40}})
+  if law then squad.GREEN.emptyFaust=law.tube end
+  if rpg then squad.GREEN.emptyImprovedFaust=rpg.tube end
+  squad.GREEN.allied_bazooka3=men.faustToss
   for key, asset in pairs({pack_zook='reconLawPack', allied_bazooka='reconLawReady',
-                           allied_bazookaFired='reconLawFired'}) do
+                           allied_bazookaFired='reconLawFired', allied_bazooka2='reconLawFired'}) do
     local sprite = rawget(_G, asset)
     if type(sprite) == 'userdata' then squad.GREEN[key] = sprite end
   end

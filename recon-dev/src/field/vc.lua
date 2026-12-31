@@ -29,7 +29,10 @@ function squad.VC.hidePinnedGuns(p)
   for _, s in ipairs(p and p.deployedTroops or {}) do
     local w = s.weapon
     -- Suppress only the native pack during rendering. The AI owns the charge.
-    if s.reconRPG and s.improvedFaust>0 and top_reconRPG2 and alive(s) then
+    -- The charge is spent before the firing frame. Keep the launcher
+    -- through bazooka2 until native AI emits the spent tube in bazooka3.
+    if s.reconRPG and (s.improvedFaust>0 or (s.state=='bazooka2' and s.improvedFaustFired==1))
+      and top_reconRPG2 and alive(s) then
       swapped[#swapped+1]={s,'improvedFaust',s.improvedFaust}
       s.improvedFaust=0
       s.reconDrawRPG=true
@@ -79,7 +82,7 @@ function squad.VC.drawPinned(p)
       g.push()
       g.translate(s.x,s.y)
       g.rotate(s.rotation)
-      if s.state=='bazooka1' then
+      if s.state=='bazooka1' or s.state=='bazooka2' then
         -- Align the tube with the two grips on the modular aim frame.
         g.draw(top_reconRPG2,-6,4,math.rad(166),1,1,44.5,64)
       else

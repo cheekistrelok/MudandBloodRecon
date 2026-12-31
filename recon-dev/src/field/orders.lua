@@ -121,6 +121,9 @@ function O.fireLAW(p)
       else
         zooking(s,x,y)
         s.bazooka=0
+        -- zooking already fired. Enter only the native post-shot and toss
+        -- states, never bazooka1 (which would launch a second projectile).
+        s.state,s.stateTimer,s.improvedFaustFired='bazooka2',1,0
         R.tension=squad.QRF.TENSION
         if R.mission then R.mission.engaged=true end
         return

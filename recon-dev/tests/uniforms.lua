@@ -64,7 +64,26 @@ do
   for _,st in ipairs({'idle','aim','fire','dead','deadBBQ','buringMan1','pinned','reload10','mortar3','crew'}) do names[#names+1]='allied_'..st end
   squad.GREEN={}
   reconLawPack,reconLawReady,reconLawFired=img('pack'),img('ready'),img('fired')
+  top_reconRPG2=img('RPG')
   MEN.rangers(names)
+  assert(squad.GREEN.allied_bazooka2==reconLawFired and squad.GREEN.allied_bazooka3)
+  assert(squad.GREEN.emptyFaust:getWidth()==70 and squad.GREEN.emptyImprovedFaust:getHeight()==40)
+  assert(reconNVA_bazooka2==reconNVA_aim and reconNVA_bazooka3~=reconNVA_aim)
+  local shooter={tag='reconNVA',reconRPG=true,flagged=5,onFire=0,rotation=0,x=10,y=20}
+  local patrol={deployedTroops={shooter}}
+  for _,state in ipairs({'idle','bazooka1','bazooka2','bazooka3'}) do
+    local charge=(state=='idle' or state=='bazooka1') and 1 or 0
+    shooter.state,shooter.improvedFaust,shooter.improvedFaustFired=state,charge,state=='bazooka2' and 1 or 0
+    local swaps=V.hidePinnedGuns(patrol)
+    drawn={} V.drawPinned(patrol)
+    if state=='bazooka3' then assert(#drawn==0 and #swaps==0)
+    else
+      assert(#drawn==1 and drawn[1][1]==top_reconRPG2 and drawn[1][2]==(state=='idle' and 0 or -6))
+      assert(swaps[1][3]==charge)
+      shooter.improvedFaust,shooter.reconDrawRPG=charge,nil
+    end
+  end
+  top_reconRPG2=nil
   assert(squad.GREEN.pack_zook==reconLawPack and squad.GREEN.allied_bazooka==reconLawReady
     and squad.GREEN.allied_bazookaFired==reconLawFired)
   reconLawPack,reconLawReady,reconLawFired=nil,nil,nil

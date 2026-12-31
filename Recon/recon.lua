@@ -13620,7 +13620,10 @@ function squad.VC.hidePinnedGuns(p)
   for _, s in ipairs(p and p.deployedTroops or {}) do
     local w = s.weapon
     -- Suppress only the native pack during rendering. The AI owns the charge.
-    if s.reconRPG and s.improvedFaust>0 and top_reconRPG2 and alive(s) then
+    -- The charge is spent before the firing frame. Keep the launcher
+    -- through bazooka2 until native AI emits the spent tube in bazooka3.
+    if s.reconRPG and (s.improvedFaust>0 or (s.state=='bazooka2' and s.improvedFaustFired==1))
+      and top_reconRPG2 and alive(s) then
       swapped[#swapped+1]={s,'improvedFaust',s.improvedFaust}
       s.improvedFaust=0
       s.reconDrawRPG=true
@@ -13670,7 +13673,7 @@ function squad.VC.drawPinned(p)
       g.push()
       g.translate(s.x,s.y)
       g.rotate(s.rotation)
-      if s.state=='bazooka1' then
+      if s.state=='bazooka1' or s.state=='bazooka2' then
         -- Align the tube with the two grips on the modular aim frame.
         g.draw(top_reconRPG2,-6,4,math.rad(166),1,1,44.5,64)
       else
@@ -13969,7 +13972,7 @@ MEN.RANGER = {
   pinCover={0,472,80,68}, mortar2={80,472,80,62}, mortar3={160,472,78,62} }
 -- the game's other states, drawn with these frames
 MEN.SAME = { fire = 'aim', proneFire = 'proneAim', reload10 = 'reload8', attack2 = 'attack3', attack4 = 'attack1',
-  flare5 = 'flare3', flare6 = 'flare2', flare7 = 'flare1', bazooka1 = 'faustFired', bazooka2 = 'faustToss',
+  flare5 = 'flare3', flare6 = 'flare2', flare7 = 'flare1', bazooka1 = 'faustFired', bazooka2 = 'aim',
   bazooka3 = 'faustToss' }
 -- ... and what the enemy does in states he has no frame of his own for
 MEN.LIKE = { analyze = 'parry', brief = 'parry', point = 'fragThrow3', faustFired = 'aim', bazooka = 'aim',
@@ -14051,9 +14054,15 @@ function MEN.rangers(names)
     if img then squad.GREEN[name] = img end
   end
   -- Native drawing uses a pack overlay but embeds the tube in both firing poses.
-  -- The session restores all three vanilla sprites on exit.
+  -- Native AI drops emptyFaust for the LAW and emptyImprovedFaust for the RPG.
+  -- Centre both for spinning debris and omit the RPG warhead. Session-only aliases.
+  local law = MEN.cut('reconLawPack', {tube={15,21,70,19}})
+  local rpg = MEN.cut('top_reconRPG2', {tube={39,48,11,40}})
+  if law then squad.GREEN.emptyFaust=law.tube end
+  if rpg then squad.GREEN.emptyImprovedFaust=rpg.tube end
+  squad.GREEN.allied_bazooka3=men.faustToss
   for key, asset in pairs({pack_zook='reconLawPack', allied_bazooka='reconLawReady',
-                           allied_bazookaFired='reconLawFired'}) do
+                           allied_bazookaFired='reconLawFired', allied_bazooka2='reconLawFired'}) do
     local sprite = rawget(_G, asset)
     if type(sprite) == 'userdata' then squad.GREEN[key] = sprite end
   end
@@ -18522,6 +18531,9 @@ function O.fireLAW(p)
       else
         zooking(s,x,y)
         s.bazooka=0
+        -- zooking already fired. Enter only the native post-shot and toss
+        -- states, never bazooka1 (which would launch a second projectile).
+        s.state,s.stateTimer,s.improvedFaustFired='bazooka2',1,0
         R.tension=squad.QRF.TENSION
         if R.mission then R.mission.engaged=true end
         return
