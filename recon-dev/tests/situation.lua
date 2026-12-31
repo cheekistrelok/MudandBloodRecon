@@ -50,6 +50,7 @@ do
    for _,slot in ipairs(w.attach or {}) do args[#args+1]=1 end
    assert(roll('counter',unpack(args))==w.tag)
  end
+ local baseline={}
  local function check(unit)
    local pool,total=T.distribution(unit,p)
    local shares,offset={},0
@@ -70,7 +71,27 @@ do
      sum=sum+row[2]
    end
    assert(math.abs(sum-100)<.00001)
-   if unit=='sniper' or unit=='counter' then return end
+   local q=p.reconSituation.vcWeaponStatus
+   if unit=='sniper' then assert(shares.vcMosinPU==89.1 and shares.vcSvd==9.9) return end
+   if unit=='counter' then assert(shares.vcMat49s==70) return end
+   if q>0 then
+     local base=baseline[unit]
+     local auto={ak47=true,vcVz58=true,tommy=true,vcPps43=true,vcMat49=true,
+       vcPpsh41=true,madsen=true,vcRpd=true,vcDp=true,vcRp46=true}
+     local weight=0
+     for tag,n in pairs(base) do
+       if tag~='american' then weight=weight+n*(auto[tag] and 1+q/100 or 1) end
+     end
+     for tag,n in pairs(base) do
+       if tag~='american' then
+         local expected=99*n*(auto[tag] and 1+q/100 or 1)/weight
+         assert(math.abs(shares[tag]-expected)<=100/total,unit..' '..tag)
+       end
+     end
+     assert(shares.ak47>base.ak47 and shares.vcSks<base.vcSks)
+     return
+   end
+   baseline[unit]=shares
    if unit~='commander' then
      assert(shares.vcPpsh41==3 and shares.madsen==1)
      assert(shown['PPSh-41 (35 rds)']==1.5 and shown['PPSh-41 (71 rds)']==1.5)
@@ -81,11 +102,11 @@ do
    else assert(math.abs(shares.ak47-90*89790/172060)<.00001) end
    if unit=='lfvc' or unit=='daccong' then
      assert(not shares.vcRpd and not shares.vcDp and not shares.vcRp46)
-     local expected=8*(1-math.min(100,p.reconSituation.vcWeaponStatus)/100)
+     local expected=8
      assert((shares.vcMusket or 0)==expected and (shares.vcBaikal or 0)==expected)
    end
  end
- for _,quality in ipairs({150,50,0}) do
+ for _,quality in ipairs({0,1,50,100,150,0}) do
    p.reconSituation.vcWeaponStatus=quality
    for _,unit in ipairs(squad.VC.units) do check(unit.id) end
  end

@@ -2,7 +2,7 @@
 local situationRules={
   {'vcSupplyStatus','Readiness','Changes starting and maximum health for each enemy soldier, and adds 1 to his combat skill per %.','Fresh supplies arrived at enemy camps.'},
   {'vcTroopStatus','Troop strength','Changes the number of men available to the quick reaction force.','New recruits have reached the district.'},
-  {'vcWeaponStatus','Weapon quality','Each point adds a 1% chance to replace a musket or SxS shotgun with a Mosin rifle.','A shipment of new equipment crossed the border.'},
+  {'vcWeaponStatus','Weapon quality','Each point adds 1% to automatic weapon weights for VC and NVA. Sniper, Counter-LURP and random US rolls stay fixed.','A shipment of new equipment crossed the border.'},
   {'vcCommsStatus','Communications','Changes how often enemy commanders issue orders.','New relay stations are on the air.'},
   {'vcRoadStatus','HCM trail','Changes how quickly enemy reinforcements arrive after a call.','Crews have reopened sections of the trail.'},
   {'vcVehicleStatus','Vehicle fleet','Raises the chance of another BTR-152 or ZIL-151 on later QRF calls. A road and eight available troops are required.','Fuel deliveries have increased across the district.'}
@@ -34,7 +34,7 @@ function situationRules.memo(p)
     text=row[4]..' Enemy '..row[2]:lower()..' increased by '..delta..'%. Review Tactical situation in the intel folder.',
     options=M.ack()})
 end
--- Named captures have fixed shares per thousand on all ordinary rolls.
+-- Named captures have base shares per thousand on all ordinary rolls.
 -- Only VC weapons share the remainder after RPG and Local Force exclusions.
 local captures={{'m1Carbine',143},{'tommy',99},{'m1',47}}
 local regular={
@@ -55,6 +55,38 @@ local nva={
 }
 local cache={}
 
+-- Classify the primary before rolling its cosmetic or magazine variants.
+-- Both the VC and NVA tables use these tags. No native game globals are
+-- needed when the intelligence folder is opened before the first mission.
+local automatic={
+  ak47=true,vcVz58=true,tommy=true,vcPps43=true,vcMat49=true,
+  vcPpsh41=true,madsen=true,vcRpd=true,vcDp=true,vcRp46=true
+}
+local function applyQuality(pool,quality)
+  local available,weighted=0,0
+  for _,entry in ipairs(pool) do
+    if entry[1]~='american' then
+      available=available+entry[2]
+      if automatic[entry[1]] then entry[2]=entry[2]*(1+quality/100) end
+      weighted=weighted+entry[2]
+    end
+  end
+  -- Round cumulative boundaries so the integer roll retains its original
+  -- total and the separate US wildcard keeps exactly the same probability.
+  local cumulative,issued=0,0
+  for _,entry in ipairs(pool) do
+    if entry[1]~='american' then
+      cumulative=cumulative+entry[2]
+      local boundary=math.floor(available*cumulative/weighted+.5)
+      entry[2]=boundary-issued
+      issued=boundary
+    end
+  end
+  for i=#pool,1,-1 do
+    if pool[i][2]==0 then table.remove(pool,i) end
+  end
+end
+
 -- Reserve named shares first. Scale the remaining historical weights as a
 -- group so exclusions never change a reserved share. Tickets per thousand.
 function situationRules.distribution(unit,p)
@@ -63,7 +95,7 @@ function situationRules.distribution(unit,p)
   if unit=='daccong' then unit='lfvc' end
   local localForce=unit=='lfvc'
   local army=unit=='nva'
-  local quality=army and 0 or math.min(100,situationRules.value('vcWeaponStatus',p))
+  local quality=situationRules.value('vcWeaponStatus',p)
   local pool=cache[unit]
   if pool and pool.quality==quality then return pool,pool.total end
   local fixed,remaining={},1000
@@ -102,18 +134,7 @@ function situationRules.distribution(unit,p)
   for _,e in ipairs(fixed) do
     pool[#pool+1]={e[1],e[2]*weight/divisor}
   end
-  local upgraded,mosin=0
-  for i=#pool,1,-1 do
-    local e=pool[i]
-    if e[1]=='vcMosin' then mosin=e end
-    if e[1]=='vcMusket' or e[1]=='vcBaikal' then
-      local n=math.floor(e[2]*quality/100+.5)
-      upgraded=upgraded+n
-      e[2]=e[2]-n
-      if e[2]==0 then table.remove(pool,i) end
-    end
-  end
-  mosin[2]=mosin[2]+upgraded
+  if quality>0 then applyQuality(pool,quality) end
   cache[unit]=pool
   return pool,pool.total
 end

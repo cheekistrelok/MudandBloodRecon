@@ -365,9 +365,9 @@ function I.drawDossier(g, p, hot)
         rect(g, faint, x + 10, yy + step - 3, 550, 1, .35)
         yy = yy + step
       end
-      if u.id~='counter' and u.id~='sniper' and u.id~='nva' then
+      if u.id~='counter' and u.id~='sniper' then
         local quality=math.floor(squad.STRAT.value('vcWeaponStatus',p))
-        intelLabel(g,'Weapon quality +'..quality..'%.',x+10,yy+6,560,12,faint,'left',true)
+        intelLabel(g,'Weapon quality +'..quality..'%  /  Automatic weapon weight x'..string.format('%.2f',1+quality/100),x+10,yy+6,560,12,faint,'left',true)
       end
       return yy
     end, 12)
