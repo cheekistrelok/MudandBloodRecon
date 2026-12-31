@@ -4534,7 +4534,7 @@ function RADIO.draw(g, p)
   end
   -- battery light: blinks in the battery's colour
   if RADIO.battery > 0 and (love.timer.getTime() % 1) < 0.6 then
-    put(RADIO.battery >= 50 and 'reconRadio_light1' or (RADIO.battery >= 25 and 'reconRadio_light2' or 'reconRadio_light4'), 53, 33)
+    put(RADIO.battery >= 50 and 'reconRadio_light1' or (RADIO.battery >= 25 and 'reconRadio_light2' or 'reconRadio_light4'), 53, 32, 11, 11)
   end
   local dial=RADIO.channels[RADIO.channel]
   local aircraft=dial.cobra and reconCobra_body or dial.fast and reconFastJet
