@@ -67,7 +67,8 @@ function squad.VC.drawPinned(p)
       if tag and tag:match('ReconPin$') then tag=tag:gsub('ReconPin$','') end
       local top = tag and rawget(_G,'top_'..tag)
       if type(top)=='userdata' then
-        local mid=squad.VC.topCentre[tag] or squad.AMMO.GRIP[tag] or {top:getWidth()/2,top:getHeight()/2}
+        local base=reconVariants[tag] and reconVariants[tag].base.tag or tag
+        local mid=squad.VC.topCentre[base] or squad.AMMO.GRIP[base] or {top:getWidth()/2,top:getHeight()/2}
         local c,sn=math.cos(rot),math.sin(rot)
         g.draw(top,s.x-15*sn,s.y+15*c,rot+math.pi/2,1,1,mid[1],mid[2])
       end

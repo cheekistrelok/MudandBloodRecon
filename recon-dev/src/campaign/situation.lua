@@ -45,7 +45,7 @@ local regular={
   {'vcPps43',110},{'vcMat49',110}, -- remaining unlabelled 2.2%
 }
 local machineGun={vcRpd=true,vcDp=true,vcRp46=true}
-local sniper={{'vcMosinPU',90},{'vcSvd',10}}
+local sniper={{'vcMosinPU',891},{'vcSvd',99},{'american',10}}
 local counter={{'vcMat49s',70},{'american',30}}
 -- NVA infantry: ten tickets per weapon in the 17,206-weapon sample
 -- so the 47 scoped rifles split exactly 90/10 without rounding.
@@ -55,39 +55,66 @@ local nva={
 }
 local cache={}
 
--- Both the dossier and the actual issue roll read these same weights.
+-- Reserve named shares first. Scale the remaining historical weights as a
+-- group so exclusions never change a reserved share. Tickets per thousand.
 function situationRules.distribution(unit,p)
-  if unit=='nva' then return nva,172060 end
-  if unit=='sniper' then return sniper,100 end
+  if unit=='sniper' then return sniper,1000 end
   if unit=='counter' then return counter,100 end
-  local group=(unit=='lfvc' or unit=='daccong') and 'local' or 'regular'
-  local quality=math.min(100,situationRules.value('vcWeaponStatus',p))
-  local pool=cache[group]
-  if not pool or pool.quality~=quality then
-    pool={quality=quality,total=0}
-    local upgrade=math.floor(245*quality/100+.5)
-    for _,entry in ipairs(regular) do
-      local tag,n=entry[1],entry[2]
-      if group~='local' or not machineGun[tag] then
-        if tag=='vcMusket' or tag=='vcBaikal' then n=n-upgrade
-        elseif tag=='vcMosin' then n=n+2*upgrade end
-        if n>0 then
-          pool[#pool+1]={tag,n}
-          pool.total=pool.total+n
-        end
-      end
-    end
-    -- Use a common integer denominator to keep both the chart percentages
-    -- and the relative VC weights exact, even when LMGs are excluded.
-    local vcTotal,remaining=pool.total,1000
-    for _,entry in ipairs(captures) do remaining=remaining-entry[2] end
-    for _,entry in ipairs(pool) do entry[2]=entry[2]*remaining end
-    for _,entry in ipairs(captures) do
-      pool[#pool+1]={entry[1],entry[2]*vcTotal}
-    end
-    pool.total=vcTotal*1000
-    cache[group]=pool
+  if unit=='daccong' then unit='lfvc' end
+  local localForce=unit=='lfvc'
+  local army=unit=='nva'
+  local quality=army and 0 or math.min(100,situationRules.value('vcWeaponStatus',p))
+  local pool=cache[unit]
+  if pool and pool.quality==quality then return pool,pool.total end
+  local fixed,remaining={},1000
+  local function reserve(tag,n)
+    fixed[#fixed+1]={tag,n}
+    remaining=remaining-n
   end
+  reserve('american',10)
+  if not army then
+    for _,e in ipairs(captures) do reserve(e[1],e[2]) end
+  end
+  if localForce or unit=='rfvc' or unit=='mfvc' or army then
+    reserve('vcPpsh41',30)
+    reserve('madsen',10)
+  end
+  if unit=='mfvc' or army then reserve('vcVz58',50) end
+  if localForce then
+    reserve('vcMusket',80)
+    reserve('vcBaikal',80)
+  end
+
+  pool={quality=quality}
+  local weight=0
+  for _,e in ipairs(army and nva or regular) do
+    local tag=e[1]
+    if not (localForce and (machineGun[tag] or tag=='vcMusket' or tag=='vcBaikal')) then
+      pool[#pool+1]={tag,e[2]}
+      weight=weight+e[2]
+    end
+  end
+  -- NVA shares are whole percentages. Reduce the denominator to keep
+  -- the AK-only rifle grenade roll within the signed integer range.
+  local divisor=army and 10 or 1
+  pool.total=weight*1000/divisor
+  for _,e in ipairs(pool) do e[2]=e[2]*remaining/divisor end
+  for _,e in ipairs(fixed) do
+    pool[#pool+1]={e[1],e[2]*weight/divisor}
+  end
+  local upgraded,mosin=0
+  for i=#pool,1,-1 do
+    local e=pool[i]
+    if e[1]=='vcMosin' then mosin=e end
+    if e[1]=='vcMusket' or e[1]=='vcBaikal' then
+      local n=math.floor(e[2]*quality/100+.5)
+      upgraded=upgraded+n
+      e[2]=e[2]-n
+      if e[2]==0 then table.remove(pool,i) end
+    end
+  end
+  mosin[2]=mosin[2]+upgraded
+  cache[unit]=pool
   return pool,pool.total
 end
 
@@ -97,9 +124,12 @@ function situationRules.roll(unit)
   for _,entry in ipairs(pool) do
     roll=roll-entry[2]
     if roll<=0 then
-      if entry[1]~='american' then return entry[1] end
-      local i=love.math.random(0,#RECON_WEAPONS.extra)
-      return i==0 and RECON_WEAPONS.base.tag or RECON_WEAPONS.extra[i].tag
+      local tag=entry[1]
+      if tag=='american' then
+        local i=love.math.random(0,#RECON_WEAPONS.extra)
+        tag=i==0 and RECON_WEAPONS.base.tag or RECON_WEAPONS.extra[i].tag
+      end
+      return squad.enemyWeapon(tag)
     end
   end
 end

@@ -7,7 +7,7 @@ do
   local g={push=function()end,pop=function()end,translate=function()end,scale=function()end,setColor=function()end,rectangle=function()end,setFont=function()end,
     printf=function(key) assert(key) keys[key]=true end}
   local a={selected=true, faction='allied', playerControlled=1, radio=1, reconKnife=true, reconMed={dressing=3,iv=3,morphine=3,firstaid=3}, frags=3, smoke=0}
-  local b={selected=true, faction='allied', playerControlled=1, radio=1, reconFilm=10,reconHE40=8,reconBarKit={lens=1,beret=1,sandals=1,scope=1,eod=1}, smoke=2,reconC4=2,reconMines=1}
+  local b={selected=true, faction='allied', playerControlled=1, radio=1, bazooka=1,reconFilm=10,reconHE40=8,reconBarKit={lens=1,beret=1,sandals=1,scope=1,eod=1}, smoke=2,reconC4=2,reconMines=1}
   local counts={}
   squad.barCounts(a,counts)
   squad.barCounts(b,counts)

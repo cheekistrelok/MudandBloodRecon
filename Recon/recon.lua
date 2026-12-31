@@ -6290,8 +6290,7 @@ function squad.checkSetup(w,cfg)
   end
 end
 
-function reconBuild(w, cfg)
-  squad.checkSetup(w,cfg)
+local function buildSetup(w, cfg)
   local magTag = variantTag(w, cfg.rounds)
   local tag, opts, rounds = magTag, {}, cfg.rounds
   for _, slot in ipairs(w.attach or {}) do
@@ -6329,6 +6328,25 @@ function reconBuild(w, cfg)
     buildArt(tag, v)
   end
   return tag
+end
+
+function reconBuild(w,cfg)
+  squad.checkSetup(w,cfg)
+  return buildSetup(w,cfg)
+end
+
+-- Enemy gear is independent of the player's rank and attachment cards.
+-- Roll each slot uniformly, including its standard option. Explicit
+-- specialist tags (Mosin PU and MAT-49S) are already complete weapons.
+function squad.enemyWeapon(tag)
+  local w=reconWeaponByTag[tag]
+  if not w or (not w.attach and #(w.mags or {})<2) then return tag end
+  local cfg={rounds=w.defaultMag}
+  if w.mags and #w.mags>1 then cfg.rounds=w.mags[love.math.random(1,#w.mags)].rounds end
+  for _,slot in ipairs(w.attach or {}) do
+    cfg[slot.key]=slot.options[love.math.random(1,#slot.options)].id
+  end
+  return buildSetup(w,cfg)
 end
 
 function installWeapons()
@@ -6464,7 +6482,7 @@ local regular={
   {'vcPps43',110},{'vcMat49',110}, -- remaining unlabelled 2.2%
 }
 local machineGun={vcRpd=true,vcDp=true,vcRp46=true}
-local sniper={{'vcMosinPU',90},{'vcSvd',10}}
+local sniper={{'vcMosinPU',891},{'vcSvd',99},{'american',10}}
 local counter={{'vcMat49s',70},{'american',30}}
 -- NVA infantry: ten tickets per weapon in the 17,206-weapon sample
 -- so the 47 scoped rifles split exactly 90/10 without rounding.
@@ -6474,39 +6492,66 @@ local nva={
 }
 local cache={}
 
--- Both the dossier and the actual issue roll read these same weights.
+-- Reserve named shares first. Scale the remaining historical weights as a
+-- group so exclusions never change a reserved share. Tickets per thousand.
 function situationRules.distribution(unit,p)
-  if unit=='nva' then return nva,172060 end
-  if unit=='sniper' then return sniper,100 end
+  if unit=='sniper' then return sniper,1000 end
   if unit=='counter' then return counter,100 end
-  local group=(unit=='lfvc' or unit=='daccong') and 'local' or 'regular'
-  local quality=math.min(100,situationRules.value('vcWeaponStatus',p))
-  local pool=cache[group]
-  if not pool or pool.quality~=quality then
-    pool={quality=quality,total=0}
-    local upgrade=math.floor(245*quality/100+.5)
-    for _,entry in ipairs(regular) do
-      local tag,n=entry[1],entry[2]
-      if group~='local' or not machineGun[tag] then
-        if tag=='vcMusket' or tag=='vcBaikal' then n=n-upgrade
-        elseif tag=='vcMosin' then n=n+2*upgrade end
-        if n>0 then
-          pool[#pool+1]={tag,n}
-          pool.total=pool.total+n
-        end
-      end
-    end
-    -- Use a common integer denominator to keep both the chart percentages
-    -- and the relative VC weights exact, even when LMGs are excluded.
-    local vcTotal,remaining=pool.total,1000
-    for _,entry in ipairs(captures) do remaining=remaining-entry[2] end
-    for _,entry in ipairs(pool) do entry[2]=entry[2]*remaining end
-    for _,entry in ipairs(captures) do
-      pool[#pool+1]={entry[1],entry[2]*vcTotal}
-    end
-    pool.total=vcTotal*1000
-    cache[group]=pool
+  if unit=='daccong' then unit='lfvc' end
+  local localForce=unit=='lfvc'
+  local army=unit=='nva'
+  local quality=army and 0 or math.min(100,situationRules.value('vcWeaponStatus',p))
+  local pool=cache[unit]
+  if pool and pool.quality==quality then return pool,pool.total end
+  local fixed,remaining={},1000
+  local function reserve(tag,n)
+    fixed[#fixed+1]={tag,n}
+    remaining=remaining-n
   end
+  reserve('american',10)
+  if not army then
+    for _,e in ipairs(captures) do reserve(e[1],e[2]) end
+  end
+  if localForce or unit=='rfvc' or unit=='mfvc' or army then
+    reserve('vcPpsh41',30)
+    reserve('madsen',10)
+  end
+  if unit=='mfvc' or army then reserve('vcVz58',50) end
+  if localForce then
+    reserve('vcMusket',80)
+    reserve('vcBaikal',80)
+  end
+
+  pool={quality=quality}
+  local weight=0
+  for _,e in ipairs(army and nva or regular) do
+    local tag=e[1]
+    if not (localForce and (machineGun[tag] or tag=='vcMusket' or tag=='vcBaikal')) then
+      pool[#pool+1]={tag,e[2]}
+      weight=weight+e[2]
+    end
+  end
+  -- NVA shares are whole percentages. Reduce the denominator to keep
+  -- the AK-only rifle grenade roll within the signed integer range.
+  local divisor=army and 10 or 1
+  pool.total=weight*1000/divisor
+  for _,e in ipairs(pool) do e[2]=e[2]*remaining/divisor end
+  for _,e in ipairs(fixed) do
+    pool[#pool+1]={e[1],e[2]*weight/divisor}
+  end
+  local upgraded,mosin=0
+  for i=#pool,1,-1 do
+    local e=pool[i]
+    if e[1]=='vcMosin' then mosin=e end
+    if e[1]=='vcMusket' or e[1]=='vcBaikal' then
+      local n=math.floor(e[2]*quality/100+.5)
+      upgraded=upgraded+n
+      e[2]=e[2]-n
+      if e[2]==0 then table.remove(pool,i) end
+    end
+  end
+  mosin[2]=mosin[2]+upgraded
+  cache[unit]=pool
   return pool,pool.total
 end
 
@@ -6516,9 +6561,12 @@ function situationRules.roll(unit)
   for _,entry in ipairs(pool) do
     roll=roll-entry[2]
     if roll<=0 then
-      if entry[1]~='american' then return entry[1] end
-      local i=love.math.random(0,#RECON_WEAPONS.extra)
-      return i==0 and RECON_WEAPONS.base.tag or RECON_WEAPONS.extra[i].tag
+      local tag=entry[1]
+      if tag=='american' then
+        local i=love.math.random(0,#RECON_WEAPONS.extra)
+        tag=i==0 and RECON_WEAPONS.base.tag or RECON_WEAPONS.extra[i].tag
+      end
+      return squad.enemyWeapon(tag)
     end
   end
 end
@@ -12862,17 +12910,37 @@ I.SLOTS = { { 156, 254, -.05 }, { 304, 252, .04 }, { 156, 388, .03 }, { 304, 386
 
 local function searched(p, id) return math.floor(num(p and p.reconEnemyIntel and p.reconEnemyIntel[id], 0)) end
 local function wname(tag)
+  if tag=='scopedGarand' then return 'M1 Garand (scoped)' end
   local w = reconWeaponByTag[tag]
   return w and w.name or tostring(tag)
 end
 
 function I.weaponTable(id,p)
   local pool,total=squad.STRAT.distribution(id,p)
-  local list={}
+  local list,shares={},{}
+  local function add(name,n) shares[name]=(shares[name] or 0)+n end
   for _,entry in ipairs(pool) do
-    local name=entry[1]=='american' and 'Captured US weapon (any)' or wname(entry[1])
-    list[#list+1]={name,100*entry[2]/total}
+    local tag,n=entry[1],entry[2]
+    local w=reconWeaponByTag[tag]
+    if tag=='american' then
+      add('Captured US weapon (any)',n)
+    elseif w.mags and #w.mags>1 then
+      for _,mag in ipairs(w.mags) do
+        add(w.name..' ('..mag.rounds..' rds)',n/#w.mags)
+      end
+    elseif w.attach then
+      -- Combine randomly selected optics with dedicated sniper issue.
+      local options=w.attach[1].options
+      for _,o in ipairs(options) do
+        local name=o.weaponTag and wname(o.weaponTag) or w.name
+        if o.id~='none' and not o.weaponTag then name=name..' ('..o.name..')' end
+        add(name,n/#options)
+      end
+    else
+      add(w.name,n)
+    end
   end
+  for name,n in pairs(shares) do list[#list+1]={name,100*n/total} end
   table.sort(list,function(a,b)
     if a[2]==b[2] then return a[1]<b[1] end
     return a[2]>b[2]
@@ -13013,9 +13081,10 @@ function I.drawDossier(g, p, hot)
     section(g, x, y, '4', 'WEAPONS ISSUED', open >= 4, function(yy)
       local list = I.weaponTable(u.id, p)
       local step=math.min(26,math.floor(330/#list))
+      local size=math.min(15,step-4)
       for _, row in ipairs(list) do
-        intelLabel(g, row[1], x + 10, yy, 380, 15, ink, 'left', true)
-        intelLabel(g, string.format(u.id=='nva' and '%.3f%%' or '%.1f%%', row[2]), x + 400, yy, 160, 15, red, 'right', true)
+        intelLabel(g, row[1], x + 10, yy, 380, size, ink, 'left', true)
+        intelLabel(g, string.format(u.id=='nva' and '%.3f%%' or '%.2f%%', row[2]), x + 400, yy, 160, size, red, 'right', true)
         rect(g, faint, x + 10, yy + step - 3, 550, 1, .35)
         yy = yy + step
       end
@@ -13568,7 +13637,8 @@ function squad.VC.drawPinned(p)
       if tag and tag:match('ReconPin$') then tag=tag:gsub('ReconPin$','') end
       local top = tag and rawget(_G,'top_'..tag)
       if type(top)=='userdata' then
-        local mid=squad.VC.topCentre[tag] or squad.AMMO.GRIP[tag] or {top:getWidth()/2,top:getHeight()/2}
+        local base=reconVariants[tag] and reconVariants[tag].base.tag or tag
+        local mid=squad.VC.topCentre[base] or squad.AMMO.GRIP[base] or {top:getWidth()/2,top:getHeight()/2}
         local c,sn=math.cos(rot),math.sin(rot)
         g.draw(top,s.x-15*sn,s.y+15*c,rot+math.pi/2,1,1,mid[1],mid[2])
       end

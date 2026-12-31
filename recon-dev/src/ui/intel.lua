@@ -187,17 +187,37 @@ I.SLOTS = { { 156, 254, -.05 }, { 304, 252, .04 }, { 156, 388, .03 }, { 304, 386
 
 local function searched(p, id) return math.floor(num(p and p.reconEnemyIntel and p.reconEnemyIntel[id], 0)) end
 local function wname(tag)
+  if tag=='scopedGarand' then return 'M1 Garand (scoped)' end
   local w = reconWeaponByTag[tag]
   return w and w.name or tostring(tag)
 end
 
 function I.weaponTable(id,p)
   local pool,total=squad.STRAT.distribution(id,p)
-  local list={}
+  local list,shares={},{}
+  local function add(name,n) shares[name]=(shares[name] or 0)+n end
   for _,entry in ipairs(pool) do
-    local name=entry[1]=='american' and 'Captured US weapon (any)' or wname(entry[1])
-    list[#list+1]={name,100*entry[2]/total}
+    local tag,n=entry[1],entry[2]
+    local w=reconWeaponByTag[tag]
+    if tag=='american' then
+      add('Captured US weapon (any)',n)
+    elseif w.mags and #w.mags>1 then
+      for _,mag in ipairs(w.mags) do
+        add(w.name..' ('..mag.rounds..' rds)',n/#w.mags)
+      end
+    elseif w.attach then
+      -- Combine randomly selected optics with dedicated sniper issue.
+      local options=w.attach[1].options
+      for _,o in ipairs(options) do
+        local name=o.weaponTag and wname(o.weaponTag) or w.name
+        if o.id~='none' and not o.weaponTag then name=name..' ('..o.name..')' end
+        add(name,n/#options)
+      end
+    else
+      add(w.name,n)
+    end
   end
+  for name,n in pairs(shares) do list[#list+1]={name,100*n/total} end
   table.sort(list,function(a,b)
     if a[2]==b[2] then return a[1]<b[1] end
     return a[2]>b[2]
@@ -338,9 +358,10 @@ function I.drawDossier(g, p, hot)
     section(g, x, y, '4', 'WEAPONS ISSUED', open >= 4, function(yy)
       local list = I.weaponTable(u.id, p)
       local step=math.min(26,math.floor(330/#list))
+      local size=math.min(15,step-4)
       for _, row in ipairs(list) do
-        intelLabel(g, row[1], x + 10, yy, 380, 15, ink, 'left', true)
-        intelLabel(g, string.format(u.id=='nva' and '%.3f%%' or '%.1f%%', row[2]), x + 400, yy, 160, 15, red, 'right', true)
+        intelLabel(g, row[1], x + 10, yy, 380, size, ink, 'left', true)
+        intelLabel(g, string.format(u.id=='nva' and '%.3f%%' or '%.2f%%', row[2]), x + 400, yy, 160, size, red, 'right', true)
         rect(g, faint, x + 10, yy + step - 3, 550, 1, .35)
         yy = yy + step
       end

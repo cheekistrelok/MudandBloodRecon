@@ -10,12 +10,15 @@ do
   spawnAxisTroops=function(x,y)
     table.insert(p.deployedTroops,{x=x,y=y,rotation=0,dead=0,faction='axis',weapon={},speed=1})
   end
+  local function validWeapon(tag)
+    return reconWeaponByTag[tag] or reconVariants[tag] or tag=='scopedGarand'
+  end
   V.reset()
   assert(V.rollType(0)==1 and V.rollType(100)==4)
   for i,u in ipairs(V.units) do
     assert(V.spawn(3000,3100,u.id))
     local s=p.deployedTroops[i]
-    assert(s.reconUnit==u.id and s.name==u.name and V.isUnit(s) and reconWeaponByTag[s.weapon.tag])
+    assert(s.reconUnit==u.id and s.name==u.name and V.isUnit(s) and validWeapon(s.weapon.tag))
     assert(s.reconTrackExperience==u.xp and s.skill==({5,8,12,15,12,35,25,5})[i] and s.health==({50,55,60,60,60,100,50,50})[i] and s.maxHealth==s.health)
   end
   for i=1,5 do V.update(p,.1) end
@@ -137,7 +140,7 @@ do
   R.qrf.timer,R.qrf.x,R.qrf.y=1,7000,7000
   squad.QRF.update(p,.1)
   assert(p.deployedTroops[#p.deployedTroops].vc.qrf)
-  for _,s in ipairs(p.deployedTroops) do assert(V.isUnit(s) and s.vc and reconWeaponByTag[s.weapon.tag]) end
+  for _,s in ipairs(p.deployedTroops) do assert(V.isUnit(s) and s.vc and validWeapon(s.weapon.tag)) end
   V.reset()
   player,weaponCreator,spawnAxisTroops,CLOCK.dark,RADIO.incoming=oldP,create,spawn,dark,incoming
   print('Infantry tests passed')

@@ -37,77 +37,78 @@ do
    assert(#seq==0)
    return tag
  end
- -- Exhaust specialist rolls and check both boundaries of each ordinary interval.
+ -- Check exact ticket shares and the displayed probabilities for every class.
  for i=1,100 do
-   assert(roll('sniper',i)==(i<=90 and 'vcMosinPU' or 'vcSvd'))
    if i<=70 then assert(roll('counter',i)=='vcMat49s')
-   else assert(roll('counter',i,0)=='m16') end
+   else assert(roll('counter',i,0,1,1,1)=='m16') end
  end
- for i=1,#RECON_WEAPONS.extra do assert(roll('counter',71,i)==RECON_WEAPONS.extra[i].tag) end
- local function check(unit,vcTotal)
-   local counts,dossier={},{}
+ assert(roll('sniper',891)=='vcMosinPU' and roll('sniper',892)=='vcSvd')
+ assert(roll('sniper',990)=='vcSvd' and roll('sniper',991,0,2,2,2)=='m16_30_supp_m203')
+ for i,w in ipairs(RECON_WEAPONS.extra) do
+   local args={71,i}
+   if w.mags and #w.mags>1 then args[#args+1]=1 end
+   for _,slot in ipairs(w.attach or {}) do args[#args+1]=1 end
+   assert(roll('counter',unpack(args))==w.tag)
+ end
+ local function check(unit)
    local pool,total=T.distribution(unit,p)
-   assert(total==(unit=="nva" and 172060 or vcTotal*1000))
-   for _,row in ipairs(I.weaponTable(unit,p)) do dossier[row[1]]=row[2] end
-   local offset=0
-   for _,entry in ipairs(pool) do
-     local tag,n=entry[1],entry[2]
-     assert(not counts[tag] and roll(unit,offset+1)==tag and roll(unit,offset+n)==tag)
-     offset=offset+n
-     local name=reconWeaponByTag[tag].name
-     assert(math.abs(dossier[name]-100*n/total)<.0001)
-     dossier[name]=nil
-     counts[tag]=n
-   end
-   assert(not next(dossier) and offset==total)
-   if unit=='nva' then
-     for tag,n in pairs({ak47=89790,vcSks=69350,vcMosin=2920,vcRpd=8700,vcRp46=830,vcMosinPU=423,vcSvd=47}) do
-       assert(counts[tag]==n,tag)
+   local shares,offset={},0
+   for _,e in ipairs(pool) do
+     local tag,n=e[1],e[2]
+     assert(not shares[tag] and n>0 and n==math.floor(n))
+     shares[tag]=n*100/total
+     if tag=='vcPpsh41' then
+       assert(roll(unit,offset+1,1)=='vcPpsh41' and roll(unit,offset+n,2)=='vcPpsh41_71')
      end
-     return counts
+     offset=offset+n
    end
-   assert(counts.m1Carbine==143*vcTotal and counts.tommy==99*vcTotal and counts.m1==47*vcTotal)
-   return counts
+   assert(offset==total and shares.american==(unit=='counter' and 30 or 1))
+   local sum,shown=0,{}
+   for _,row in ipairs(I.weaponTable(unit,p)) do
+     assert(not shown[row[1]])
+     shown[row[1]]=row[2]
+     sum=sum+row[2]
+   end
+   assert(math.abs(sum-100)<.00001)
+   if unit=='sniper' or unit=='counter' then return end
+   if unit~='commander' then
+     assert(shares.vcPpsh41==3 and shares.madsen==1)
+     assert(shown['PPSh-41 (35 rds)']==1.5 and shown['PPSh-41 (71 rds)']==1.5)
+   else assert(not shares.vcPpsh41 and not shares.madsen) end
+   assert((shares.vcVz58 or 0)==((unit=='mfvc' or unit=='nva') and 5 or 0))
+   if unit~='nva' then
+     assert(shares.m1Carbine==14.3 and shares.tommy==9.9 and shares.m1==4.7)
+   else assert(math.abs(shares.ak47-90*89790/172060)<.00001) end
+   if unit=='lfvc' or unit=='daccong' then
+     assert(not shares.vcRpd and not shares.vcDp and not shares.vcRp46)
+     local expected=8*(1-math.min(100,p.reconSituation.vcWeaponStatus)/100)
+     assert((shares.vcMusket or 0)==expected and (shares.vcBaikal or 0)==expected)
+   end
  end
- R.vcHeat=100
- check('nva')
- local localForce=check('lfvc',6710)
- assert(not localForce.vcRpd and not localForce.vcDp and not localForce.vcRp46)
- assert(not localForce.vcMusket and localForce.vcMosin==2760*711)
- T.change(p,'vcWeaponStatus',-300)
- assert(T.value('vcWeaponStatus')==0)
- local expected={vcSks=1000,ak47=2590,vcMosin=2270,vcMosinPU=126,vcSvd=14,
-    vcRpd=90,vcDp=90,vcRp46=90,
-    vcMusket=245,vcBaikal=245,vcPps43=110,vcMat49=110}
- check('nva')
- for _,unit in ipairs({'mfvc','rfvc','commander','lfvc','daccong'}) do
-   local localPool=unit=='lfvc' or unit=='daccong'
-   local counts=check(unit,localPool and 6710 or 6980)
-   for tag,n in pairs(expected) do
-     local excluded=localPool and (tag=='vcRpd' or tag=='vcDp' or tag=='vcRp46')
-     assert((counts[tag] or 0)==(excluded and 0 or n*711))
-   end
+ for _,quality in ipairs({150,50,0}) do
+   p.reconSituation.vcWeaponStatus=quality
+   for _,unit in ipairs(squad.VC.units) do check(unit.id) end
  end
  love.math.random=function(a,b) return b end
  local setup={base='m16',rounds=30,muzzle='supp',under='m203'}
  assert(reconBuild(RECON_WEAPONS.base,setup)=='m16')
  assert(setup.rounds==20 and setup.muzzle=='none' and setup.under=='none')
  local memo=squad.MEMO
- assert(memo.promotion(p,2).text:find('BAR') and memo.promotion(p,3).text:find('Shotgun'))
- for rank,size in ipairs({5,7,9}) do
+ assert(memo.promotion(p,2).text:find('BAR') and memo.promotion(p,3).text:find('Steven 77E'))
+ for rank,size in ipairs({5,7,11}) do
    squad.syncWeapons({reconCareer={rank=rank}})
-   assert(RECON_WEAPONS[1].tag=='m16' and RECON_WEAPONS[3].tag=='m1')
+   assert(RECON_WEAPONS[1].tag=='m16' and RECON_WEAPONS[rank>=3 and 4 or 3].tag=='m1')
    assert(reconWeaponByTag.m1.vanilla and not squad.CARD.m1)
    assert(#RECON_WEAPONS==size and RECON_WEAPONS[2].tag=='m1Carbine')
  end
  local unlocks={}
- for i=1,15 do
+ for i=1,18 do
    local card=squad.drawCard(p)
    assert(card.once and not unlocks[card.id])
    unlocks[card.id]=true
  end
  assert(unlocks.suppressor and unlocks.extendedMags and unlocks.m203)
- for tag,n in pairs({vcRp46=250,vcDp=47,vcMosinPU=5}) do
+ for tag,n in pairs({vcRp46=250,vcDp=47,vcPpsh41=35}) do
    local w=reconWeaponByTag[tag]
    local c=squad.CARD[tag]
    assert(unlocks[tag] and c.once and c.art[1]=='side_'..tag and not c.rarity)
@@ -149,8 +150,8 @@ do
  assert(QM_ReconFxCount(200,16)==200 and QM_ReconMoraleLoss({faction='allied'},11)==11)
  love.math.random=function(a,b) return a end
  assert(squad.drawCard(p).id=='ak47' and squad.drawCard(p).hand)
- assert(#RECON_WEAPONS==24)
- weaponCreator=function(w,t) w.tag=t w.range=10 end
+ assert(#RECON_WEAPONS==31)
+ weaponCreator=function(w,t) w.tag=t w.range=10 w.bulk=10 w.recoil=10 end
  installWeapons()
  assert(weaponStats('vcDp').magSprite=='ammoPan')
  assert(weaponStats('xm177').range==325 and weaponStats('stoner63').range==350)

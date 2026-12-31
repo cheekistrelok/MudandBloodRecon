@@ -681,8 +681,7 @@ function squad.checkSetup(w,cfg)
   end
 end
 
-function reconBuild(w, cfg)
-  squad.checkSetup(w,cfg)
+local function buildSetup(w, cfg)
   local magTag = variantTag(w, cfg.rounds)
   local tag, opts, rounds = magTag, {}, cfg.rounds
   for _, slot in ipairs(w.attach or {}) do
@@ -720,6 +719,25 @@ function reconBuild(w, cfg)
     buildArt(tag, v)
   end
   return tag
+end
+
+function reconBuild(w,cfg)
+  squad.checkSetup(w,cfg)
+  return buildSetup(w,cfg)
+end
+
+-- Enemy gear is independent of the player's rank and attachment cards.
+-- Roll each slot uniformly, including its standard option. Explicit
+-- specialist tags (Mosin PU and MAT-49S) are already complete weapons.
+function squad.enemyWeapon(tag)
+  local w=reconWeaponByTag[tag]
+  if not w or (not w.attach and #(w.mags or {})<2) then return tag end
+  local cfg={rounds=w.defaultMag}
+  if w.mags and #w.mags>1 then cfg.rounds=w.mags[love.math.random(1,#w.mags)].rounds end
+  for _,slot in ipairs(w.attach or {}) do
+    cfg[slot.key]=slot.options[love.math.random(1,#slot.options)].id
+  end
+  return buildSetup(w,cfg)
 end
 
 function installWeapons()
