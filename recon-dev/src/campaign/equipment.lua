@@ -11,8 +11,8 @@ squad.ITEMS = {
     desc = 'AN/PRC-25 field radio, carried on the back. Your link to HQ for support and extraction. '
       .. 'Every mission needs at least one radio in the squad.',
     stats = { { 'Range', 'HQ and air support' }, { 'Limit', 'one per soldier' } } },
-  { id = 'frag', name = 'Frag grenade', sprite = 'frag', crop = { 15, 13, 10, 14 }, bulk = 1.5, key = 'G',
-    desc = 'Four M26 "pineapple" fragmentation grenades. Select the soldier and press G to throw one at '
+  { id = 'frag', name = 'Frag grenade', sprite = 'reconM67', crop = { 13, 12, 21, 26 }, bulk = 1.5, key = 'G',
+    desc = 'Four M67 fragmentation grenades. Select the soldier and press G to throw one at '
       .. 'the mouse (up to 800 px; the farther, the less accurate).',
     stats = { { 'Grenades', '4' }, { 'Blast', '75 px, 50 damage' }, { 'Fragments', '100 px, 50 damage' }, { 'Stun', '100 px, 5 s' } } },
   { id = 'mk3a2', name = 'MK3A2', sprite = 'reconMK3A2', crop = { 3, 7, 36, 34 }, bulk = 1.5, key = 'H', card = 'mk3a2',
@@ -143,7 +143,7 @@ function squad.demoThrow(i)
   local p = currentPlayer()
   local s = p and p.deployedTroops and p.deployedTroops[i]
   local grenade=p and p.particles and p.particles[#p.particles]
-  -- throwFrag has just charged one M26. Transfer the cost only on release.
+  -- throwFrag has just charged one M67. Transfer the cost only on release.
   if s and s.reconThrowMK3A2 and grenade and grenade.sprite=='frag' then
     s.reconThrowMK3A2=nil
     s.frags=s.frags+1

@@ -174,7 +174,7 @@ function MEN.rangers(names)
   if law then squad.GREEN.emptyFaust=law.tube end
   if rpg then squad.GREEN.emptyImprovedFaust=rpg.tube end
   squad.GREEN.allied_bazooka3=men.faustToss
-  for key, asset in pairs({smokeGrenade='reconSmokeM8Thrown', pack_zook='reconLawPack', allied_bazooka='reconLawReady',
+  for key, asset in pairs({frag='reconM67Thrown', smokeGrenade='reconSmokeM8Thrown', pack_zook='reconLawPack', allied_bazooka='reconLawReady',
                            allied_bazookaFired='reconLawFired', allied_bazooka2='reconLawFired'}) do
     local sprite = rawget(_G, asset)
     if type(sprite) == 'userdata' then squad.GREEN[key] = sprite end
