@@ -386,6 +386,25 @@ O.update(p,.5) assert(lostTeam.failed)
 local q=init('village')
 S.reveal(q.site,a) a.x,a.y=q.site.x,q.site.y
 q.informant.dead=true O.update(p,1) assert(q.failed)
+local counts={}
+for roll=1,100 do
+  local tag=squad.agentWeapon(roll)
+  counts[tag]=(counts[tag] or 0)+1
+end
+assert(counts.swedishK==40 and counts.swedishK_supp==25 and counts.madsen==20)
+assert(counts.mac10_supp==10 and counts.mac10==5)
+q=init('phoenix')
+assert(not q.agent)
+S.reveal(q.site,a) a.x,a.y=q.site.x,q.site.y
+O.update(p,1)
+local agent=q.agent
+assert(agent.health==80 and agent.maxHealth==80 and agent.skill==25 and agent.playerControlled==0)
+assert(agent.reconRelief and counts[agent.weapon.tag] and q.relief[1]==agent)
+agent.targetx=0
+O.blast(agent.x,agent.y,5,10)
+O.update(p,1)
+assert(q.agent==agent and agent.health==80 and agent.targetx==agent.x and q.contacts[1].hp==80)
+agent.dead=1 O.update(p,.1) assert(q.failed)
 q=init('phoenix')
 S.reveal(q.site,a) a.x,a.y=q.site.x,q.site.y
 O.blast(a.x,a.y,100,110) O.update(p,1) assert(q.failed)

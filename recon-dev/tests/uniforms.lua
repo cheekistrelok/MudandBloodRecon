@@ -59,6 +59,7 @@ do
   for i=1,50 do local n=V.dealLook(many) assert(n>=1 and n<=6) end
   V.deals={}
   -- the squad
+  _G.reconMen_agent=img('agent',640,384)
   _G.reconMen_ranger=img('ranger',640,540)
   local names={}
   for _,st in ipairs({'idle','aim','fire','dead','deadBBQ','buringMan1','pinned','reload10','mortar3','crew'}) do names[#names+1]='allied_'..st end
@@ -66,6 +67,9 @@ do
   reconLawPack,reconLawReady,reconLawFired=img('pack'),img('ready'),img('fired')
   top_reconRPG2=img('RPG')
   MEN.rangers(names)
+  assert(squad.GREEN.reconAgent_idle and squad.GREEN.reconAgent_fire==squad.GREEN.reconAgent_aim)
+  assert(squad.GREEN.reconAgent_dead and squad.GREEN.reconAgent_pinned)
+  _G.reconMen_agent=nil
   assert(squad.GREEN.allied_bazooka2==reconLawFired and squad.GREEN.allied_bazooka3)
   assert(squad.GREEN.emptyFaust:getWidth()==70 and squad.GREEN.emptyImprovedFaust:getHeight()==40)
   assert(reconNVA_bazooka2==reconNVA_aim and reconNVA_bazooka3~=reconNVA_aim)

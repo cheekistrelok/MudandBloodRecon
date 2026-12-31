@@ -6357,6 +6357,16 @@ function reconBuild(w,cfg)
   return buildSetup(w,cfg)
 end
 
+-- Agency issue ignores armory unlocks and uses a single mission-seeded roll.
+function squad.agentWeapon(roll)
+  local tag=roll<=65 and 'swedishK' or roll<=85 and 'madsen' or 'mac10'
+  if (roll>40 and roll<=65) or (roll>85 and roll<=95) then
+    local w=reconWeaponByTag[tag]
+    return buildSetup(w,{rounds=w.defaultMag,muzzle='supp'})
+  end
+  return tag
+end
+
 -- Enemy gear is independent of the player's rank and attachment cards.
 -- Roll each slot uniformly, including its standard option. Explicit
 -- specialist tags (Mosin PU and MAT-49S) are already complete weapons.
@@ -14097,10 +14107,15 @@ end
 function MEN.rangers(names)
   local men = MEN.cut('reconMen_ranger', MEN.RANGER)
   if not men then return end
+  local agent=MEN.cut('reconMen_agent',MEN.LF)
   for _, name in ipairs(names) do
     local state = name:match('^allied_(.+)$')
     local img = men[state] or men[MEN.SAME[state]]
     if img then squad.GREEN[name] = img end
+    if agent and state then
+      local frame=MEN.frame(agent,state) or rawget(_G,name)
+      squad.GREEN['reconAgent_'..state]=frame
+    end
   end
   -- Native drawing uses a pack overlay but embeds the tube in both firing poses.
   -- Native AI drops emptyFaust for the LAW and emptyImprovedFaust for the RPG.
@@ -19520,7 +19535,9 @@ local function drawSite(o,g)
         local contact=o.task.contacts[i]
         local dead=contact.hp<=0
         if i==1 then
-          image(g,dead and 'reconCIA_dead' or 'reconCIA_idle',contact.x,contact.y,dead and 47 or 36,-math.pi/2)
+          if not o.task.agent then
+            image(g,dead and 'reconCIA_dead' or 'reconCIA_idle',contact.x,contact.y,dead and 47 or 36,-math.pi/2)
+          end
         else
           image(g,dead and 'reconGreen_dead' or 'reconVillager_1',contact.x,contact.y,45,i)
         end
@@ -19602,7 +19619,7 @@ local function place(q,k)
     o.zone=350
   end
   if k=='phoenix' then
-    q.contacts={{x=x-24,y=y+36,hp=100},{x=x+2,y=y+36,hp=100}}
+    q.contacts={{x=x-24,y=y+36,hp=80},{x=x+2,y=y+36,hp=100}}
   end
   if k=='breach' then o.label='Gap' o.zone=320 end
   if k=='scout' then o.label=({'High ground','Firebase site','Staging area','Relay site'})[q.goal] end
@@ -19741,7 +19758,7 @@ function O.blast(x,y,r,dmg)
   if not q or q.done then return end
   for _,b in ipairs(q.contacts or q.escorts or {}) do
     local pos=b.reconCarriedBy or b
-    if not b.safe and (pos.x-x)^2+(pos.y-y)^2<r*r then b.hp=b.hp-dmg end
+    if not (q.agent and b==q.contacts[1]) and not b.safe and (pos.x-x)^2+(pos.y-y)^2<r*r then b.hp=b.hp-dmg end
   end
 end
 local function hostiles(p,o,r,includePerimeter)
@@ -19849,9 +19866,29 @@ local function approach(p,o,wave,radius)
   return best
 end
 
+-- Switch from the hidden meeting contact to a native defender once.
+-- Reuse the relief team's fixed post, targeting and detection handling.
+local function activateAgent(p,q)
+  local b=q.contacts[1]
+  local a={}
+  createAlliedSoldier(a)
+  weaponCreator(a.weapon,squad.agentWeapon(O.rng:random(1,100)))
+  a.name,a.tag,a.skill='CIA agent','reconAgent',25
+  a.playerControlled,a.npc,a.selected,a.faction=0,1,false,'allied'
+  a.shortcut,a.health,a.maxHealth,a.morale,a.maxMorale=0,b.hp,80,100,100
+  a.x,a.y,a.targetx,a.targety=b.x,b.y,b.x,b.y
+  a.reconRelief={x=b.x,y=b.y}
+  q.agent,q.relief=a,{a}
+  p.deployedTroops[#p.deployedTroops+1]=a
+end
+
 local function hold(p,q,near,dt)
   local o=q.site
   if not q.active and not near then return end
+  if q.contacts and not q.agent then
+    if q.contacts[1].hp<=0 or q.contacts[2].hp<=0 then finish(q,true) return end
+    activateAgent(p,q)
+  end
   q.active=true
   if near then q.held=q.held+dt end
   local plan=schedule(q)
@@ -19871,10 +19908,10 @@ local function hold(p,q,near,dt)
     if v.dead then finish(q,true) return end
   end
   if q.contacts then
-    for _,b in ipairs(q.contacts) do
-      if hostiles(p,b,100)>0 then b.hp=b.hp-10*dt end
-      if b.hp<=0 then finish(q,true) return end
-    end
+    -- The agent takes native projectile and blast damage. The chief is a civilian prop.
+    local chief=q.contacts[2]
+    if hostiles(p,chief,100)>0 then chief.hp=chief.hp-10*dt end
+    if chief.hp<=0 or not live(q.agent) then finish(q,true) return end
   end
   local close=hostiles(p,o,145)
   q.overrun=math.max(0,(q.overrun or 0)+dt*(close>0 and 1 or -1))
@@ -19994,7 +20031,7 @@ function O.status(q,p)
     local duration=schedule(q).duration
     local warning=q.overrun>0 and ' Overrun in '..math.ceil(25-q.overrun) or q.held>=duration and ' Secure ring' or ''
     if q.exposed then warning=' Informant '..math.max(0,math.ceil(100-q.exposed*100/12))..'%' end
-    if q.contacts then warning=' Contact '..math.max(0,math.ceil(math.min(q.contacts[1].hp,q.contacts[2].hp)))..'%' end
+    if q.contacts then warning=' Contact '..math.max(0,math.ceil(math.min(q.agent.health*100/80,q.contacts[2].hp)))..'%' end
     return grid..' Hold '..math.min(duration,math.floor(q.held))..'/'..duration..'s'..warning
   end
   if k=='peril' and o.spotted then return grid..' Encircling VC '..(q.left or #q.men)..' / reach team' end

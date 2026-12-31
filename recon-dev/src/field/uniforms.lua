@@ -156,10 +156,15 @@ end
 function MEN.rangers(names)
   local men = MEN.cut('reconMen_ranger', MEN.RANGER)
   if not men then return end
+  local agent=MEN.cut('reconMen_agent',MEN.LF)
   for _, name in ipairs(names) do
     local state = name:match('^allied_(.+)$')
     local img = men[state] or men[MEN.SAME[state]]
     if img then squad.GREEN[name] = img end
+    if agent and state then
+      local frame=MEN.frame(agent,state) or rawget(_G,name)
+      squad.GREEN['reconAgent_'..state]=frame
+    end
   end
   -- Native drawing uses a pack overlay but embeds the tube in both firing poses.
   -- Native AI drops emptyFaust for the LAW and emptyImprovedFaust for the RPG.

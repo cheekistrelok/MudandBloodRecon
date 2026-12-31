@@ -726,6 +726,16 @@ function reconBuild(w,cfg)
   return buildSetup(w,cfg)
 end
 
+-- Agency issue ignores armory unlocks and uses a single mission-seeded roll.
+function squad.agentWeapon(roll)
+  local tag=roll<=65 and 'swedishK' or roll<=85 and 'madsen' or 'mac10'
+  if (roll>40 and roll<=65) or (roll>85 and roll<=95) then
+    local w=reconWeaponByTag[tag]
+    return buildSetup(w,{rounds=w.defaultMag,muzzle='supp'})
+  end
+  return tag
+end
+
 -- Enemy gear is independent of the player's rank and attachment cards.
 -- Roll each slot uniformly, including its standard option. Explicit
 -- specialist tags (Mosin PU and MAT-49S) are already complete weapons.
