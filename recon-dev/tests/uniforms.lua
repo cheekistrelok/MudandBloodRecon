@@ -63,7 +63,11 @@ do
   local names={}
   for _,st in ipairs({'idle','aim','fire','dead','deadBBQ','buringMan1','pinned','reload10','mortar3','crew'}) do names[#names+1]='allied_'..st end
   squad.GREEN={}
+  reconLawPack,reconLawReady,reconLawFired=img('pack'),img('ready'),img('fired')
   MEN.rangers(names)
+  assert(squad.GREEN.pack_zook==reconLawPack and squad.GREEN.allied_bazooka==reconLawReady
+    and squad.GREEN.allied_bazookaFired==reconLawFired)
+  reconLawPack,reconLawReady,reconLawFired=nil,nil,nil
   for _,st in ipairs({'pinned','pinCover','mortar1','mortar4','flare1','flare4','bazooka','bazookaFired','faustFired','brief','analyze','call','observe'}) do assert(MEN.RANGER[st],st) end
   assert(squad.GREEN.allied_idle and squad.GREEN.allied_dead and squad.GREEN.allied_reload10 and squad.GREEN.allied_fire==squad.GREEN.allied_aim)
   assert(not squad.GREEN.allied_deadBBQ and not squad.GREEN.allied_buringMan1 and not squad.GREEN.allied_crew)

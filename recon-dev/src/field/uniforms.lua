@@ -161,4 +161,11 @@ function MEN.rangers(names)
     local img = men[state] or men[MEN.SAME[state]]
     if img then squad.GREEN[name] = img end
   end
+  -- Native drawing uses a pack overlay but embeds the tube in both firing poses.
+  -- The session restores all three vanilla sprites on exit.
+  for key, asset in pairs({pack_zook='reconLawPack', allied_bazooka='reconLawReady',
+                           allied_bazookaFired='reconLawFired'}) do
+    local sprite = rawget(_G, asset)
+    if type(sprite) == 'userdata' then squad.GREEN[key] = sprite end
+  end
 end

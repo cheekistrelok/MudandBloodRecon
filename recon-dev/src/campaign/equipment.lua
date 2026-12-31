@@ -26,7 +26,7 @@ squad.ITEMS = {
   { id = 'he40', name = '40mm HE', sprite = 'reconGear24', crop = {14,21,42,22}, bulk = 5, key = 'V',
     desc = 'Eight HE rounds for the M203. Fit the launcher to an M16, select the Ranger and press V to fire at the cursor. Demo improves accuracy.',
     stats = { {'Rounds','8'}, {'Range','960 px'}, {'Impact','Rifle grenade blast'} } },
-  { id = 'm72', name = 'M72 LAW', sprite = 'pack_zook', crop = {17,21,67,24}, bulk = 6, max = 1, key = 'L',
+  { id = 'm72', name = 'M72 LAW', sprite = 'reconLaw', crop = {2,7,96,26}, bulk = 6, max = 1, key = 'L',
     desc = 'Single-use rocket launcher. Select the Ranger and press L to fire at the cursor. Watch the backblast.',
     stats = { {'Rockets','1'}, {'Range','10 to 999 px'}, {'Limit','one per Ranger'} } },
   { id = 'c4', name = 'C4', sprite = 'reconGear12', crop = {19,11,43,43}, bulk = 4, key = 'X',
