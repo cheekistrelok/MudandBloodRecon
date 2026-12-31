@@ -10393,6 +10393,9 @@ squad.ITEMS = {
     desc = 'Four M67 fragmentation grenades. Select the soldier and press G to throw one at '
       .. 'the mouse (up to 800 px; the farther, the less accurate).',
     stats = { { 'Grenades', '4' }, { 'Blast', '75 px, 50 damage' }, { 'Fragments', '100 px, 50 damage' }, { 'Stun', '100 px, 5 s' } } },
+  { id = 'v40', name = 'V40', sprite = 'reconV40', crop = { 12, 16, 17, 22 }, bulk = 1.5, key = 'Y', ammoField = 'reconV40', rangeMult = 1.25,
+    desc = 'Five V40 miniature fragmentation grenades. Press Y to throw one at the cursor. The V40 reaches 25% farther than the M67 but covers a smaller area.',
+    stats = { { 'Grenades', '5' }, { 'Base range', '1000 px' }, { 'Blast', '56.25 px, 50 damage' }, { 'Fragments', '75 px, 50 damage' } } },
   { id = 'mk3a2', name = 'MK3A2', sprite = 'reconMK3A2', crop = { 3, 7, 36, 34 }, bulk = 1.5, key = 'H', card = 'mk3a2', ammoField = 'reconMK3A2',
     desc = 'Three MK3A2 grenades. Press H to throw one at the cursor. The airburst hits exposed troops on both sides. Keep your Rangers clear.',
     stats = { { 'Grenades', '3' }, { 'Airburst', '300 px' }, { 'Protection', 'Overhead cover' } } },
@@ -10488,6 +10491,7 @@ function squad.equip(soldier, d)
   end
   soldier.radio = squad.kitCount(d, 'radio')
   soldier.reconRadio = soldier.radio                 -- kept on death (vanilla clears radio): his body's radio
+  soldier.reconV40 = squad.kitCount(d, 'v40') * 5
   soldier.reconM7A3CS = squad.kitCount(d, 'm7a3cs') * 3
   soldier.reconM34WP = squad.kitCount(d, 'm34wp') * 3
   soldier.reconMK3A2 = squad.kitCount(d, 'mk3a2') * 3
@@ -10573,7 +10577,7 @@ function squad.demoRoll()
 end
 
 -- in the field: a selected soldier uses an item (G frag, C smoke, B mine, X C4)
-squad.ITEM_KEYS = { g = 'frag', h = 'mk3a2', j = 'm34wp', u = 'm7a3cs', c = 'smoke', b = 'mine', x = 'c4', v = 'he40', l = 'm72' }
+squad.ITEM_KEYS = { g = 'frag', y = 'v40', h = 'mk3a2', j = 'm34wp', u = 'm7a3cs', c = 'smoke', b = 'mine', x = 'c4', v = 'he40', l = 'm72' }
 function squad.useItem(p, key)
   local id = squad.ITEM_KEYS[key]
   if not id or not p then return false end
@@ -10603,7 +10607,7 @@ function squad.useItem(p, key)
         -- less scatter and roll (squad.demoThrow)
         local f = squad.demoFactor(s)
         local d = math.sqrt((s.x - wx) ^ 2 + (s.y - wy) ^ 2)
-        if d < 800 * (1 + f) then
+        if d < 800 * (squad.ITEM[id].rangeMult or 1) * (1 + f) then
           local spread = d / 8 * (1 - 0.9 * f)
           s.reconThrowDemo = f
           s.targetx, s.targety = s.x, s.y
@@ -10737,11 +10741,12 @@ end
 
 -- HUD line: what the selected soldiers carry
 function squad.kitHud(p)
-  local mk, wp, cs = 0, 0, 0
+  local mk, wp, cs, v40 = 0, 0, 0, 0
   local f, sm, mi, c4, he, law, any = 0, 0, 0, 0, 0, 0, false
   for _, s in ipairs(p.deployedTroops or {}) do
     if s.selected and s.faction == 'allied' and num(s.dead, 0) == 0 then
       any = true
+      v40 = v40 + num(s.reconV40,0)
       cs = cs + num(s.reconM7A3CS,0)
       wp = wp + num(s.reconM34WP,0)
       mk = mk + num(s.reconMK3A2,0)
@@ -10753,6 +10758,7 @@ function squad.kitHud(p)
   end
   if not any then return nil end
   return string.format('G frag %d   C smoke %d   B mine %d   X C4 %d', f, sm, mi, c4)..(he>0 and '   V 40mm '..he or '')
+    ..(v40>0 and '   Y V40 '..v40 or '')
     ..(mk>0 and '   H MK3A2 '..mk or '')..(wp>0 and '   J M34WP '..wp or '')
     ..(cs>0 and '   U M7A3 CS '..cs or '')..(law>0 and '   L M72 '..law or '')
 end
@@ -20953,7 +20959,7 @@ function install()
     local ret = native(tag, x, y, ...)
     local t1 = love.timer.getTime()
     if session and type(x) == 'number' and type(y) == 'number' then pcall(squad.QRF.explosion, x, y) end
-    if session and type(x) == 'number' and type(y) == 'number' and (R.soldierBlast or tag == 'rifleGrenadeExplosion' or tag == 'tntExplosion') then
+    if session and type(x) == 'number' and type(y) == 'number' and (R.soldierBlast or tag == 'reconV40' or tag == 'rifleGrenadeExplosion' or tag == 'tntExplosion') then
       pcall(squad.VC.blastAlert, currentPlayer(), x, y)
     end
     if session and JUNGLE.active then

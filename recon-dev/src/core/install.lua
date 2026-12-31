@@ -275,7 +275,7 @@ function install()
     local ret = native(tag, x, y, ...)
     local t1 = love.timer.getTime()
     if session and type(x) == 'number' and type(y) == 'number' then pcall(squad.QRF.explosion, x, y) end
-    if session and type(x) == 'number' and type(y) == 'number' and (R.soldierBlast or tag == 'rifleGrenadeExplosion' or tag == 'tntExplosion') then
+    if session and type(x) == 'number' and type(y) == 'number' and (R.soldierBlast or tag == 'reconV40' or tag == 'rifleGrenadeExplosion' or tag == 'tntExplosion') then
       pcall(squad.VC.blastAlert, currentPlayer(), x, y)
     end
     if session and JUNGLE.active then

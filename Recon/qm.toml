@@ -74,11 +74,11 @@ payload = 'if "${fn}" == "table.remove" and QM_ReconPartKill then QM_ReconPartKi
 [[patches]]
 [patches.regex]
 id = "recon_mk3a2"
-name = "Recon: MK3A2, M34WP and M7A3 CS grenade fuse effects"
+name = "Recon: special grenade fuse effects"
 target = "includes/particlesSystem.lua"
 pattern = 'if\s*\(\s*ticle\.sprite\s*==\s*"frag"\s+or'
 position = "at"
-payload = 'if ticle.sprite == "reconMK3A2Thrown" then airBurst(foox,fooy) elseif ticle.sprite == "reconM34WPThrown" then wpBlast(foox,fooy) elseif ticle.sprite == "reconM7A3CSThrown" then blendkorperBlast(foox,fooy) elseif(ticle.sprite == "frag" or'
+payload = 'if ticle.sprite == "reconMK3A2Thrown" then airBurst(foox,fooy) elseif ticle.sprite == "reconM34WPThrown" then wpBlast(foox,fooy) elseif ticle.sprite == "reconM7A3CSThrown" then blendkorperBlast(foox,fooy) elseif ticle.sprite == "reconV40Thrown" then createExplosion("reconV40",foox,fooy,nil,ticle.ribbonSource,ticle.memorialSource) player.tension=40 elseif(ticle.sprite == "frag" or'
 
 [[patches]]
 [patches.regex]
@@ -223,6 +223,27 @@ target = "includes/urb_engine.lua"
 pattern = 'for o=1,  boop, 1 do'
 position = "at"
 payload = 'for o=1, (QM_ReconFxCount and QM_ReconFxCount(boop, 22) or boop), 1 do'
+
+[[patches]]
+[patches.regex]
+id = "recon_v40"
+name = "Recon V40 miniature frag before native blast processing"
+target = "includes/urb_engine.lua"
+pattern = 'if\(tag == "mineExplosion"\) then'
+position = "at"
+payload = '''
+if tag == "reconV40" then
+  tag = "mineExplosion"
+  clone_sfx = _G["fragSound"..randNbr(3)]:clone()
+  local mini = {tag=tag,x=x,y=y,dad=dad,currentFrame=1,size=0.75,
+    atRadius=18.75,atDamage=100,blastRadius=56.25,blastDamage=50,
+    demoRadius=7.5,fragRadius=75,fragDamage=50,moraleHit=15,
+    stunRange=75,stunTime=5}
+  player.explosions[#player.explosions+1] = mini
+  createCrater(mini,4)
+  tempShake=11
+elseif(tag == "mineExplosion") then
+'''
 
 [[patches]]
 [patches.regex]
