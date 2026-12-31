@@ -5747,7 +5747,7 @@ RECON_WEAPONS.extra = {
      ..'nearly twenty pounds it is a load, but stocks were handed to the ARVN, the CIDG and early '
      ..'advisers, and its long-range punch still counted in the hills.'},
   {tag='shotgun',name='Steven 77E',vanilla=true,unlock=3,artPrefix='side_',rackScale=4,
-   crop={0,0,91,23},rests={{32,11},{76,17}},
+   crop={0,40,91,23},rests={{32,11},{76,17}},
    title='Shotgun, 12 gauge, Steven 77E',
    text='Steven 77E, 12-gauge pump shotgun. Effective at close quarters, short ranged.',
    brief='In 1963 the US government turned to Stevens Arms to supplement its supply of Ithaca '
