@@ -77,7 +77,7 @@ for _,k in ipairs(BOARD.types) do
     O.update(p,q.wait) assert(q.arrived) O.update(p,1)
     RADIO.mode=2 RADIO.call(p,RADIO.opts(RADIO.channels[1])[4])
     RADIO.busy.ok=true RADIO.resolve(p)
-  elseif k=='breach' then O.update(p,1) assert(q.crossed and not q.done) a.x,a.y=R.mainLZ.x,R.mainLZ.y O.update(p,1) assert(q.done and a.reconExtracted and pendingLeave) pendingLeave=false
+  elseif k=='breach' then O.update(p,1) assert(not q.done) a.x,a.y=R.mainLZ.x,R.mainLZ.y O.update(p,1) assert(q.done and a.reconExtracted and pendingLeave) pendingLeave=false
   elseif k=='deep' then
     RADIO.mode=2 RADIO.call(p,{call='check'}) assert(not RADIO.busy)
     O.elapsed=1439 O.update(p,4) assert(HELI.mission=='extract')
@@ -161,10 +161,20 @@ for _,k in ipairs({'wire','drop','breach'}) do
   local _,ny=O.edge(true)
   assert(ny<R.mapH*.05)
 end
-local group=init('breach')
+local direct=init('breach')
+local chalk={a}
+for i=1,3 do
+  local man={faction='allied',health=100,playerControlled=1,x=a.x+i*40,y=a.y}
+  chalk[#chalk+1]=man
+  p.deployedTroops[#p.deployedTroops+1]=man
+end
 O.update(p,.1)
-assert(group.exitHint and not a.reconExtracted)
-group.crossed=true
+assert(not direct.site.spotted and direct.done and pendingLeave)
+for _,man in ipairs(chalk) do assert(man.reconExtracted) end
+pendingLeave=false
+local group=init('breach')
+assert(not group.site.spotted and (group.site.x-500)%1050==0)
+assert(O.status(group,p):find('Northern exit open'))
 local last={faction='allied',health=100,playerControlled=1,x=4000,y=5000}
 p.deployedTroops[#p.deployedTroops+1]=last
 O.update(p,.1)
@@ -178,7 +188,7 @@ local lagging={faction='allied',health=100,playerControlled=1,x=4000,y=5000}
 p.deployedTroops[#p.deployedTroops+1]=lagging
 local casualty={health=8,reconCarriedBy=a}
 a.reconCarry=casualty
-foot.crossed=true
+assert(not foot.site.spotted)
 O.update(p,.1)
 assert(foot.done and casualty.reconExtracted and not lagging.reconExtracted)
 O.update(p,29)

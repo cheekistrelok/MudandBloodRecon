@@ -129,7 +129,12 @@ local function place(q,k)
   local rng=O.rng
   for n=1,250 do
     x,y=rng:random(850,R.mapW-850),rng:random(1100,R.mapH-1100)
-    if k=='breach' then y=math.floor(R.mapH*.5) end
+    if k=='breach' then
+      -- Skip one actual interior post, even when the random point falls between posts.
+      local last=math.floor((R.mapW-900)/1050)
+      x=500+1050*clamp(math.floor((x-500)/1050+.5),1,last-1)
+      y=math.floor(R.mapH*.5)
+    end
     local pos={x=x,y=y}
     local ok=dist(pos,R.mainLZ)>1250^2 and not (JUNGLE.wet and JUNGLE.wet(x,y,q.layout and radius or 100))
     for _,s in ipairs(O.sites) do if dist(pos,s)<1100^2 then ok=false end end
@@ -470,7 +475,7 @@ end
 local function updateTask(p,q,allies,dt)
   local k,o=q.kind,q.site
   if q.relief then defendTeam(q) end
-  if q.crossed then walkOut(p,q,allies,dt) return end
+  if k=='breach' then walkOut(p,q,allies,dt) return end
   if q.failed or q.done then return end
   if q.escorts then escort(p,q,allies,dt) return end
 
@@ -490,16 +495,6 @@ local function updateTask(p,q,allies,dt)
   elseif o.spotted then near=nearest(allies,o,o.zone) end
   if k=='relay' then relay(p,q,dt)
   elseif k=='scout' and near then finish(q)
-  elseif k=='breach' then
-    if not near and not q.crossed and not q.exitHint and nearest(allies,R.mainLZ,230) then
-      q.exitHint=true
-      R.topNote('Exit closed. Locate and pass through the gap in the enemy line first.')
-    end
-    if near and not q.crossed then
-      q.crossed=true
-      R.topNote('Gap located. Move north to the exit at '..sectorName(R.mainLZ.x,R.mainLZ.y)..'.')
-    end
-    if q.crossed then walkOut(p,q,allies,dt) end
   elseif k=='attack' or k=='peril' then
     q.left=0
     for _,t in ipairs(q.men) do if live(t) then q.left=q.left+1 end end
@@ -557,7 +552,7 @@ function O.status(q,p)
     end
     return q.saved..' of '..#q.escorts..' safe at the LZ'
   end
-  if q.crossed then return 'Moving to northern exit '..sectorName(R.mainLZ.x,R.mainLZ.y) end
+  if k=='breach' then return 'Northern exit open at '..sectorName(R.mainLZ.x,R.mainLZ.y) end
   local o=q.site
   for _,s in ipairs(q.sites) do if not s.searched then o=s break end end
   if not o.spotted then
@@ -597,7 +592,7 @@ function RADIO.sitrep(p)
   local status=done and RADIO.pick({'objective secure','task complete','mission objective met'})
     or O.main and O.main.failed and 'objective failed'
     or RADIO.pick({'objective outstanding','task still open','objective incomplete'})
-  if O.main and not O.main.failed and (not done or O.main.escorts) then
+  if O.main and not O.main.failed and (not done or O.main.escorts or O.main.exitTime) then
     status=status..'. '..O.status(O.main,p)
   end
   local card=bonus and RADIO.pick({'Kill card conditions met so far','Still good for the kill card','Kill card requirement met'})
