@@ -58,6 +58,8 @@ do
      local tag,n=e[1],e[2]
      assert(not shares[tag] and n>0 and n==math.floor(n))
      shares[tag]=n*100/total
+     if tag=='american' then assert(roll(unit,offset+1,#RECON_WEAPONS.extra+1)=='madsen') end
+     if tag=='vcRpd' then assert(roll(unit,offset+n)=='vcRpd') end
      if tag=='vcPpsh41' then
        assert(roll(unit,offset+1,1)=='vcPpsh41' and roll(unit,offset+n,2)=='vcPpsh41_71')
      end
@@ -77,7 +79,7 @@ do
    if q>0 then
      local base=baseline[unit]
      local auto={ak47=true,vcVz58=true,tommy=true,vcPps43=true,vcMat49=true,
-       vcPpsh41=true,madsen=true,vcRpd=true,vcDp=true,vcRp46=true}
+       vcPpsh41=true,vcRpd=true,vcDp=true,vcRp46=true}
      local weight=0
      for tag,n in pairs(base) do
        if tag~='american' then weight=weight+n*(auto[tag] and 1+q/100 or 1) end
@@ -93,13 +95,13 @@ do
    end
    baseline[unit]=shares
    if unit~='commander' then
-     assert(shares.vcPpsh41==3 and shares.madsen==1)
+     assert(shares.vcPpsh41==3 and not shares.madsen)
      assert(shown['PPSh-41 (35 rds)']==1.5 and shown['PPSh-41 (71 rds)']==1.5)
    else assert(not shares.vcPpsh41 and not shares.madsen) end
    assert((shares.vcVz58 or 0)==((unit=='mfvc' or unit=='nva') and 5 or 0))
    if unit~='nva' then
      assert(shares.m1Carbine==14.3 and shares.tommy==9.9 and shares.m1==4.7)
-   else assert(math.abs(shares.ak47-90*89790/172060)<.00001) end
+   else assert(math.abs(shares.ak47-91*89790/172060)<.00001) end
    if unit=='lfvc' or unit=='daccong' then
      assert(not shares.vcRpd and not shares.vcDp and not shares.vcRp46)
      local expected=8

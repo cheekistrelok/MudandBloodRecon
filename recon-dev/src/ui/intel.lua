@@ -201,6 +201,7 @@ function I.weaponTable(id,p)
     local w=reconWeaponByTag[tag]
     if tag=='american' then
       add('Captured US weapon (any)',n)
+    elseif tag=='vcRpd' then add(w.name,n)
     elseif w.mags and #w.mags>1 then
       for _,mag in ipairs(w.mags) do
         add(w.name..' ('..mag.rounds..' rds)',n/#w.mags)

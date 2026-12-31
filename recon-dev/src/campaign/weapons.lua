@@ -730,6 +730,7 @@ end
 -- Roll each slot uniformly, including its standard option. Explicit
 -- specialist tags (Mosin PU and MAT-49S) are already complete weapons.
 function squad.enemyWeapon(tag)
+  if tag=='vcRpd' then return tag end
   local w=reconWeaponByTag[tag]
   if not w or (not w.attach and #(w.mags or {})<2) then return tag end
   local cfg={rounds=w.defaultMag}

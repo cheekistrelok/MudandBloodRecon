@@ -60,7 +60,7 @@ local cache={}
 -- needed when the intelligence folder is opened before the first mission.
 local automatic={
   ak47=true,vcVz58=true,tommy=true,vcPps43=true,vcMat49=true,
-  vcPpsh41=true,madsen=true,vcRpd=true,vcDp=true,vcRp46=true
+  vcPpsh41=true,vcRpd=true,vcDp=true,vcRp46=true
 }
 local function applyQuality(pool,quality)
   local available,weighted=0,0
@@ -109,7 +109,6 @@ function situationRules.distribution(unit,p)
   end
   if localForce or unit=='rfvc' or unit=='mfvc' or army then
     reserve('vcPpsh41',30)
-    reserve('madsen',10)
   end
   if unit=='mfvc' or army then reserve('vcVz58',50) end
   if localForce then
@@ -147,8 +146,9 @@ function situationRules.roll(unit)
     if roll<=0 then
       local tag=entry[1]
       if tag=='american' then
-        local i=love.math.random(0,#RECON_WEAPONS.extra)
-        tag=i==0 and RECON_WEAPONS.base.tag or RECON_WEAPONS.extra[i].tag
+        -- Madsen remains a kill-card weapon but only rolls as a capture.
+        local i=love.math.random(0,#RECON_WEAPONS.extra+1)
+        tag=i==0 and RECON_WEAPONS.base.tag or (RECON_WEAPONS.extra[i] or reconWeaponByTag.madsen).tag
       end
       return squad.enemyWeapon(tag)
     end

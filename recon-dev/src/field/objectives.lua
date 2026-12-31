@@ -39,7 +39,7 @@ local function walkOut(p,q,allies,dt)
   end
   if q.exitTime then
     q.exitTime=q.exitTime-dt
-    if q.exitTime<=0 then pendingLeave=true end
+    if q.exitTime<=0 or #squad.VC.alive(p)==0 then pendingLeave=true end
   end
 end
 local function nearest(list,o,r)
@@ -491,6 +491,10 @@ local function updateTask(p,q,allies,dt)
   if k=='relay' then relay(p,q,dt)
   elseif k=='scout' and near then finish(q)
   elseif k=='breach' then
+    if not near and not q.crossed and not q.exitHint and nearest(allies,R.mainLZ,230) then
+      q.exitHint=true
+      R.topNote('Exit closed. Locate and pass through the gap in the enemy line first.')
+    end
     if near and not q.crossed then
       q.crossed=true
       R.topNote('Gap located. Move north to the exit at '..sectorName(R.mainLZ.x,R.mainLZ.y)..'.')
@@ -520,6 +524,7 @@ function O.update(p,dt)
   if O.main.kind=='deep' and O.main.done and not HELI.active then pendingLeave=true return end
   local allies=squad.VC.alive(p)
   if #allies==0 then
+    if O.main.exitTime then pendingLeave=true return end
     if O.main.escorts and not O.main.done and HELI.active and HELI.phase=='wait' then
       escort(p,O.main,allies,dt)
     end

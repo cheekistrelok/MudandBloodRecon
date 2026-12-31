@@ -19,6 +19,7 @@ end
 assert(#BOARD.types==18)
 local p={deployedTroops={}}
 player=p
+session={profile=p,globals={}}
 squad.STRUCT.clearObjective=nil
 JUNGLE.wet=nil
 squad.VC.spawn=function(x,y,id)
@@ -73,16 +74,15 @@ for _,k in ipairs(BOARD.types) do
     for i=1,q.goal do O.update(p,12) end
     assert(q.count==q.goal and RADIO.battery<100)
   elseif k=='screen' then
-    O.update(p,1) assert(#q.men==5)
-    q.men[1].reconSpotted=true O.update(p,1)
+    O.update(p,q.wait) assert(q.arrived) O.update(p,1)
     RADIO.mode=2 RADIO.call(p,RADIO.opts(RADIO.channels[1])[4])
     RADIO.busy.ok=true RADIO.resolve(p)
-  elseif k=='breach' then O.update(p,1) assert(q.crossed and not q.done) a.x,a.y=R.mainLZ.x,R.mainLZ.y O.update(p,1) assert(q.done and a.reconExtracted and not pendingLeave)
+  elseif k=='breach' then O.update(p,1) assert(q.crossed and not q.done) a.x,a.y=R.mainLZ.x,R.mainLZ.y O.update(p,1) assert(q.done and a.reconExtracted and pendingLeave) pendingLeave=false
   elseif k=='deep' then
     RADIO.mode=2 RADIO.call(p,{call='check'}) assert(not RADIO.busy)
     O.elapsed=1439 O.update(p,4) assert(HELI.mission=='extract')
   elseif k=='defend' or k=='village' or k=='phoenix' then
-    O.update(p,1) O.update(p,45) O.update(p,45) assert(q.waves==2)
+    O.update(p,1) O.update(p,89) O.update(p,60) assert(q.waves==2)
   else O.update(p,1) end
   if q.escorts then
     local b=q.escorts[1]
@@ -161,6 +161,18 @@ for _,k in ipairs({'wire','drop','breach'}) do
   local _,ny=O.edge(true)
   assert(ny<R.mapH*.05)
 end
+local group=init('breach')
+O.update(p,.1)
+assert(group.exitHint and not a.reconExtracted)
+group.crossed=true
+local last={faction='allied',health=100,playerControlled=1,x=4000,y=5000}
+p.deployedTroops[#p.deployedTroops+1]=last
+O.update(p,.1)
+assert(a.reconExtracted and not pendingLeave)
+last.x,last.y=R.mainLZ.x,R.mainLZ.y
+O.update(p,.1)
+assert(last.reconExtracted and pendingLeave)
+pendingLeave=false
 local foot=init('breach')
 local lagging={faction='allied',health=100,playerControlled=1,x=4000,y=5000}
 p.deployedTroops[#p.deployedTroops+1]=lagging
@@ -302,9 +314,10 @@ for _,k in ipairs({'defend','village','phoenix'}) do
     for _,entry in ipairs(session.globals) do _G[entry.key]=entry.original end
     session,axis_idle=saved,original
   end
+  if k~='village' then O.update(p,29) end
   checkWave()
   local first=#q.men
-  O.update(p,42)
+  O.update(p,k=='village' and 42 or 60)
   checkWave()
   if k=='defend' then assert(first==10 and #q.men==20)
   else assert(first>=5 and #q.men>=first+5) end
@@ -329,9 +342,9 @@ do
   local defense=init('defend')
   S.reveal(defense.site,a)
   a.x,a.y=defense.site.x,defense.site.y
-  O.update(p,1)
+  O.update(p,30)
   assert(#defense.men==10)
-  O.update(p,42)
+  O.update(p,60)
   assert(#defense.men==20)
   for j=1,100 do
     seen.peril.seed=j*100001
@@ -366,8 +379,8 @@ q.informant.dead=true O.update(p,1) assert(q.failed)
 q=init('phoenix')
 S.reveal(q.site,a) a.x,a.y=q.site.x,q.site.y
 O.blast(a.x,a.y,100,110) O.update(p,1) assert(q.failed)
-q=init('screen') S.reveal(q.site,a) a.x,a.y=q.site.x,q.site.y
-O.update(p,1) O.update(p,151) assert(q.failed)
+q=init('screen')
+O.update(p,q.wait) O.update(p,301) assert(q.failed)
 q=init('wire') q.done=true O.elapsed=301
 local ok,card=O.results(R.objective,0,0,0,0,{})
 assert(ok and not card)
