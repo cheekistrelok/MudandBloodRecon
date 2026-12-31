@@ -19516,10 +19516,14 @@ local function drawSite(o,g)
   if art[k] then image(g,'reconStruct_'..art[k][1],x,y,art[k][2]) end
   if k=='phoenix' or (k=='pow' or k=='pilot') and not o.searched then
     for i=1,(k=='pilot' and 1 or k=='phoenix' and 2 or 3) do
-      local key=k=='phoenix' and i==2 and 'reconVillager_1' or 'reconGreen_idle'
       if k=='phoenix' then
-        if o.task.contacts[i].hp<=0 then key='reconGreen_dead' end
-        image(g,key,x-50+26*i,y+36,45,i)
+        local contact=o.task.contacts[i]
+        local dead=contact.hp<=0
+        if i==1 then
+          image(g,dead and 'reconCIA_dead' or 'reconCIA_idle',contact.x,contact.y,dead and 47 or 36,-math.pi/2)
+        else
+          image(g,dead and 'reconGreen_dead' or 'reconVillager_1',contact.x,contact.y,45,i)
+        end
       else
         image(g,'reconPOW_idle',x+(k=='pilot' and 0 or (i-2)*37),y+36,36,.3*i)
       end
