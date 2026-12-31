@@ -67,7 +67,7 @@ function install()
   -- no panic for your soldiers: pinned instead
   wrap('soldierAI', squad.VC.noPanic)
   wrap('thirdPartyAI',function(native,t,...)
-    if session and t and (t.reconRelief or t.reconGuide) then
+    if session and t and not t.reconMeeting and (t.reconRelief or t.reconGuide) then
       local order=t.reconRelief or t.reconGuide
       t.targetx,t.targety=order.x,order.y
       return

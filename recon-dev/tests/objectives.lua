@@ -393,21 +393,32 @@ for roll=1,100 do
 end
 assert(counts.swedishK==40 and counts.swedishK_supp==25 and counts.madsen==20)
 assert(counts.mac10_supp==10 and counts.mac10==5)
-q=init('phoenix')
-assert(not q.agent)
-S.reveal(q.site,a) a.x,a.y=q.site.x,q.site.y
-O.update(p,1)
-local agent=q.agent
-assert(agent.health==80 and agent.maxHealth==80 and agent.skill==25 and agent.playerControlled==0)
-assert(agent.reconRelief and counts[agent.weapon.tag] and q.relief[1]==agent)
-agent.targetx=0
-O.blast(agent.x,agent.y,5,10)
-O.update(p,1)
-assert(q.agent==agent and agent.health==80 and agent.targetx==agent.x and q.contacts[1].hp==80)
-agent.dead=1 O.update(p,.1) assert(q.failed)
-q=init('phoenix')
-S.reveal(q.site,a) a.x,a.y=q.site.x,q.site.y
-O.blast(a.x,a.y,100,110) O.update(p,1) assert(q.failed)
+for i=1,2 do
+  for _,stage in ipairs({'insertion','approach','defense','finished'}) do
+    q=init('phoenix')
+    assert(#q.relief==2 and not q.site.spotted)
+    local t=q.relief[i]
+    assert(t.health==100 and t.maxHealth==100 and t.skill==40 and t.playerControlled==0)
+    assert(t.tag=='reconAgent' and t.reconMeeting and counts[t.weapon.tag])
+    t.x,t.targety=q.site.x+500,q.site.y-500
+    O.update(p,.1)
+    assert(not q.active and not q.site.spotted)
+    assert((t.x-q.site.x)^2+(t.y-q.site.y)^2<=220^2)
+    assert((t.targetx-q.site.x)^2+(t.targety-q.site.y)^2<=220^2)
+    if stage=='defense' or stage=='finished' then
+      S.reveal(q.site,a) a.x,a.y=q.site.x,q.site.y
+      O.update(p,1) assert(q.active)
+      if stage=='finished' then
+        O.update(p,89) O.update(p,60) assert(q.done)
+        assert(select(2,O.results(R.objective,0,0,0,0,{})))
+        assert(not select(2,O.results(R.objective,0,0,0,1,{})))
+      end
+    end
+    if stage=='insertion' then p.deployedTroops={q.relief[1],q.relief[2]} end
+    t.dead=1 O.update(p,.1)
+    if stage=='finished' then assert(q.done and not q.failed) else assert(q.failed and not q.done) end
+  end
+end
 q=init('screen')
 O.update(p,q.wait) O.update(p,301) assert(q.failed)
 q=init('wire') q.done=true O.elapsed=301

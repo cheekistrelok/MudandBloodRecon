@@ -63,7 +63,7 @@ BOARD.tasks = {
  deep={'Deep Recon','Survive 24 hours.','deep','Intelligence wants a full day behind the supply line to establish the traffic pattern. Go in at 0600 and stay alive for 24 hours without radio or support. Be at the original LZ at 0600 tomorrow. The pilot gets one pass.'},
  village={'Village Defense','Protect the informant.','safe','The only man in the district willing to name the local cadre has asked for protection. Find his village, hold the perimeter for 90 seconds and defeat both assaults. If the informant dies, every other door in the district closes.'},
  peril={'Rangers in Peril','Relieve the cut-off team.','safe','Four Rangers are cut off and holding a small perimeter. They have the location of a new supply trail and Charlie knows it. Reach their position and wipe out the troops surrounding them while at least one Ranger is still alive.'},
- phoenix={'Operation Phoenix','Cover the CIA meeting.','quiet','A district chief is ready to give the Agency the names of the local underground. Find the meeting site, stay inside the perimeter for 150 seconds and keep both men alive. Stop the patrols before they break up the meeting.'}
+ phoenix={'Operation Phoenix','Cover the CIA meeting.','safe','A district chief is ready to give the Agency the names of the local underground. Both men are already on the ground. Reach them before the VC do and keep both alive until the 150-second defense is complete. Stop the patrols before they break up the meeting.'}
 }
 BOARD.bonuses={safe='Take no damage.',quiet='Extract undetected.',passive='Do not engage the enemy.',
  prisoners='Rescue all three POWs.',fast='Extract within five hours.',deep='Kill 25 or map 25%.'}

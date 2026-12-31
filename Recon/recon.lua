@@ -7292,7 +7292,7 @@ BOARD.tasks = {
  deep={'Deep Recon','Survive 24 hours.','deep','Intelligence wants a full day behind the supply line to establish the traffic pattern. Go in at 0600 and stay alive for 24 hours without radio or support. Be at the original LZ at 0600 tomorrow. The pilot gets one pass.'},
  village={'Village Defense','Protect the informant.','safe','The only man in the district willing to name the local cadre has asked for protection. Find his village, hold the perimeter for 90 seconds and defeat both assaults. If the informant dies, every other door in the district closes.'},
  peril={'Rangers in Peril','Relieve the cut-off team.','safe','Four Rangers are cut off and holding a small perimeter. They have the location of a new supply trail and Charlie knows it. Reach their position and wipe out the troops surrounding them while at least one Ranger is still alive.'},
- phoenix={'Operation Phoenix','Cover the CIA meeting.','quiet','A district chief is ready to give the Agency the names of the local underground. Find the meeting site, stay inside the perimeter for 150 seconds and keep both men alive. Stop the patrols before they break up the meeting.'}
+ phoenix={'Operation Phoenix','Cover the CIA meeting.','safe','A district chief is ready to give the Agency the names of the local underground. Both men are already on the ground. Reach them before the VC do and keep both alive until the 150-second defense is complete. Stop the patrols before they break up the meeting.'}
 }
 BOARD.bonuses={safe='Take no damage.',quiet='Extract undetected.',passive='Do not engage the enemy.',
  prisoners='Rescue all three POWs.',fast='Extract within five hours.',deep='Kill 25 or map 25%.'}
@@ -19529,21 +19529,9 @@ local function drawSite(o,g)
     g.setColor(1,.86,.33,1) g.circle('line',o.task.informant.x,o.task.informant.y,18)
   end
   if art[k] then image(g,'reconStruct_'..art[k][1],x,y,art[k][2]) end
-  if k=='phoenix' or (k=='pow' or k=='pilot') and not o.searched then
-    for i=1,(k=='pilot' and 1 or k=='phoenix' and 2 or 3) do
-      if k=='phoenix' then
-        local contact=o.task.contacts[i]
-        local dead=contact.hp<=0
-        if i==1 then
-          if not o.task.agent then
-            image(g,dead and 'reconCIA_dead' or 'reconCIA_idle',contact.x,contact.y,dead and 47 or 36,-math.pi/2)
-          end
-        else
-          image(g,dead and 'reconGreen_dead' or 'reconVillager_1',contact.x,contact.y,45,i)
-        end
-      else
-        image(g,'reconPOW_idle',x+(k=='pilot' and 0 or (i-2)*37),y+36,36,.3*i)
-      end
+  if (k=='pow' or k=='pilot') and not o.searched then
+    for i=1,(k=='pilot' and 1 or 3) do
+      image(g,'reconPOW_idle',x+(k=='pilot' and 0 or (i-2)*37),y+36,36,.3*i)
     end
   end
   g.setColor(.98,.83,.32,.94) g.setLineWidth(2)
@@ -19618,9 +19606,6 @@ local function place(q,k)
     q.informant=q.village.village.people[1]
     o.zone=350
   end
-  if k=='phoenix' then
-    q.contacts={{x=x-24,y=y+36,hp=80},{x=x+2,y=y+36,hp=100}}
-  end
   if k=='breach' then o.label='Gap' o.zone=320 end
   if k=='scout' then o.label=({'High ground','Firebase site','Staging area','Relay site'})[q.goal] end
   if k=='bda' then o.label='Impact '..(#q.sites+1) end
@@ -19662,6 +19647,47 @@ local function defendTeam(q)
   end
   if survivors==0 then finish(q,true) end
 end
+-- Native AI controls the two contacts. Only constrain movement to the meeting.
+local function meetingTeam(p,o)
+  local team={}
+  for i,name in ipairs({'CIA agent','District chief'}) do
+    local a={}
+    createAlliedSoldier(a)
+    weaponCreator(a.weapon,squad.agentWeapon(O.rng:random(1,100)))
+    a.name,a.tag,a.skill=name,'reconAgent',40
+    a.playerControlled,a.npc,a.selected,a.faction=0,1,false,'allied'
+    a.shortcut,a.health,a.maxHealth,a.morale,a.maxMorale=0,100,100,100,100
+    a.x,a.y=o.x+(i==1 and -36 or 36),o.y+36
+    a.targetx,a.targety=a.x,a.y
+    a.reconRelief={x=a.x,y=a.y}
+    a.reconMeeting=true
+    p.deployedTroops[#p.deployedTroops+1]=a
+    team[i]=a
+  end
+  return team
+end
+
+local function contain(o,x,y)
+  local dx,dy=x-o.x,y-o.y
+  local radius=o.zone-18
+  local d2=dx*dx+dy*dy
+  if d2<=radius*radius then return x,y end
+  local scale=radius/math.sqrt(d2)
+  return o.x+dx*scale,o.y+dy*scale
+end
+
+local function meetingUpdate(q)
+  for _,a in ipairs(q.relief) do
+    if live(a) then
+      a.x,a.y=contain(q.site,a.x,a.y)
+      a.targetx,a.targety=contain(q.site,a.targetx,a.targety)
+    elseif not q.failed and not q.done then
+      finish(q,true)
+      R.topNote(a.name..' killed. Operation Phoenix failed. Extract.')
+    end
+  end
+end
+
 local function task(k,goal)
   local q={kind=k,goal=goal,sites={},count=0,held=0,waves=0,men={},saved=0}
   if k=='screen' then
@@ -19683,6 +19709,8 @@ local function task(k,goal)
     q.stations=squad.FIREBASE.stations(q)
     local _,guards=squad.VC.spawnGroup(o.x,o.y,10,true,nil,90,fixedComposition(10),q.stations)
     q.men=guards
+  elseif k=='phoenix' then
+    q.relief=meetingTeam(currentPlayer(),o)
   elseif k=='pow' then
     q.men=troopGroup(o.x,o.y,4)
   elseif k=='peril' then
@@ -19756,9 +19784,9 @@ end
 function O.blast(x,y,r,dmg)
   local q=O.main
   if not q or q.done then return end
-  for _,b in ipairs(q.contacts or q.escorts or {}) do
+  for _,b in ipairs(q.escorts or {}) do
     local pos=b.reconCarriedBy or b
-    if not (q.agent and b==q.contacts[1]) and not b.safe and (pos.x-x)^2+(pos.y-y)^2<r*r then b.hp=b.hp-dmg end
+    if not b.safe and (pos.x-x)^2+(pos.y-y)^2<r*r then b.hp=b.hp-dmg end
   end
 end
 local function hostiles(p,o,r,includePerimeter)
@@ -19866,29 +19894,9 @@ local function approach(p,o,wave,radius)
   return best
 end
 
--- Switch from the hidden meeting contact to a native defender once.
--- Reuse the relief team's fixed post, targeting and detection handling.
-local function activateAgent(p,q)
-  local b=q.contacts[1]
-  local a={}
-  createAlliedSoldier(a)
-  weaponCreator(a.weapon,squad.agentWeapon(O.rng:random(1,100)))
-  a.name,a.tag,a.skill='CIA agent','reconAgent',25
-  a.playerControlled,a.npc,a.selected,a.faction=0,1,false,'allied'
-  a.shortcut,a.health,a.maxHealth,a.morale,a.maxMorale=0,b.hp,80,100,100
-  a.x,a.y,a.targetx,a.targety=b.x,b.y,b.x,b.y
-  a.reconRelief={x=b.x,y=b.y}
-  q.agent,q.relief=a,{a}
-  p.deployedTroops[#p.deployedTroops+1]=a
-end
-
 local function hold(p,q,near,dt)
   local o=q.site
   if not q.active and not near then return end
-  if q.contacts and not q.agent then
-    if q.contacts[1].hp<=0 or q.contacts[2].hp<=0 then finish(q,true) return end
-    activateAgent(p,q)
-  end
   q.active=true
   if near then q.held=q.held+dt end
   local plan=schedule(q)
@@ -19906,12 +19914,6 @@ local function hold(p,q,near,dt)
     if hostiles(p,v,95)>0 then q.exposed=(q.exposed or 0)+dt end
     if (q.exposed or 0)>=12 then v.dead=true end
     if v.dead then finish(q,true) return end
-  end
-  if q.contacts then
-    -- The agent takes native projectile and blast damage. The chief is a civilian prop.
-    local chief=q.contacts[2]
-    if hostiles(p,chief,100)>0 then chief.hp=chief.hp-10*dt end
-    if chief.hp<=0 or not live(q.agent) then finish(q,true) return end
   end
   local close=hostiles(p,o,145)
   q.overrun=math.max(0,(q.overrun or 0)+dt*(close>0 and 1 or -1))
@@ -19941,7 +19943,7 @@ local function screen(q,dt)
 end
 local function updateTask(p,q,allies,dt)
   local k,o=q.kind,q.site
-  if q.relief then defendTeam(q) end
+  if k=='peril' then defendTeam(q) end
   if k=='breach' then walkOut(p,q,allies,dt) return end
   if q.failed or q.done then return end
   if q.escorts then escort(p,q,allies,dt) return end
@@ -19981,6 +19983,7 @@ function O.spots(p)
 end
 function O.update(p,dt)
   if not O.main or not R.mission or pause==1 then return end
+  if O.main.kind=='phoenix' then meetingUpdate(O.main) end
   if O.main.kind=='screen' then screen(O.main,dt) end
   if HELI.mission=='insert' and HELI.aboard() then return end
   if O.main.kind=='deep' and O.main.done and not HELI.active then pendingLeave=true return end
@@ -20031,7 +20034,9 @@ function O.status(q,p)
     local duration=schedule(q).duration
     local warning=q.overrun>0 and ' Overrun in '..math.ceil(25-q.overrun) or q.held>=duration and ' Secure ring' or ''
     if q.exposed then warning=' Informant '..math.max(0,math.ceil(100-q.exposed*100/12))..'%' end
-    if q.contacts then warning=' Contact '..math.max(0,math.ceil(math.min(q.agent.health*100/80,q.contacts[2].hp)))..'%' end
+    if k=='phoenix' then
+      warning=warning..' Agent '..math.ceil(q.relief[1].health)..' HP, chief '..math.ceil(q.relief[2].health)..' HP'
+    end
     return grid..' Hold '..math.min(duration,math.floor(q.held))..'/'..duration..'s'..warning
   end
   if k=='peril' and o.spotted then return grid..' Encircling VC '..(q.left or #q.men)..' / reach team' end
@@ -20693,7 +20698,7 @@ function install()
   -- no panic for your soldiers: pinned instead
   wrap('soldierAI', squad.VC.noPanic)
   wrap('thirdPartyAI',function(native,t,...)
-    if session and t and (t.reconRelief or t.reconGuide) then
+    if session and t and not t.reconMeeting and (t.reconRelief or t.reconGuide) then
       local order=t.reconRelief or t.reconGuide
       t.targetx,t.targety=order.x,order.y
       return
