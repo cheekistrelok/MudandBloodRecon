@@ -69,7 +69,7 @@ do
   assert(squad.GREEN.allied_bazooka2==reconLawFired and squad.GREEN.allied_bazooka3)
   assert(squad.GREEN.emptyFaust:getWidth()==70 and squad.GREEN.emptyImprovedFaust:getHeight()==40)
   assert(reconNVA_bazooka2==reconNVA_aim and reconNVA_bazooka3~=reconNVA_aim)
-  local shooter={tag='reconNVA',reconRPG=true,flagged=5,onFire=0,rotation=0,x=10,y=20}
+  local shooter={tag='reconNVA',reconRPG=true,reconSpotted=true,flagged=5,onFire=0,rotation=0,x=10,y=20}
   local patrol={deployedTroops={shooter}}
   for _,state in ipairs({'idle','bazooka1','bazooka2','bazooka3'}) do
     local charge=(state=='idle' or state=='bazooka1') and 1 or 0
@@ -83,6 +83,31 @@ do
       shooter.improvedFaust,shooter.reconDrawRPG=charge,nil
     end
   end
+  local oldShow=showEnemy
+  showEnemy=1
+  for _,case in ipairs({{false,0},{false,15},{true,0}}) do
+    shooter.reconSpotted,shooter.flagged=case[1],case[2]
+    shooter.state,shooter.improvedFaust='idle',1
+    local hidden=V.hidePinnedGuns(patrol)
+    assert(shooter.improvedFaust==0 and not shooter.reconDrawRPG)
+    drawn={} V.drawPinned(patrol)
+    assert(#drawn==0)
+    shooter.improvedFaust=hidden[1][3]
+  end
+  showEnemy=oldShow
+  patrol.deco={}
+  V.dropRPG(patrol,shooter)
+  V.dropRPG(patrol,shooter)
+  assert(shooter.improvedFaust==0 and #patrol.deco==0)
+  local spot=squad.SPOT
+  local tube=spot.order[#spot.order]
+  local before=spot.totals.positions
+  assert(tube.name=='top_reconRPG2' and spot.reveal(tube))
+  assert(not spot.reveal(tube) and spot.totals.positions==before and #patrol.deco==1)
+  shooter.flagged,shooter.improvedFaust=5,1
+  V.dropRPG(patrol,shooter)
+  V.dropRPG(patrol,shooter)
+  assert(#patrol.deco==2 and patrol.deco[2].name=='top_reconRPG2' and shooter.improvedFaust==0)
   top_reconRPG2=nil
   assert(squad.GREEN.pack_zook==reconLawPack and squad.GREEN.allied_bazooka==reconLawReady
     and squad.GREEN.allied_bazookaFired==reconLawFired)

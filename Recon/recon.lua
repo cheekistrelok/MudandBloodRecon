@@ -13636,6 +13636,31 @@ function squad.VC.pinTag(tag)
   squad.VC.pinTags[tag] = t
   return t
 end
+-- Spot credit persists, but the current contact timer expires. Neither
+-- alone should reveal a shoulder weapon (including one on a hidden gunner).
+local function rpgVisible(s)
+  return s.reconSpotted and num(s.flagged,0)>0 and not s.reconGunner
+end
+
+function squad.VC.dropRPG(p,s)
+  if not s.reconRPG or num(s.improvedFaust,0)<=0 then return end
+  -- Blast deaths can call dropLoot twice. Consume the proxy before vanilla
+  -- builds its pickups, without touching the soldier's other equipment.
+  s.improvedFaust=0
+  if not (p and p.deco and top_reconRPG2) then return end
+  local angle=num(s.rotation,0)
+  local tube={name='top_reconRPG2',size=7,rotation=angle+math.pi/2,
+    x=s.x+18*math.cos(angle),y=s.y+18*math.sin(angle)}
+  if rpgVisible(s) then
+    p.deco[#p.deco+1]=tube
+  else
+    squad.SPOT.register(tube,{kind='discard',noStats=true,onReveal=function(o)
+      squad.SPOT.remove(o)
+      p.deco[#p.deco+1]=o
+    end})
+  end
+end
+
 function squad.VC.hidePinnedGuns(p)
   local swapped = {}
   if not squad.VC.pinnedImg then return swapped end
@@ -13648,7 +13673,7 @@ function squad.VC.hidePinnedGuns(p)
       and top_reconRPG2 and alive(s) then
       swapped[#swapped+1]={s,'improvedFaust',s.improvedFaust}
       s.improvedFaust=0
-      s.reconDrawRPG=true
+      s.reconDrawRPG=rpgVisible(s)
     end
     if s.reconGunner and alive(s) then
       -- Draw only the mounted pose above the truck, never a rifle underneath.
@@ -13690,8 +13715,8 @@ function squad.VC.drawPinned(p)
       end
       g.draw(body,s.x,s.y,rot,.5,.5,bw/2,bh/2)
     end
-    if s.reconDrawRPG and (showAll or s.flagged>0) and s.onFire==0 then
-      g.setColor(1,1,1,showAll and 1 or math.min(1,s.flagged*100/255))
+    if s.reconDrawRPG and rpgVisible(s) and alive(s) and s.onFire==0 then
+      g.setColor(1,1,1,math.min(1,s.flagged*100/255))
       g.push()
       g.translate(s.x,s.y)
       g.rotate(s.rotation)
@@ -20822,7 +20847,10 @@ function install()
   end)
   -- a Ranger who dies drops none of his kit (grenades, smokes...)
   wrap('dropLoot', function(native, dude, ...)
-    if session and type(dude) == 'table' and dude.reconSkills then return end
+    if session and type(dude) == 'table' then
+      if dude.reconSkills then return end
+      if dude.reconRPG then squad.VC.dropRPG(currentPlayer(),dude) end
+    end
     return native(dude, ...)
   end)
   wrap('createExplosion', function(native, tag, x, y, ...)

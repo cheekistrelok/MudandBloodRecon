@@ -264,7 +264,10 @@ function install()
   end)
   -- a Ranger who dies drops none of his kit (grenades, smokes...)
   wrap('dropLoot', function(native, dude, ...)
-    if session and type(dude) == 'table' and dude.reconSkills then return end
+    if session and type(dude) == 'table' then
+      if dude.reconSkills then return end
+      if dude.reconRPG then squad.VC.dropRPG(currentPlayer(),dude) end
+    end
     return native(dude, ...)
   end)
   wrap('createExplosion', function(native, tag, x, y, ...)
