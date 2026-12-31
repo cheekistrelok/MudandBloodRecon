@@ -378,6 +378,16 @@ do
   -- the rack. Coordinates are measured from the cropped sprite's top left.
   local ak = RECON_WEAPONS.enemy[1]
   local additions={
+    {tag='madsen',name='Madsen M/50',like='sten',autoRPM=550,range=200,bulk=5,recoilDelta=-2,
+      defaultMag=32,mags={{tag='madsen',rounds=32,jamPercent=0.6}},
+      crop={8,6,64,22},rests={{8,4},{51,6}},grip={42,10},
+      title='Submachine gun, 9mm, Madsen M/50',
+      text='Madsen M/50, 9mm submachine gun. Compact, with a steady rate of fire and little kick.',
+      brief='The Danish firm Dansk Industri Syndikat introduced its first postwar submachine gun '
+        ..'in 1946. The M/50 had a receiver made of two pressed steel halves that opened like a book. '
+        ..'With the wire stock folded against the side it made a handy traveling companion. '
+        ..'A rare sight in Vietnam, one turned up at the Da Nang air terminal slung over the '
+        ..'shoulder of a man in civilian clothes. He declined to say where he got it.'},
     {tag='mac10',name='MAC-10',like='m3',autoRPM=1100,range=150,bulk=5,recoilDelta=-2,
       defaultMag=30,mags={{tag='mac10',rounds=30,jamPercent=0.8}},
       crop={16,14,32,26},rests={{5,9},{26,10}},grip={33,20},
