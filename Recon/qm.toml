@@ -236,8 +236,8 @@ if tag == "reconV40" then
   tag = "mineExplosion"
   clone_sfx = _G["fragSound"..randNbr(3)]:clone()
   local mini = {tag=tag,x=x,y=y,dad=dad,currentFrame=1,size=0.75,
-    atRadius=18.75,atDamage=100,blastRadius=56.25,blastDamage=50,
-    demoRadius=7.5,fragRadius=75,fragDamage=50,moraleHit=15,
+    atRadius=18.75,atDamage=100,blastRadius=56.25,blastDamage=40,
+    demoRadius=7.5,fragRadius=75,fragDamage=40,moraleHit=15,
     stunRange=75,stunTime=5}
   player.explosions[#player.explosions+1] = mini
   createCrater(mini,4)

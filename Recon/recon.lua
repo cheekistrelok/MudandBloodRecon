@@ -10394,8 +10394,8 @@ squad.ITEMS = {
       .. 'the mouse (up to 800 px; the farther, the less accurate).',
     stats = { { 'Grenades', '4' }, { 'Blast', '75 px, 50 damage' }, { 'Fragments', '100 px, 50 damage' }, { 'Stun', '100 px, 5 s' } } },
   { id = 'v40', name = 'V40', sprite = 'reconV40', crop = { 12, 16, 17, 22 }, bulk = 1.5, key = 'Y', ammoField = 'reconV40', rangeMult = 1.25,
-    desc = 'Five V40 miniature fragmentation grenades. Press Y to throw one at the cursor. The V40 reaches 25% farther than the M67 but covers a smaller area.',
-    stats = { { 'Grenades', '5' }, { 'Base range', '1000 px' }, { 'Blast', '56.25 px, 50 damage' }, { 'Fragments', '75 px, 50 damage' } } },
+    desc = 'Six V40 miniature fragmentation grenades. Press Y to throw one at the cursor. The V40 reaches 25% farther than the M67 but covers a smaller area.',
+    stats = { { 'Grenades', '6' }, { 'Base range', '1000 px' }, { 'Blast', '56.25 px, 40 damage' }, { 'Fragments', '75 px, 40 damage' } } },
   { id = 'mk3a2', name = 'MK3A2', sprite = 'reconMK3A2', crop = { 3, 7, 36, 34 }, bulk = 1.5, key = 'H', card = 'mk3a2', ammoField = 'reconMK3A2',
     desc = 'Three MK3A2 grenades. Press H to throw one at the cursor. The airburst hits exposed troops on both sides. Keep your Rangers clear.',
     stats = { { 'Grenades', '3' }, { 'Airburst', '300 px' }, { 'Protection', 'Overhead cover' } } },
@@ -10491,7 +10491,7 @@ function squad.equip(soldier, d)
   end
   soldier.radio = squad.kitCount(d, 'radio')
   soldier.reconRadio = soldier.radio                 -- kept on death (vanilla clears radio): his body's radio
-  soldier.reconV40 = squad.kitCount(d, 'v40') * 5
+  soldier.reconV40 = squad.kitCount(d, 'v40') * 6
   soldier.reconM7A3CS = squad.kitCount(d, 'm7a3cs') * 3
   soldier.reconM34WP = squad.kitCount(d, 'm34wp') * 3
   soldier.reconMK3A2 = squad.kitCount(d, 'mk3a2') * 3
