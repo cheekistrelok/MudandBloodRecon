@@ -73,6 +73,15 @@ payload = 'if "${fn}" == "table.remove" and QM_ReconPartKill then QM_ReconPartKi
 
 [[patches]]
 [patches.regex]
+id = "recon_mk3a2"
+name = "Recon: MK3A2 airburst at grenade fuse expiry"
+target = "includes/particlesSystem.lua"
+pattern = 'if\s*\(\s*ticle\.sprite\s*==\s*"frag"\s+or'
+position = "at"
+payload = 'if ticle.sprite == "reconMK3A2Thrown" then airBurst(foox,fooy) elseif(ticle.sprite == "frag" or'
+
+[[patches]]
+[patches.regex]
 id = "recon_smoke_trails"
 name = "Recon: limit lingering debris smoke"
 target = "includes/particlesSystem.lua"

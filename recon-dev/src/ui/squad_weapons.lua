@@ -406,7 +406,7 @@ function drawModal(g)
     for i, it in ipairs(squad.ITEMS) do
       local x, y, w, h = SQ.tileRect(i)
       local hot = inRect(mx, my, x, y, w, h)
-      local locked=it.ribbon and not squad.RIB.has(currentPlayer(),it.ribbon)
+      local locked=squad.itemCardLocked(it) or it.ribbon and not squad.RIB.has(currentPlayer(),it.ribbon)
       local full = locked or #kit >= squad.KIT_MAX or squad.kitCount(dude, it.id) >= (it.max or squad.KIT_MAX)
       if hot then show = it end
       g.setColor(hot and 0.86 or 0.90, hot and 0.82 or 0.88, hot and 0.66 or 0.80, 1)
@@ -476,7 +476,8 @@ function drawModal(g)
       g.setFont(typeFont(15))
       g.setColor(0.30, 0.22, 0.05, 1)
       local locked=show.ribbon and not squad.RIB.has(currentPlayer(),show.ribbon)
-      g.print(locked and ('Earn '..squad.RIB.byID[show.ribbon].name..' to unlock.') or fromSlot and 'Click to take it out.' or 'Click to add it.',668,548)
+      local needsCard=squad.itemCardLocked(show)
+      g.print(needsCard and 'Draw the MK3A2 kill card to unlock.' or locked and ('Earn '..squad.RIB.byID[show.ribbon].name..' to unlock.') or fromSlot and 'Click to take it out.' or 'Click to add it.',668,548)
     else
       g.setFont(typeFont(24))
       g.print('Kit', 668, 140)

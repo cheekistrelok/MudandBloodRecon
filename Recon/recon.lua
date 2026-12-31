@@ -7436,6 +7436,7 @@ for _,w in ipairs(RECON_WEAPONS.enemy) do
 end
 -- Shared permissions, independent of the weapon currently selected.
 for _,card in ipairs({
+  {id='mk3a2',title='MK3A2',text='Unlocks three airburst grenades per equipment slot.',art={'reconMK3A2',3,7,36,34}},
   {id='scopes',title='Scopes',text='Unlocks scopes for the Mosin-Nagant, M1 Garand and M14.',art={'side_vcMosinPU',60,33,19,6}},
   {id='suppressor',title='Suppressor',text='Suppressors unlocked for compatible weapons.',art={'reconArt_reconPart_m16_supp',13,42,13,4}},
   {id='extendedMags',title='Extended mags',text='Larger magazines unlocked for compatible weapons.',art={'reconArt_m16_30',92,72,15,19}},
@@ -10284,7 +10285,7 @@ function drawModal(g)
     for i, it in ipairs(squad.ITEMS) do
       local x, y, w, h = SQ.tileRect(i)
       local hot = inRect(mx, my, x, y, w, h)
-      local locked=it.ribbon and not squad.RIB.has(currentPlayer(),it.ribbon)
+      local locked=squad.itemCardLocked(it) or it.ribbon and not squad.RIB.has(currentPlayer(),it.ribbon)
       local full = locked or #kit >= squad.KIT_MAX or squad.kitCount(dude, it.id) >= (it.max or squad.KIT_MAX)
       if hot then show = it end
       g.setColor(hot and 0.86 or 0.90, hot and 0.82 or 0.88, hot and 0.66 or 0.80, 1)
@@ -10354,7 +10355,8 @@ function drawModal(g)
       g.setFont(typeFont(15))
       g.setColor(0.30, 0.22, 0.05, 1)
       local locked=show.ribbon and not squad.RIB.has(currentPlayer(),show.ribbon)
-      g.print(locked and ('Earn '..squad.RIB.byID[show.ribbon].name..' to unlock.') or fromSlot and 'Click to take it out.' or 'Click to add it.',668,548)
+      local needsCard=squad.itemCardLocked(show)
+      g.print(needsCard and 'Draw the MK3A2 kill card to unlock.' or locked and ('Earn '..squad.RIB.byID[show.ribbon].name..' to unlock.') or fromSlot and 'Click to take it out.' or 'Click to add it.',668,548)
     else
       g.setFont(typeFont(24))
       g.print('Kit', 668, 140)
@@ -10389,6 +10391,9 @@ squad.ITEMS = {
     desc = 'Four M26 "pineapple" fragmentation grenades. Select the soldier and press G to throw one at '
       .. 'the mouse (up to 800 px; the farther, the less accurate).',
     stats = { { 'Grenades', '4' }, { 'Blast', '75 px, 50 damage' }, { 'Fragments', '100 px, 50 damage' }, { 'Stun', '100 px, 5 s' } } },
+  { id = 'mk3a2', name = 'MK3A2', sprite = 'reconMK3A2', crop = { 3, 7, 36, 34 }, bulk = 1.5, key = 'H', card = 'mk3a2',
+    desc = 'Three MK3A2 grenades. Press H to throw one at the cursor. The airburst hits exposed troops on both sides. Keep your Rangers clear.',
+    stats = { { 'Grenades', '3' }, { 'Airburst', '300 px' }, { 'Protection', 'Overhead cover' } } },
   { id = 'smoke', name = 'Smoke grenade', sprite = 'reconSmokeM8', crop = { 3, 7, 36, 34 }, bulk = 1, key = 'C',
     desc = 'Four AN-M8 smoke grenades. Select the soldier and press C to throw one at the mouse; the '
       .. 'cloud hides movement and blocks line of sight.',
@@ -10433,11 +10438,19 @@ function squad.kit(d)
   return kit
 end
 
+function squad.itemCardLocked(it)
+  local p=currentPlayer()
+  return it.card and not (p and p.reconUnlocks and p.reconUnlocks[it.card])
+end
+
 -- adds an item to a soldier's kit; false + why when it can't
 function squad.addItem(d, id)
   local it = squad.ITEM[id]
   local kit = squad.kit(d)
   if not it then return false, 'Unknown item' end
+  if squad.itemCardLocked(it) then
+    return false,'Draw the MK3A2 kill card first.'
+  end
   if it.ribbon and not squad.RIB.has(currentPlayer(),it.ribbon) then
     return false,'Earn '..squad.RIB.byID[it.ribbon].name..' first.'
   end
@@ -10467,6 +10480,7 @@ function squad.equip(soldier, d)
   end
   soldier.radio = squad.kitCount(d, 'radio')
   soldier.reconRadio = soldier.radio                 -- kept on death (vanilla clears radio): his body's radio
+  soldier.reconMK3A2 = squad.kitCount(d, 'mk3a2') * 3
   soldier.frags = squad.kitCount(d, 'frag') * 4      -- an item is 4 grenades
   soldier.smoke = squad.kitCount(d, 'smoke') * 4
   soldier.bazooka = squad.kitCount(d, 'm72')
@@ -10505,6 +10519,14 @@ function squad.demoThrow(i)
   local p = currentPlayer()
   local s = p and p.deployedTroops and p.deployedTroops[i]
   local grenade=p and p.particles and p.particles[#p.particles]
+  -- throwFrag has just charged one M26. Transfer the cost only on release.
+  if s and s.reconThrowMK3A2 and grenade and grenade.sprite=='frag' then
+    s.reconThrowMK3A2=nil
+    s.frags=s.frags+1
+    s.reconMK3A2=s.reconMK3A2-1
+    grenade.sprite='reconMK3A2Thrown'
+    grenade.xoffset,grenade.yoffset=8,8
+  end
   if s and s.playerControlled==1 and s.faction=='allied' and not s.reconAboard and grenade
     and grenade.sprite=='smokeGrenade' then
     grenade.reconSquadSmoke=true
@@ -10540,7 +10562,7 @@ function squad.demoRoll()
 end
 
 -- in the field: a selected soldier uses an item (G frag, C smoke, B mine, X C4)
-squad.ITEM_KEYS = { g = 'frag', c = 'smoke', b = 'mine', x = 'c4', v = 'he40', l = 'm72' }
+squad.ITEM_KEYS = { g = 'frag', h = 'mk3a2', c = 'smoke', b = 'mine', x = 'c4', v = 'he40', l = 'm72' }
 function squad.useItem(p, key)
   local id = squad.ITEM_KEYS[key]
   if not id or not p then return false end
@@ -10550,7 +10572,7 @@ function squad.useItem(p, key)
   local mx, my = love.mouse.getPosition()
   local sx, sy = num(p.screenx, 0), num(p.screeny, 0)
   local wx, wy = sx + 640 + (mx - 640) / ZOOM.z, sy + 360 + (my - 360) / ZOOM.z
-  local field = { frag = 'frags', smoke = 'smoke', mine = 'reconMines' }
+  local field = { frag = 'frags', mk3a2 = 'reconMK3A2', smoke = 'smoke', mine = 'reconMines' }
   local anySelected, tooFar = false, false
   for _, s in ipairs(p.deployedTroops or {}) do
     if s.selected and s.faction == 'allied' and num(s.dead, 0) == 0 and num(s.health, 0) >= squad.MED.DOWN
@@ -10577,7 +10599,8 @@ function squad.useItem(p, key)
           s.state = 'fragThrow1'
           s.fragx = wx + (love.math.random() * 2 - 1) * spread
           s.fragy = wy + (love.math.random() * 2 - 1) * spread
-          s.grenadeType = (id == 'frag') and 1 or 2
+          s.reconThrowMK3A2 = id == 'mk3a2' or nil
+          s.grenadeType = id == 'smoke' and 2 or 1
           s.stateTimer, s.actionTimer, s.targetPointer = 0.1, 5, 0
           return true
         end
@@ -10606,7 +10629,7 @@ local magBounds = {
 -- Live quantities override the deployment snapshot for consumables.
 function squad.barCounts(s, counts)
   local med = s.reconMed or {}
-  local live = { m72=s.bazooka, he40=s.reconHE40, camera=s.reconFilm, c4=s.reconC4, radio=s.radio, frag=s.frags, smoke=s.smoke, mine=s.reconMines,
+  local live = { m72=s.bazooka, he40=s.reconHE40, camera=s.reconFilm, c4=s.reconC4, radio=s.radio, frag=s.frags, mk3a2=s.reconMK3A2, smoke=s.smoke, mine=s.reconMines,
     knife=s.reconKnife and 1 or 0, dressing=med.dressing, iv=med.iv, morphine=med.morphine, firstaid=med.firstaid }
   for _, it in ipairs(squad.ITEMS) do
     local n = live[it.id]
@@ -10703,10 +10726,12 @@ end
 
 -- HUD line: what the selected soldiers carry
 function squad.kitHud(p)
+  local mk = 0
   local f, sm, mi, c4, he, law, any = 0, 0, 0, 0, 0, 0, false
   for _, s in ipairs(p.deployedTroops or {}) do
     if s.selected and s.faction == 'allied' and num(s.dead, 0) == 0 then
       any = true
+      mk = mk + num(s.reconMK3A2,0)
       law = law + num(s.bazooka,0)
       he = he + num(s.reconHE40,0)
       c4 = c4 + num(s.reconC4, 0)
@@ -10715,7 +10740,7 @@ function squad.kitHud(p)
   end
   if not any then return nil end
   return string.format('G frag %d   C smoke %d   B mine %d   X C4 %d', f, sm, mi, c4)..(he>0 and '   V 40mm '..he or '')
-    ..(law>0 and '   L M72 '..law or '')
+    ..(mk>0 and '   H MK3A2 '..mk or '')..(law>0 and '   L M72 '..law or '')
 end
 
 end
