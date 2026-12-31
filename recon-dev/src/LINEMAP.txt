@@ -70,13 +70,13 @@
  16474-16602  field/enemy_tracks.lua
  16603-16689  field/defectors.lua
  16690-17387  world/structures.lua
- 17388-17817  world/village.lua
- 17818-18319  field/medical.lua
- 18320-18474  field/photography.lua
- 18475-18798  field/orders.lua
- 18799-19296  field/hvt.lua
- 19297-19441  field/firebase.lua
- 19442-20134  field/objectives.lua
- 20135-20631  core/hitch.lua
- 20632-21150  core/install.lua
- 21151-21860  core/hooks.lua
+ 17388-17822  world/village.lua
+ 17823-18324  field/medical.lua
+ 18325-18479  field/photography.lua
+ 18480-18803  field/orders.lua
+ 18804-19301  field/hvt.lua
+ 19302-19446  field/firebase.lua
+ 19447-20139  field/objectives.lua
+ 20140-20636  core/hitch.lua
+ 20637-21155  core/install.lua
+ 21156-21865  core/hooks.lua

@@ -17389,8 +17389,7 @@ do  -- src/world/village.lua
 -- ---------------------------------------------------------------------------
 -- Village (1 map in 5): a clearing of hootches round a well, with the
 -- village's things (hay, baskets, pots, a cart, log piles, a chicken pen)
--- and 4-5 villagers (flash Recon's villagermc, sprite 2986, with its round
--- hats) who wander about it and never leave it. Laid out like the village
+-- and 4-5 villagers in three outfits who wander about it and never leave it. Laid out like the village
 -- mock-up: flash roofs (image 2790), a hut frame (3441), a cellar roof
 -- (2794), a stone path (3556), log piles (2817, 2804), a mat (3110), a
 -- bamboo gate (2975); Steam well, hay, baskets, pots, cart, fences,
@@ -17404,7 +17403,7 @@ do  -- src/world/village.lua
 -- intel, where a structure is, where a group of VC is, or (flash) the booby
 -- traps round the village (spotted).
 -- ---------------------------------------------------------------------------
-local VIL = { R = 470, SCALE = 1.55, list = {} }
+local VIL = { R = 470, SCALE = .5, list = {} }
 squad.VILLAGE = VIL
 
 local function rnd(a, b) return love.math.random(a, b) end
@@ -17511,7 +17510,15 @@ function VIL.layout(o)
 end
 
 -- ---- in the field ------------------------------------------------------------
-VIL.HATS = { 'reconVillager_1', 'reconVillager_2', 'reconVillager_3', 'reconVillager_4' }
+local outfits={'reconCiv1_', 'reconCiv2_', 'reconCiv3_'}
+local stride={'idle','walk1','idle','walk2'}
+function VIL.frame(m)
+  local pose='idle'
+  if m.dead then pose='dead'
+  elseif m.talk then pose='talk'
+  elseif m.tx and m.wait<=0 then pose=stride[1+math.floor(m.bob*6)%4] end
+  return m.outfit..pose
+end
 
 function VIL.spawn(p, s)
   local v = { s = s, people = {}, parts = s.planned.parts }
@@ -17530,7 +17537,7 @@ function VIL.spawn(p, s)
   for i = 1, rnd(4, 5) do
     local a, d = love.math.random() * math.pi * 2, frand(0, 250)
     v.people[i] = { x = s.x + math.cos(a) * d, y = s.y + math.sin(a) * d, rot = love.math.random() * math.pi * 2,
-      hat = VIL.HATS[rnd(1, #VIL.HATS)], wait = frand(0, 5), speed = frand(20, 32), bob = love.math.random() * 6 }
+      outfit = outfits[rnd(1, #outfits)], wait = frand(0, 5), speed = frand(20, 32), bob = love.math.random() * 6 }
   end
 end
 
@@ -17642,16 +17649,14 @@ function VIL.draw()
   for _, v in ipairs(VIL.list) do
     if v.shown then
       for _, m in ipairs(v.people) do
-        local name = m.dead and 'reconVillager_dead' or (m.talk and 'reconVillager_talk' or m.hat)
-        local i = img(name)
+        local i = img(VIL.frame(m))
         if i then
           pcall(function() i:setFilter('linear', 'linear') end)
-          local walking = not m.dead and not m.talk and m.tx and m.wait <= 0
-          local k = VIL.SCALE * (walking and (1 + 0.04 * math.sin(m.bob * 11)) or 1)
+          local k = VIL.SCALE
           g.setColor(0, 0, 0, 0.22)
-          if not m.dead then g.ellipse('fill', m.x + 3, m.y + 4, 9, 7) end
+          if not m.dead then g.ellipse('fill', m.x + 2, m.y + 3, 14, 10) end
           g.setColor(1, 1, 1, 1)
-          g.draw(i, m.x, m.y, m.rot, k, k, i:getWidth() / 2, i:getHeight() / 2)
+          g.draw(i, m.x, m.y, m.rot - math.pi/2, k, k, i:getWidth() / 2, i:getHeight() / 2)
         end
       end
     end

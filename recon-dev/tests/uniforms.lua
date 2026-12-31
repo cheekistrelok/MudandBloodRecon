@@ -202,3 +202,20 @@ do
   for k in pairs(_G) do if type(k)=='string' and (k:match('^axis_') or k:match('^reconMen_') or k:match('^reconCarry_')) then _G[k]=nil end end
   print('Uniform tests passed')
 end
+
+do
+  local village=squad.VILLAGE
+  for i=1,3 do
+    local base='reconCiv'..i..'_'
+    local m={outfit=base,wait=0,bob=0}
+    assert(village.frame(m)==base..'idle')
+    m.tx,m.bob=50,.2
+    assert(village.frame(m)==base..'walk1')
+    m.bob=.55
+    assert(village.frame(m)==base..'walk2')
+    m.talk=3
+    assert(village.frame(m)==base..'talk')
+    m.dead=true
+    assert(village.frame(m)==base..'dead')
+  end
+end
