@@ -7305,11 +7305,13 @@ BOARD.scouts={
  'Convoys in %s Province have been hit three nights running. Find and survey the suspected staging area so battalion can decide where to put its blocking force.',
  'The mountains have cut communications with two forward companies. Locate and survey a possible relay site before the next push leaves them beyond the reach of our radios.'}
 function BOARD.mission(m)
+  -- Upgrade pending contracts from the old two-to-four impact board.
+  if m.kind=='bda' and m.goal then m.goal=clamp(m.goal,4,5) end
   if m.kind and m.goal then return m end
   local rng=love.math.newRandomGenerator(num(m.seed,1)%2147483646+11)
   local k=BOARD.types[rng:random(1,#BOARD.types)]
   m.kind=k
-  local limits={recon={15,35},headhunter={3,15},scout={1,4},surveillance={4,10},bda={2,4},relay={4,7}}
+  local limits={recon={15,35},headhunter={3,15},scout={1,4},surveillance={4,10},bda={4,5},relay={4,7}}
   m.goal=limits[k] and rng:random(unpack(limits[k])) or 1
   if k=='village' then m.structures={'village'} end
   return m
@@ -16815,7 +16817,7 @@ ST.KINDS = {
   -- a log-and-earth culvert over a stream (none on a map without one)
   culvert = { img = 'reconStruct_culvert', dead = 'reconStruct_culvert_dead', chance = 10, r = 130, clear = 'foot', river = true,
     cover = { 50, 50 }, rubble = 25, hp = 90, intel = 3, range = 640, name = 'makeshift culvert', abbr = 'CV' },
-  crater = { img = 'crater', chance = 20, r = 110, size = 12, clear = 200, cover = { 60, 44 }, range = 1000,
+  crater = { img = 'reconStruct_crater1', chance = 20, r = 110, size = 7, clear = 200, cover = { 60, 44 }, range = 1000,
     name = 'bomb crater', abbr = 'BC' },
   -- a whole village (world/village.lua): its own layout, villagers
   village = { r = 470, chance = 20, clear = 470, range = 1800, name = 'village', abbr = 'VL', village = true },
@@ -17082,7 +17084,7 @@ end
 local function decoName(s)
   local def = s.def
   if s.destroyed then return def.dead or def.img end
-  return def.img
+  return s.craterArt or def.img
 end
 
 -- put a revealed structure's sprites on the ground
@@ -17176,6 +17178,7 @@ function ST.spawn(p, lzx, lzy)
     local s = { kind = o.kind, def = def, x = o.x, y = o.y, rot = o.rot, r = o.r, horiz = o.horiz,
       fx = o.fx, fy = o.fy, hp = def.hp, blocker = o.blocker, cheeseID = rnd(1, 2147483646), structure = true,
       planned = o }
+    if o.kind=='crater' then s.craterArt='reconStruct_crater'..(1+math.floor(s.rot/math.pi)%2) end
     s.cover = coverEntry(p, s, def)
     if def.village then squad.VILLAGE.spawn(p, s) end
     ST.live[#ST.live + 1] = s
@@ -17350,7 +17353,7 @@ function ST.at(x, y)
   end
   for _, b in ipairs(ST.bodies) do
     local d = (b.x - x) ^ 2 + (b.y - y) ^ 2
-    if d < 26 * 26 and (not bd or d < bd) then best, bd = b, d end
+    if b.spotted and d < 26 * 26 and (not bd or d < bd) then best, bd = b, d end
   end
   return best
 end
@@ -17395,7 +17398,7 @@ local function bodySearched(b, a)
     prof.reconEnemyIntel = prof.reconEnemyIntel or {}
     prof.reconEnemyIntel[b.unit] = num(prof.reconEnemyIntel[b.unit], 0) + 1
     prof.reconIntelWeapons = prof.reconIntelWeapons or {}
-    prof.reconIntelWeapons[b.unit] = b.weaponTag
+    if b.weaponTag then prof.reconIntelWeapons[b.unit] = b.weaponTag end
   end
   local who = tostring(a and a.name or 'A Ranger')
   if num(b.intel, 0) > 0 then
@@ -17406,7 +17409,7 @@ local function bodySearched(b, a)
   end
 end
 
-function ST.addBody(p, s)
+function ST.addBody(p, s, hiddenRotation)
   local u = squad.VC.byTag and squad.VC.byTag[s.tag]
   if not u or type(s.x) ~= 'number' then return end
   local commander = u.id == 'commander'
@@ -17417,8 +17420,11 @@ function ST.addBody(p, s)
     weaponTag = type(s.weapon)=='table' and s.weapon.tag or nil,
     def = { name = 'dead ' .. u.name } }
   squad.SPOT.register(b, { kind = 'body', stat = 'positions', noStats = false, searchable = true, intel = intel,
-    radius = 70, clickR = 24, onSearch = bodySearched, startSound = 'reconTrackingAction' })
-  b.spotted = true                       -- seen as he fell (no spotting credit)
+    radius = 70, clickR = 24, onSearch = bodySearched, startSound = 'reconTrackingAction',
+    onReveal = hiddenRotation and function()
+      p.deco[#p.deco+1]={name=s.tag..'_dead',x=b.x,y=b.y,rotation=hiddenRotation,size=5.1,imunity=1}
+    end })
+  b.spotted = not hiddenRotation -- ordinary casualties were seen falling
   ST.bodies[#ST.bodies + 1] = b
 end
 
@@ -19575,8 +19581,7 @@ local function drawSite(o,g)
   elseif k=='wire' then
     g.setColor(.1,.09,.07,1) g.setLineWidth(3) g.line(x-160,y-42,x,y,x+150,y+30)
   elseif k=='bda' then
-    g.setColor(.14,.1,.07,.8) g.ellipse('fill',x,y,56,43)
-    image(g,'deepCrater',x,y,120)
+    image(g,o.craterArt,x,y,190,o.angle)
   end
   if k=='village' and o.task.informant and not o.task.informant.dead then
     g.setColor(1,.86,.33,1) g.circle('line',o.task.informant.x,o.task.informant.y,18)
@@ -19612,11 +19617,17 @@ local function inspect(o,a)
   if q.count>=q.goal then finish(q) end
 end
 local function place(q,k)
-  local radius=q.layout and 415 or 220
+  local radius=q.layout and 415 or (k=='bda' and 495 or 220)
   local x,y
   local rng=O.rng
   for n=1,250 do
     x,y=rng:random(850,R.mapW-850),rng:random(1100,R.mapH-1100)
+    if k=='bda' and q.site then
+      local a=q.phase+2*math.pi*(#q.sites-1)/(q.goal-1)+rng:random(-13,13)*math.pi/180
+      local r=rng:random(260,350)
+      x,y=q.site.x+r*math.cos(a),q.site.y+r*math.sin(a)
+      break -- the first site reserved the entire strike area
+    end
     if k=='breach' then
       -- Skip one actual interior post, even when the random point falls between posts.
       local last=math.floor((R.mapW-900)/1050)
@@ -19624,7 +19635,8 @@ local function place(q,k)
       y=math.floor(R.mapH*.5)
     end
     local pos={x=x,y=y}
-    local ok=dist(pos,R.mainLZ)>1250^2 and not (JUNGLE.wet and JUNGLE.wet(x,y,q.layout and radius or 100))
+    local ok=dist(pos,R.mainLZ)>(k=='bda' and 1600 or 1250)^2
+      and not (JUNGLE.wet and JUNGLE.wet(x,y,(q.layout or k=='bda') and radius or 100))
     for _,s in ipairs(O.sites) do if dist(pos,s)<1100^2 then ok=false end end
     for _,s in ipairs(squad.STRUCT.live) do if dist(pos,s)<(s.r+radius)^2 then ok=false end end
     if ok and q.layout then
@@ -19661,7 +19673,17 @@ local function place(q,k)
   end
   if k=='breach' then o.label='Gap' o.zone=320 end
   if k=='scout' then o.label=({'High ground','Firebase site','Staging area','Relay site'})[q.goal] end
-  if k=='bda' then o.label='Impact '..(#q.sites+1) end
+  if k=='bda' then
+    o.label='Impact '..(#q.sites+1)
+    o.craterArt='reconStruct_crater'..(1+(q.firstArt+#q.sites)%2)
+    o.angle=math.rad(rng:random(0,359))
+    if rng:random(1,100)<=40 then
+      local unit=squad.VC.units[rng:random(1,3)]
+      local a=math.rad(rng:random(0,359))
+      local body={tag=unit.tag,x=x+112*math.cos(a),y=y+112*math.sin(a)}
+      squad.STRUCT.addBody(currentPlayer(),body,math.rad(rng:random(0,359)))
+    end
+  end
   O.sites[#O.sites+1]=o
   q.sites[#q.sites+1]=o
   squad.SPOT.register(o,{kind='objective',range=1100,searchable=search,clickR=50,radius=110,
@@ -19751,6 +19773,10 @@ local function task(k,goal)
   end
   if k=='recon' or k=='headhunter' or k=='deep' or k=='surveillance' then return q end
   if k=='attack' or k=='defend' then q.layout=squad.FIREBASE.layout(O.rng) end
+  if k=='bda' then
+    q.phase=math.rad(O.rng:random(0,359))
+    q.firstArt=O.rng:random(0,1)
+  end
   local o=place(q,k)
   q.site=o
   if q.layout then
@@ -19795,6 +19821,7 @@ end
 function O.start(ob)
   O.main,O.sites,O.elapsed=nil,{},0
   O.rng=love.math.newRandomGenerator(num(ob.seed,1)%2147483646+17)
+  if ob.kind=='bda' then BOARD.mission(ob) end
   O.main=task(ob.kind,ob.goal)
 
 end

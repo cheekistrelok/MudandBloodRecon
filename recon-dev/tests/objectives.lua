@@ -161,6 +161,38 @@ for _,k in ipairs({'wire','drop','breach'}) do
   local _,ny=O.edge(true)
   assert(ny<R.mapH*.05)
 end
+do
+  local ST=squad.STRUCT
+  local withBodies,empty=false,false
+  for seed=1,100 do
+    S.reset()
+    ST.live,ST.bodies,p.deco,p.deployedTroops={},{},{},{a}
+    local old={kind='bda',goal=seed%2==0 and 2 or 5,seed=seed*100001}
+    O.start(old)
+    local q=O.main
+    assert(#q.sites==old.goal and q.goal==(seed%2==0 and 4 or 5))
+    assert(q.site.craterArt~=q.sites[2].craterArt)
+    for i,o in ipairs(q.sites) do
+      assert(not S.visible(o) and not S.search(o,a))
+      for j=1,i-1 do
+        local other=q.sites[j]
+        local d=(o.x-other.x)^2+(o.y-other.y)^2
+        assert(d>190^2 and d<=701^2)
+      end
+    end
+    if #ST.bodies==0 then empty=true else withBodies=true end
+    assert(#p.deco==0 and #p.deployedTroops==1)
+    for i,b in ipairs(ST.bodies) do
+      a.x,a.y=b.x,b.y
+      assert(not S.visible(b) and not ST.at(b.x,b.y) and not S.search(b,a))
+      assert(S.reveal(b,a) and #p.deco==i and S.search(b,a))
+      assert(not S.reveal(b,a) and #p.deco==i)
+      S.cancel(b)
+    end
+    assert(q.count==0 and not S.visible(q.site))
+  end
+  assert(withBodies and empty)
+end
 local direct=init('breach')
 local chalk={a}
 for i=1,3 do

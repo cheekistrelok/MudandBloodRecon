@@ -78,7 +78,7 @@ ST.KINDS = {
   -- a log-and-earth culvert over a stream (none on a map without one)
   culvert = { img = 'reconStruct_culvert', dead = 'reconStruct_culvert_dead', chance = 10, r = 130, clear = 'foot', river = true,
     cover = { 50, 50 }, rubble = 25, hp = 90, intel = 3, range = 640, name = 'makeshift culvert', abbr = 'CV' },
-  crater = { img = 'crater', chance = 20, r = 110, size = 12, clear = 200, cover = { 60, 44 }, range = 1000,
+  crater = { img = 'reconStruct_crater1', chance = 20, r = 110, size = 7, clear = 200, cover = { 60, 44 }, range = 1000,
     name = 'bomb crater', abbr = 'BC' },
   -- a whole village (world/village.lua): its own layout, villagers
   village = { r = 470, chance = 20, clear = 470, range = 1800, name = 'village', abbr = 'VL', village = true },
@@ -345,7 +345,7 @@ end
 local function decoName(s)
   local def = s.def
   if s.destroyed then return def.dead or def.img end
-  return def.img
+  return s.craterArt or def.img
 end
 
 -- put a revealed structure's sprites on the ground
@@ -439,6 +439,7 @@ function ST.spawn(p, lzx, lzy)
     local s = { kind = o.kind, def = def, x = o.x, y = o.y, rot = o.rot, r = o.r, horiz = o.horiz,
       fx = o.fx, fy = o.fy, hp = def.hp, blocker = o.blocker, cheeseID = rnd(1, 2147483646), structure = true,
       planned = o }
+    if o.kind=='crater' then s.craterArt='reconStruct_crater'..(1+math.floor(s.rot/math.pi)%2) end
     s.cover = coverEntry(p, s, def)
     if def.village then squad.VILLAGE.spawn(p, s) end
     ST.live[#ST.live + 1] = s
@@ -613,7 +614,7 @@ function ST.at(x, y)
   end
   for _, b in ipairs(ST.bodies) do
     local d = (b.x - x) ^ 2 + (b.y - y) ^ 2
-    if d < 26 * 26 and (not bd or d < bd) then best, bd = b, d end
+    if b.spotted and d < 26 * 26 and (not bd or d < bd) then best, bd = b, d end
   end
   return best
 end
@@ -658,7 +659,7 @@ local function bodySearched(b, a)
     prof.reconEnemyIntel = prof.reconEnemyIntel or {}
     prof.reconEnemyIntel[b.unit] = num(prof.reconEnemyIntel[b.unit], 0) + 1
     prof.reconIntelWeapons = prof.reconIntelWeapons or {}
-    prof.reconIntelWeapons[b.unit] = b.weaponTag
+    if b.weaponTag then prof.reconIntelWeapons[b.unit] = b.weaponTag end
   end
   local who = tostring(a and a.name or 'A Ranger')
   if num(b.intel, 0) > 0 then
@@ -669,7 +670,7 @@ local function bodySearched(b, a)
   end
 end
 
-function ST.addBody(p, s)
+function ST.addBody(p, s, hiddenRotation)
   local u = squad.VC.byTag and squad.VC.byTag[s.tag]
   if not u or type(s.x) ~= 'number' then return end
   local commander = u.id == 'commander'
@@ -680,8 +681,11 @@ function ST.addBody(p, s)
     weaponTag = type(s.weapon)=='table' and s.weapon.tag or nil,
     def = { name = 'dead ' .. u.name } }
   squad.SPOT.register(b, { kind = 'body', stat = 'positions', noStats = false, searchable = true, intel = intel,
-    radius = 70, clickR = 24, onSearch = bodySearched, startSound = 'reconTrackingAction' })
-  b.spotted = true                       -- seen as he fell (no spotting credit)
+    radius = 70, clickR = 24, onSearch = bodySearched, startSound = 'reconTrackingAction',
+    onReveal = hiddenRotation and function()
+      p.deco[#p.deco+1]={name=s.tag..'_dead',x=b.x,y=b.y,rotation=hiddenRotation,size=5.1,imunity=1}
+    end })
+  b.spotted = not hiddenRotation -- ordinary casualties were seen falling
   ST.bodies[#ST.bodies + 1] = b
 end
 

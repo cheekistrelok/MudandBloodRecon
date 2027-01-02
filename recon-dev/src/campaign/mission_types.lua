@@ -73,11 +73,13 @@ BOARD.scouts={
  'Convoys in %s Province have been hit three nights running. Find and survey the suspected staging area so battalion can decide where to put its blocking force.',
  'The mountains have cut communications with two forward companies. Locate and survey a possible relay site before the next push leaves them beyond the reach of our radios.'}
 function BOARD.mission(m)
+  -- Upgrade pending contracts from the old two-to-four impact board.
+  if m.kind=='bda' and m.goal then m.goal=clamp(m.goal,4,5) end
   if m.kind and m.goal then return m end
   local rng=love.math.newRandomGenerator(num(m.seed,1)%2147483646+11)
   local k=BOARD.types[rng:random(1,#BOARD.types)]
   m.kind=k
-  local limits={recon={15,35},headhunter={3,15},scout={1,4},surveillance={4,10},bda={2,4},relay={4,7}}
+  local limits={recon={15,35},headhunter={3,15},scout={1,4},surveillance={4,10},bda={4,5},relay={4,7}}
   m.goal=limits[k] and rng:random(unpack(limits[k])) or 1
   if k=='village' then m.structures={'village'} end
   return m

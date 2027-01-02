@@ -49,5 +49,14 @@ squad.PHOTO.equip(a,d)
 assert(a.speed==1.15 and squad.PHOTO.wears(a,'sandals'))
 step(300)
 assert(#R.tracks==1)
-return 'PASS - Path Finders, save reload, sandals speed and footprint prevention'
+-- A profile from before ribbons: previous wins alone are not evidence of a clean patrol.
+local old={reconCareer={wins=8,patrols=12},reconRoster={}}
+player=assert(loadstring(serialize(old)))()
+assert(not RB.has(player,14))
+local legacy={profile=player,refs={{field={health=100,maxHealth=100,dead=0,reconExtracted=true}}}}
+R.tracks={}
+RB.finish(legacy,true,10)
+player=assert(loadstring(serialize(squad.SAVE.gather(player))))()
+assert(RB.has(player,14) and squad.addItem({},'sandals'))
+return 'PASS - Path Finders, old profile, save reload, sandals speed and footprint prevention'
 ]=],'@patrol_rewards'))()
