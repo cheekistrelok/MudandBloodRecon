@@ -33,6 +33,7 @@ function install()
   -- the mouse as vanilla sees it on the zoomed map (see ZOOM)
   local mouse = love.mouse
   local getPosition = mouse.getPosition
+  ZOOM.rawMouse = getPosition
   mouse.getPosition = function()
     local x, y = getPosition()
     if ZOOM.mouseIsWorld(x, y) then return ZOOM.toVanilla(x, y) end

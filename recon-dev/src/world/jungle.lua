@@ -395,6 +395,14 @@ function JUNGLE.addRoof(site,img,scale,radius)
   JUNGLE.lastWin=nil
 end
 
+-- Test the thatch in sprite coordinates, including the narrower porch.
+function JUNGLE.overHut(o,x,y)
+  local dx,dy=x-o.x,y-o.y
+  local c,s=math.cos(o.rot),math.sin(o.rot)
+  local u,v=math.abs(dx*c+dy*s)/o.drawScale,(dy*c-dx*s)/o.drawScale
+  return (u<=180 and math.abs(v)<=126) or (o.awning and u<=80 and v>126 and v<=157)
+end
+
 -- canopy, in world space, after everything else in the world
 JUNGLE.CANOPY_TINT = 1
 function JUNGLE.draw(p, carried)
@@ -411,6 +419,14 @@ function JUNGLE.draw(p, carried)
   for _, s in ipairs(p.deployedTroops or {}) do
     if num(s.dead, 0) == 0 and type(s.x) == 'number' and not (carried and carried[s]) then troops[#troops + 1] = s end
   end
+  local mx,my
+  if ZOOM.rawMouse and not R.mapOpen and not (session and session.portraitDrag) then
+    local x,y=ZOOM.rawMouse()
+    if not ZOOM.overHud(x,y) then
+      mx,my=ZOOM.toVanilla(x,y)
+      mx,my=mx+sx,my+sy
+    end
+  end
   local step = math.min(1, (love.timer.getDelta() or 0.016) * 6)
   for _, o in ipairs(list) do
     local target = o.opacity
@@ -418,6 +434,7 @@ function JUNGLE.draw(p, carried)
     for _, s in ipairs(troops) do
       if (s.x - o.x) ^ 2 + (s.y - o.y) ^ 2 < reach * reach then target = 0.35 break end
     end
+    if mx and o.villageRoof and JUNGLE.overHut(o,mx,my) then target=25/255 end
     o.fade = o.fade + (target - o.fade) * step
   end
   g.push('all')

@@ -3,7 +3,7 @@ local registry=...
 local f=assert(io.open('reconreleases/MudandBloodRecon/Recon/recon.lua','rb'))
 local src=f:read('*a') f:close()
 love.run=function() end
-local S,J,W,V=assert(loadstring(src..'\nreturn squad,JUNGLE,reconWeaponByTag,reconVariants'))()
+local S,J,W,V,Z=assert(loadstring(src..'\nreturn squad,JUNGLE,reconWeaponByTag,reconVariants,ZOOM'))()
 local missing={}
 local function check(k)
  if k and not registry[k] then missing[k]=true end
@@ -66,12 +66,29 @@ for seed=1,500 do
  p.deployedTroops={{x=900,y=900}}
  J.draw(p)
  p.deployedTroops={}
+ local hut
+ for _,part in ipairs(site.village.parts) do
+  if part.roof then
+   assert(part.canopy and part.canopy.villageRoof)
+   assert(part.gt.cover==(part.hp and 20 or 45))
+   if part.hp then hut=part assert(part.gt.radius==80 and part.los==55) end
+  elseif part.img=='reconVil_hut7' then assert(part.gt.cover==25) end
+ end
+ Z.z=.75
+ Z.rawMouse=function() return 640+(hut.x-900)*Z.z,360+(hut.y-900)*Z.z end
+ local before=hut.canopy.fade
  J.draw(p)
+ assert(hut.canopy.fade<before)
+ before=hut.canopy.fade
+ Z.rawMouse=nil Z.z=1
+ J.draw(p)
+ assert(hut.canopy.fade>before)
  validate(p)
  vil.blast(p,900,900,800,200,800)
+ assert(hut.destroyed and not hut.canopy and hut.gt.cover==10)
  validate(p)
 end
-assert(roofs>0)
+assert(roofs>0 and seen.smallHouse_floor and seen.reconVil_hut7)
 for _,k in ipairs({'wellDestroyed','reconVil_roof_dead','reconVil_basket','reconVil_basket2','potatoPot1_post'}) do assert(seen[k],k) end
 for _,k in ipairs({'antena_destroyed','antena_floor','antena_roof','barrelDebris1','barrelDebris3','crate1_destroyed'}) do check(k) end
 S.VC.spawnGroup=function() end

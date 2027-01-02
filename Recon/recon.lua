@@ -1682,6 +1682,14 @@ function JUNGLE.addRoof(site,img,scale,radius)
   JUNGLE.lastWin=nil
 end
 
+-- Test the thatch in sprite coordinates, including the narrower porch.
+function JUNGLE.overHut(o,x,y)
+  local dx,dy=x-o.x,y-o.y
+  local c,s=math.cos(o.rot),math.sin(o.rot)
+  local u,v=math.abs(dx*c+dy*s)/o.drawScale,(dy*c-dx*s)/o.drawScale
+  return (u<=180 and math.abs(v)<=126) or (o.awning and u<=80 and v>126 and v<=157)
+end
+
 -- canopy, in world space, after everything else in the world
 JUNGLE.CANOPY_TINT = 1
 function JUNGLE.draw(p, carried)
@@ -1698,6 +1706,14 @@ function JUNGLE.draw(p, carried)
   for _, s in ipairs(p.deployedTroops or {}) do
     if num(s.dead, 0) == 0 and type(s.x) == 'number' and not (carried and carried[s]) then troops[#troops + 1] = s end
   end
+  local mx,my
+  if ZOOM.rawMouse and not R.mapOpen and not (session and session.portraitDrag) then
+    local x,y=ZOOM.rawMouse()
+    if not ZOOM.overHud(x,y) then
+      mx,my=ZOOM.toVanilla(x,y)
+      mx,my=mx+sx,my+sy
+    end
+  end
   local step = math.min(1, (love.timer.getDelta() or 0.016) * 6)
   for _, o in ipairs(list) do
     local target = o.opacity
@@ -1705,6 +1721,7 @@ function JUNGLE.draw(p, carried)
     for _, s in ipairs(troops) do
       if (s.x - o.x) ^ 2 + (s.y - o.y) ^ 2 < reach * reach then target = 0.35 break end
     end
+    if mx and o.villageRoof and JUNGLE.overHut(o,mx,my) then target=25/255 end
     o.fade = o.fade + (target - o.fade) * step
   end
   g.push('all')
@@ -17444,8 +17461,7 @@ do  -- src/world/village.lua
 -- Village (1 map in 5): a clearing of hootches round a well, with the
 -- village's things (hay, baskets, pots, a cart, log piles, a chicken pen)
 -- and 4-5 villagers in three outfits who wander about it and never leave it. Laid out like the village
--- mock-up: flash roofs (image 2790), a hut frame (3441), a cellar roof
--- (2794), a stone path (3556), log piles (2817, 2804), a mat (3110), a
+-- mock-up: six thatched roofs, construction timbers, a stone path (3556), log piles (2817, 2804), a mat (3110), a
 -- bamboo gate (2975); Steam well, hay, baskets, pots, cart, fences,
 -- chickens, mud and dirt.
 -- It is one of the map's structures (squad.STRUCT, kind 'village'): it
@@ -17507,21 +17523,35 @@ function VIL.layout(o)
   -- the hootches, round the well, doors in
   local n = rnd(3, 5)
   local a0 = love.math.random() * math.pi * 2
+  -- Use the existing layout seed to vary roofs without changing prop or troop rolls.
+  local styles={1,2,5,3,4,6}
+  local first=math.floor(a0*#styles/(2*math.pi))
+  local function building(t,i)
+    local variant=styles[1+(first+i-1)%#styles]
+    t.img='reconVil_hut'..variant
+    t.roof=true
+    t.awning=variant%2==0
+    part({img='smallHouse_floor',x=t.x,y=t.y,size=t.size,rot=t.rot})
+    return part(t)
+  end
   for i = 1, n do
     local a = a0 + (i - 1) * math.pi * 2 / n + frand(-0.25, 0.25)
     local d = frand(235, 300)
     local x, y = cx + math.cos(a) * d, cy + math.sin(a) * d
-    part({ img = 'reconVil_roof', x = x, y = y, size = 17, rot = a + math.pi / 2 + frand(-0.2, 0.2), r = 95,
-      roof = true, cover = { 80, 20 }, los = 55, hp = 40, dead = 'reconVil_roof_dead', name = 'hootch' })
+    building({ x = x, y = y, size = 5, rot = a + math.pi / 2 + frand(-0.2, 0.2), r = 95,
+      cover = { 80, 20 }, los = 55, hp = 40, dead = 'reconVil_roof_dead', name = 'hootch' }, i)
   end
   -- a hootch going up, a cellar roof
   if rnd(1, 2) == 1 then
     local x, y, a = spot(80, 230, 330)
-    if x then part({ img = 'reconVil_frame', x = x, y = y, size = 13, rot = a, r = 80, cover = { 60, 25 } }) end
+    if x then
+      part({img='smallHouse_floor',x=x,y=y,size=4.4,rot=a})
+      part({img='reconVil_hut7',x=x,y=y,size=4.4,rot=a,r=80,cover={60,25}})
+    end
   end
   if rnd(1, 2) == 1 then
     local x, y, a = spot(70, 300, 380)
-    if x then part({ img = 'reconVil_shed', x = x, y = y, size = 9, rot = a, r = 70, cover = { 55, 45 } }) end
+    if x then building({ x = x, y = y, size = 3.6, rot = a, r = 70, cover = { 55, 45 } }, n+1) end
   end
   -- a chicken pen
   do
@@ -17607,9 +17637,11 @@ local function showPart(p, pt)
     local i = partImage(pt)
     if not i then return end
     JUNGLE.addRoof(pt, i, pt.size/10, pt.r)
+    pt.canopy.villageRoof=true
+    pt.canopy.awning=pt.awning
   else
     local _, name = partImage(pt)
-    pt.deco = { name = name, x = pt.x, y = pt.y, size = pt.size, rotation = pt.rot, imunity = 1, reconStruct = true }
+    pt.deco = { name = name, x = pt.x, y = pt.y, size = pt.destroyed and pt.roof and 12 or pt.size, rotation = pt.rot, imunity = 1, reconStruct = true }
     p.deco[#p.deco + 1] = pt.deco
   end
 end
@@ -20744,6 +20776,7 @@ function install()
   -- the mouse as vanilla sees it on the zoomed map (see ZOOM)
   local mouse = love.mouse
   local getPosition = mouse.getPosition
+  ZOOM.rawMouse = getPosition
   mouse.getPosition = function()
     local x, y = getPosition()
     if ZOOM.mouseIsWorld(x, y) then return ZOOM.toVanilla(x, y) end
