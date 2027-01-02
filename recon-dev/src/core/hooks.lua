@@ -14,6 +14,8 @@ love.run = function(...)
   if not ok then log('Install error: ' .. tostring(err)) end
   local okU, errU = pcall(squad.greenUniforms)
   if not okU then log('Uniform recolour error: ' .. tostring(errU)) end
+  local okC, errC = pcall(squad.STRUCT.prepareCraters)
+  if not okC then log('Crater shading error: ' .. tostring(errC)) end
   local okV, errV = pcall(squad.VC.install)
   if not okV then log('Recon infantry install error: ' .. tostring(errV)) end
 

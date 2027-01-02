@@ -130,6 +130,44 @@ end
 local function img(name) local i = rawget(_G, name) return type(i) == 'userdata' and i or nil end
 local function sizeOf(def) return def.size or ST.ART end
 
+-- The sheet cuts through the soft shadow at the texture border. Cache the
+-- falloff once for both the native ground pass and the BDA markers.
+function ST.prepareCraters()
+  local g=love.graphics
+  local shader=g.newShader([[
+    vec4 effect(vec4 color, Image tex, vec2 uv, vec2 pos) {
+      vec4 p=Texel(tex,uv);
+      vec2 edge=min(uv,1.0-uv);
+      float fade=smoothstep(0.002,0.065,min(edge.x,edge.y));
+      p.a *= mix(fade,1.0,smoothstep(0.32,0.86,p.a));
+      return p*color;
+    }
+  ]])
+  for i=1,2 do
+    local name='reconStruct_crater'..i
+    local source=img(name)
+    if source then
+      local cv=g.newCanvas(source:getDimensions())
+      g.push('all')
+      g.setCanvas(cv)
+      g.origin()
+      g.setShader(shader)
+      g.setBlendMode('replace','premultiplied')
+      g.setColor(1,1,1,1)
+      g.draw(source)
+      g.pop()
+      -- Keep a normal image so resizing the game cannot clear the texture.
+      local pixels=cv:newImageData()
+      local shaded=g.newImage(pixels)
+      pixels:release()
+      cv:release()
+      shaded:setFilter('linear','linear')
+      rawset(_G,name,shaded)
+    end
+  end
+  shader:release()
+end
+
 -- ---- planning (with the mission's ground) ----------------------------------
 local function okAt(x, y, r)
   local W, H = R.mapW, R.mapH
